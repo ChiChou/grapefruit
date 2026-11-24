@@ -63,7 +63,7 @@ function AppCard({ app, udid, platform }: AppCardProps) {
         )}
       </div>
       <div className="space-y-1 text-center">
-        <p className="line-clamp-2 h-9 break-words text-sm font-medium leading-tight dark:text-foreground">
+        <p className="line-clamp-2 break-words text-sm font-medium leading-tight dark:text-foreground">
           {app.name}
         </p>
         <p className="truncate text-xs text-muted-foreground">
