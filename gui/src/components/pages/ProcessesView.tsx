@@ -1,14 +1,12 @@
 import { useState, useMemo } from "react";
 import { useParams, Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, ArrowUpDown, Search, XCircle } from "lucide-react";
+import { AlertCircleIcon, ArrowUpDown, XCircle } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -33,7 +31,7 @@ interface Process {
   started?: string;
 }
 
-import type { DeviceInfo } from "@/types/device";
+import { useDevice } from "./DeviceLayout";
 
 type SortField = "pid" | "name" | "user" | "path";
 type SortDirection = "asc" | "desc";
@@ -43,18 +41,11 @@ interface SortState {
   direction: SortDirection;
 }
 
-function getPlatformFromDeviceInfo(info: DeviceInfo | undefined): "fruity" | "droid" {
-  if (info?.os?.name?.toLowerCase().includes("android")) {
-    return "droid";
-  }
-  return "fruity";
-}
-
 export function ProcessesView() {
   const { udid } = useParams();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [searchQuery, setSearchQuery] = useState("");
+  const { searchQuery, platform, loading: infoLoading, error: infoError } = useDevice();
   const [sort, setSort] = useState<SortState>({ field: "pid", direction: "asc" });
 
   const killProcessMutation = useMutation({
@@ -93,21 +84,6 @@ export function ProcessesView() {
     refetchInterval: 5000,
   });
 
-  const {
-    data: deviceInfo,
-    isLoading: infoLoading,
-    error: infoError,
-  } = useQuery<DeviceInfo, Error>({
-    queryKey: ["deviceInfo", udid],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/device/${udid}/info`, { signal });
-      if (!res.ok) throw new Error(t("failed_to_fetch_device_info"));
-      return res.json();
-    },
-    enabled: !!udid,
-  });
-
-  const platform = getPlatformFromDeviceInfo(deviceInfo);
   const loading = infoLoading || processesLoading;
   const error = infoError || processesError;
 
@@ -163,14 +139,6 @@ export function ProcessesView() {
   if (loading) {
     return (
       <div className="p-6">
-        <Skeleton className="mb-2 h-8 w-48" />
-        <Skeleton className="mb-6 h-4 w-96" />
-
-        <div className="mb-6 flex gap-2">
-          <Skeleton className="h-9 w-16" />
-          <Skeleton className="h-9 w-24" />
-        </div>
-
         <Skeleton className="h-64 w-full" />
       </div>
     );
@@ -192,43 +160,12 @@ export function ProcessesView() {
 
   return (
     <div className="p-6">
-      <div className="native-chrome sticky top-0 z-10 -mx-6 -mt-6 flex items-center gap-2 border-b border-border bg-background px-6 py-3">
-        {deviceInfo && (
-          <div className="min-w-0 shrink-0">
-            <h1 className="text-sm font-semibold leading-tight dark:text-foreground">
-              {deviceInfo.name || t("device")}
-            </h1>
-            <p className="text-xs text-muted-foreground truncate">
-              {deviceInfo.arch} {deviceInfo.os?.name} {deviceInfo.os?.version}
-            </p>
-          </div>
-        )}
-        <div className="mx-auto flex overflow-hidden rounded-md border bg-background">
-          <Button variant="ghost" size="sm" className="rounded-none border-0 shadow-none" nativeButton={false} render={<Link to={`/list/${udid}/apps`} />}>
-            {t("apps")}
-          </Button>
-          <Button variant="default" size="sm" className="rounded-none border-0 shadow-none">
-            {t("processes")}
-          </Button>
-        </div>
-        <div className="relative shrink-0 w-56">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder={t("search_processes")}
-            value={searchQuery}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-      </div>
-
       {filteredAndSortedProcesses.length === 0 ? (
         <p className="text-center text-muted-foreground">
           {searchQuery ? t("no_processes_matching_search") : t("no_processes_found")}
         </p>
       ) : (
-        <div className="mt-4 rounded-md border">
+        <div className="rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>

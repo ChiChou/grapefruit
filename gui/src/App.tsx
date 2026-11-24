@@ -8,6 +8,7 @@ import { WelcomePage } from "./components/pages/WelcomePage";
 import { DefaultMessage } from "./components/pages/DefaultMessage";
 import { AppsView } from "./components/pages/AppsView";
 import { ProcessesView } from "./components/pages/ProcessesView";
+import { DeviceLayout } from "./components/pages/DeviceLayout";
 import { Workspace } from "./components/layout/Workspace";
 import { WorkspaceIndex } from "./components/layout/WorkspaceIndex";
 import { HermesPage } from "./components/pages/HermesPage";
@@ -76,10 +77,10 @@ function App() {
         {/* Welcome page with device list */}
         <Route path="/" element={<WelcomePage />}>
           <Route index element={<DefaultMessage />} />
-          {/* Apps list for a device */}
-          <Route path="list/:udid/apps" element={<AppsView />} />
-          {/* Processes list for a device */}
-          <Route path="list/:udid/processes" element={<ProcessesView />} />
+          <Route path="list/:udid" element={<DeviceLayout />}>
+            <Route path="apps" element={<AppsView />} />
+            <Route path="processes" element={<ProcessesView />} />
+          </Route>
         </Route>
 
         {/* Standalone decompiler tools */}

@@ -1,14 +1,11 @@
 import { useParams, Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, Search } from "lucide-react";
+import { AlertCircleIcon } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 interface Application {
   name: string;
@@ -16,11 +13,11 @@ interface Application {
   pid: number;
 }
 
-import type { DeviceInfo } from "@/types/device";
+import { useDevice } from "./DeviceLayout";
 
 function AppCardSkeleton() {
   return (
-    <div className="block rounded-lg p-6 max-w-40 mx-auto">
+    <div className="min-w-0 rounded-lg px-3 py-4">
       <div className="mb-3 flex items-center justify-center">
         <Skeleton className="h-16 w-16 rounded-2xl" />
       </div>
@@ -30,15 +27,6 @@ function AppCardSkeleton() {
       </div>
     </div>
   );
-}
-
-function getPlatformFromDeviceInfo(
-  info: DeviceInfo | undefined,
-): "fruity" | "droid" {
-  if (info?.os?.name?.toLowerCase().includes("android")) {
-    return "droid";
-  }
-  return "fruity";
 }
 
 interface AppCardProps {
@@ -51,14 +39,15 @@ function AppCard({ app, udid, platform }: AppCardProps) {
   return (
     <Link
       to={`/workspace/${platform}/${udid}/app/${app.identifier}`}
-      className="block max-w-40 cursor-default select-none rounded-lg p-6 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
+      title={`${app.name}\n${app.identifier}`}
+      className="min-w-0 select-none rounded-lg px-3 py-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
     >
-      <div className="relative mb-3 flex items-center justify-center">
+      <div className="relative mx-auto mb-3 h-16 w-16">
         <img
           src={`/api/device/${udid}/icon/${app.identifier}`}
-          alt={app.name}
+          alt=""
           loading="lazy"
-          className="h-16 w-16 rounded-2xl"
+          className="h-16 w-16 rounded-2xl object-contain"
           onError={(e) => {
             e.currentTarget.src =
               "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23ddd'/%3E%3C/svg%3E";
@@ -74,10 +63,10 @@ function AppCard({ app, udid, platform }: AppCardProps) {
         )}
       </div>
       <div className="space-y-1 text-center">
-        <p className="line-clamp-2 text-sm font-medium leading-tight dark:text-foreground">
+        <p className="line-clamp-2 h-9 break-words text-sm font-medium leading-tight dark:text-foreground">
           {app.name}
         </p>
-        <p className="line-clamp-1 text-xs text-muted-foreground">
+        <p className="truncate text-xs text-muted-foreground">
           {app.identifier}
         </p>
       </div>
@@ -90,7 +79,7 @@ export function AppsView() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const platformParam = searchParams.get("platform");
-  const [searchQuery, setSearchQuery] = useState("");
+  const { searchQuery, platform, loading: infoLoading, error: infoError } = useDevice();
 
   const {
     data: apps = [],
@@ -109,23 +98,6 @@ export function AppsView() {
     enabled: !!udid,
   });
 
-  const {
-    data: deviceInfo,
-    isLoading: infoLoading,
-    error: infoError,
-  } = useQuery<DeviceInfo, Error>({
-    queryKey: ["deviceInfo", udid],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/device/${udid}/info`, { signal });
-      if (!res.ok) throw new Error(t("failed_to_fetch_device_info"));
-      return res.json();
-    },
-    enabled: !!udid,
-  });
-
-  const platform =
-    (platformParam as "fruity" | "droid" | null) ||
-    getPlatformFromDeviceInfo(deviceInfo);
   const loading = infoLoading || appsLoading;
   const error = infoError || appsError;
 
@@ -140,15 +112,7 @@ export function AppsView() {
   if (loading) {
     return (
       <div className="p-6">
-        <Skeleton className="mb-2 h-8 w-48" />
-        <Skeleton className="mb-6 h-4 w-96" />
-
-        <div className="mb-6 flex gap-2">
-          <Skeleton className="h-9 w-16" />
-          <Skeleton className="h-9 w-24" />
-        </div>
-
-        <div className="grid grid-cols-2 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-10">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
           {Array.from({ length: 16 }).map((_, i) => (
             <AppCardSkeleton key={i} />
           ))}
@@ -173,38 +137,7 @@ export function AppsView() {
 
   return (
     <div className="p-6">
-      <div className="native-chrome sticky top-0 z-10 -mx-6 -mt-6 flex items-center gap-2 border-b border-border bg-background px-6 py-3">
-        {deviceInfo && (
-          <div className="min-w-0 shrink-0">
-            <h1 className="text-sm font-semibold leading-tight dark:text-foreground">
-              {deviceInfo.name || t("device")}
-            </h1>
-            <p className="text-xs text-muted-foreground truncate">
-              {deviceInfo.arch} {deviceInfo.os?.name} {deviceInfo.os?.version}
-            </p>
-          </div>
-        )}
-        <div className="mx-auto flex overflow-hidden rounded-md border bg-background">
-          <Button variant="default" size="sm" className="rounded-none border-0 shadow-none">
-            {t("apps")}
-          </Button>
-          <Button variant="ghost" size="sm" className="rounded-none border-0 shadow-none" nativeButton={false} render={<Link to={`/list/${udid}/processes`} />}>
-            {t("processes")}
-          </Button>
-        </div>
-        <div className="relative shrink-0 w-56">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder={t("search_apps")}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-          />
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8 3xl:grid-cols-10">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
         {filteredApps.map((app) => (
           <AppCard
             key={app.identifier}
