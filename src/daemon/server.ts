@@ -12,10 +12,10 @@ function send(socket: net.Socket, res: Response) {
   socket.write(stringify(res) + "\n");
 }
 
-async function handle(req: Request): Promise<unknown> {
+export async function handle(req: Request): Promise<unknown> {
   switch (req.method) {
     case "ping":
-      return { pid: process.pid, project: env.workdir };
+      return { pid: process.pid, project: env.workdir, protocol: 2 };
     case "shutdown":
       return true;
     case "session.list":
@@ -26,17 +26,10 @@ async function handle(req: Request): Promise<unknown> {
       return sessions.close(req.params.id);
     case "session.gc":
       return sessions.gc();
-    case "rpc":
-      return sessions.rpc(
-        {
-          target: req.params.target,
-          session: req.params.session,
-          replace: req.params.replace,
-        },
-        req.params.ns,
-        req.params.method,
-        req.params.args,
-      );
+    case "capture":
+      return sessions.capture(req.params);
+    default:
+      throw new Error("Unknown daemon method; use session or capture commands");
   }
 }
 

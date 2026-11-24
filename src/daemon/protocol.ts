@@ -17,6 +17,8 @@ export interface SessionInfo extends Target {
   createdAt: number;
   lastUsed: number;
   lifecycle?: string;
+  identifier: string;
+  captures: string[];
 }
 
 export type Request =
@@ -28,14 +30,11 @@ export type Request =
   | { id: number; method: "session.gc"; params?: {} }
   | {
       id: number;
-      method: "rpc";
+      method: "capture";
       params: {
-        target?: Target;
-        session?: string;
-        replace?: boolean;
-        ns: string;
-        method: string;
-        args: unknown[];
+        session: string;
+        action: "list" | "start" | "stop";
+        name?: string;
       };
     };
 

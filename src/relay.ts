@@ -287,4 +287,8 @@ export function setup(
     socket.emit("log", level, text);
     logger.appendAgentLog(level, text);
   };
+
+  return async () => {
+    await Promise.all(writeChains.values());
+  };
 }

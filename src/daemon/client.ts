@@ -6,13 +6,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { paths, readManifest, stale } from "./run.ts";
 import { stringify, type Request, type Response } from "./protocol.ts";
 
-type Params = Omit<Request, "id">;
+type WithoutId<T> = T extends { id: number } ? Omit<T, "id"> : never;
+type Params = WithoutId<Request>;
 
 let nextId = 1;
 
 function entryArgs(args: string[]): string[] {
   const entry = process.argv[1];
-  const commands = new Set(["daemon", "rpc", "session"]);
+  const commands = new Set(["daemon", "session", "capture", "evidence"]);
   if (entry && !entry.startsWith("-") && !commands.has(entry)) {
     return [entry, ...args];
   }
@@ -58,21 +59,27 @@ async function send<T>(endpoint: string, msg: Params): Promise<T> {
       }
     });
     socket.on("error", reject);
+    socket.on("close", () => reject(new Error("Daemon disconnected before returning a result")));
+    socket.setTimeout(30_000, () => socket.destroy(new Error("Daemon request timed out")));
     socket.write(stringify(req) + "\n");
   });
 }
 
-async function ping(endpoint: string): Promise<boolean> {
+async function ping(endpoint: string): Promise<{ project: string; protocol?: number } | null> {
   try {
-    await send(endpoint, { method: "ping", params: {} });
-    return true;
+    return await send(endpoint, { method: "ping", params: {} });
   } catch {
-    return false;
+    return null;
   }
 }
 
+function compatible(info: { project: string; protocol?: number }, project: string) {
+  if (info.protocol !== 2) throw new Error("An older daemon is running. Run igf daemon stop, then retry");
+  if (path.resolve(info.project) !== project) throw new Error(`Daemon uses project ${info.project}; select its --project or use a different --label`);
+}
+
 function spawnDaemon(label: string, extra: string[]) {
-  const args = entryArgs(["daemon", "--label", label, ...extra]);
+  const args = entryArgs(["daemon", "run", "--label", label, ...extra]);
   const child = spawn(process.execPath, args, {
     detached: true,
     stdio: "ignore",
@@ -90,18 +97,21 @@ export interface ClientOpts {
 export async function endpoint(opts: ClientOpts = {}): Promise<string> {
   const label = opts.label ?? "default";
   const extra: string[] = [];
-  if (opts.project) extra.push("--project", path.resolve(opts.project));
+  const project = path.resolve(opts.project ?? process.env.PROJECT_DIR ?? ".igf");
+  extra.push("--project", project);
   if (opts.frida) extra.push("--frida", opts.frida);
 
   const known = await readManifest(label);
-  if (known && (await ping(known.endpoint))) return known.endpoint;
+  const running = known && await ping(known.endpoint);
+  if (running) { compatible(running, project); return known!.endpoint; }
 
   await stale(label);
   spawnDaemon(label, extra);
 
   for (let i = 0; i < 100; i++) {
     const manifest = await readManifest(label);
-    if (manifest && (await ping(manifest.endpoint))) return manifest.endpoint;
+    const info = manifest && await ping(manifest.endpoint);
+    if (info) { compatible(info, project); return manifest!.endpoint; }
     await sleep(50);
   }
 
@@ -117,5 +127,10 @@ export async function callKnown<T>(msg: Params, opts: ClientOpts = {}): Promise<
   const label = opts.label ?? "default";
   const known = await readManifest(label);
   if (!known) throw new Error(`daemon ${label} is not running`);
+  if (msg.method !== "shutdown") {
+    const info = await ping(known.endpoint);
+    if (!info) throw new Error(`daemon ${label} is not running`);
+    compatible(info, path.resolve(opts.project ?? process.env.PROJECT_DIR ?? ".igf"));
+  }
   return send<T>(known.endpoint, msg);
 }
