@@ -5,7 +5,7 @@ Grapefruit is a runtime mobile security research toolkit for iOS and Android. It
 ## Quick Start
 
 ```
-npx igf
+npx igf serve
 ```
 
 Then visit the URL shown in your terminal. This requires Node.js 22.18 or newer. For prebuilt binaries and other options, see the [installation guide](/docs/install).

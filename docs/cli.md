@@ -1,130 +1,117 @@
-# CLI and Daemon
+# Agent CLI
 
-The command-line interface is the agent-facing control plane for Grapefruit.
-It talks to a local daemon (`igfd`) that owns Frida sessions and recycles them
-when they become idle.
+IGF manages reusable mobile captures and their evidence. Coding agents use Frida
+for device discovery, custom scripts, and runtime inspection. The CLI has three
+main command groups: `session`, `capture`, and `evidence`. There is no MCP server.
 
-There is no MCP layer. AI agents should use the CLI directly.
+Bare `igf` prints help. `igf serve` opens the browser interface. Commands return
+JSON on stdout; failures return a JSON error on stderr and a nonzero exit code.
+`--json` is accepted for older callers but is no longer necessary.
 
-## Scope
+## Capture workflow
 
-The CLI provides Grapefruit's platform-specific inspection and managed captures.
-Use Frida's Python API or CLI directly for arbitrary scripts, memory operations,
-thread enumeration, module/symbol enumeration, and basic process metadata.
-
-These RPCs are no longer exposed through the CLI or its daemon:
-
-- `script.*`, `memory.*`, `threads.*`
-- `symbol.*`, except `symbol.strings` (platform-specific binary string extraction)
-- `info.processInfo`
-- `webview.evaluate`, `jsc.run`, `rn.inject`
-
-Removed calls fail before acquiring a session. Attach a separate Frida session
-for custom scripts; Grapefruit continues to own its captures and pin snapshots.
-The Web UI's RPC interface is separate and retains its existing inspectors.
-
-## Basic Flow
-
-`igf rpc` attaches to an existing daemon session when possible and creates one
-when needed:
+Use an explicit project directory so subsequent commands read the same evidence:
 
 ```sh
-igf rpc --device <udid> --platform ios --bundle com.example.app fs.ls /
-igf rpc --device <serial> --platform android --bundle com.example.app app.info
-igf rpc --device <udid> --platform ios --pid 123 --name backboardd fs.roots
+export PROJECT_DIR="$PWD/.igf"
+igf session open --device DEVICE --platform android --bundle com.example.app
 ```
 
-The command acquires a short lease, runs one RPC call, then releases the lease.
-The daemon keeps the Frida session alive until idle garbage collection closes it.
-
-Use an explicit session id when a caller wants to bind to a specific existing
-session:
+The response includes the session `id`, target `pid`, `deviceId`, and evidence
+`identifier`. Use the returned identifier for process targets; it is not always
+the process name. For app targets it is the bundle/package ID.
 
 ```sh
-igf session ls
-igf rpc --session <id> fs.ls /
-igf session close <id>
+igf capture list --session SESSION
+igf capture start crypto --session SESSION
+# Exercise the app or run a separate Frida script against the returned PID.
+igf capture stop crypto --session SESSION
+igf evidence query crypto --device DEVICE --identifier com.example.app --limit 20
+igf session close SESSION
 ```
 
-Arguments after `namespace.method` are parsed as JSON when they look like JSON.
-Plain strings remain strings:
+`capture list` reports available presets and their active state. Starting and
+stopping accepts a preset name, never an agent namespace or method. Generic
+`igf rpc` and the daemon RPC dispatcher have been removed. Use Frida directly
+for filesystem/keychain inspection, class and module enumeration, memory
+operations, and custom hooks.
+
+The daemon loads capture-only Frida bundles exposing list/start/stop. Sessions
+start with no captures and never restore saved browser hooks. Opening an app
+reuses its running process or spawns it if necessary. Capture commands require
+an existing session and never attach implicitly.
+
+## Saved evidence
+
+Evidence commands read the project's SQLite database directly in read-only mode.
+They need no server, daemon, SDK, or connected device, and do not create or
+migrate databases. A project without evidence returns an empty result.
 
 ```sh
-igf rpc --device <udid> --platform ios --bundle com.example.app fs.ls '"/tmp"'
-igf rpc --device <udid> --platform ios --bundle com.example.app geolocation.fake 37.7749 -122.4194
+igf evidence list
+igf evidence query http --device DEVICE --bundle com.example.app --limit 50
+igf evidence query http --device DEVICE --bundle com.example.app --before 123
+igf evidence export http --device DEVICE --bundle com.example.app --format har --output traffic.har
+igf evidence attachment http --device DEVICE --bundle com.example.app --id 123 --output response.bin
 ```
 
-Use `--json` for predictable machine output.
+Kinds: `hooks`, `crypto`, `http`, `nsurl`, `jni`, `flutter`, `xpc`, `privacy`, and
+`hermes`. General presets such as clipboard and file operations write to `hooks`;
+use the record's `category` to distinguish them. `--bundle` aliases `--identifier`.
 
-## Daemon Labels
+Queries return previews with a 256 KiB content budget. Large fields and arrays
+are shortened; binary payloads are represented by their byte lengths. Use
+`export` for full text/JSON and `attachment` for binary data. Attachment IDs are
+the numeric evidence row IDs, not HTTP request IDs. Binary exports support HTTP,
+NSURL, crypto, and Hermes records. Files must not already exist.
 
-Like tmux, multiple daemon instances can be selected by label:
+Queries and exports default to 50 records and accept `--limit` up to 1000.
+Records are ordered by descending ID. Pass `nextBefore` back as `--before` to
+continue; null means the selected range has ended. `--after` restricts results
+to newer IDs and can be combined with `--before`. HTTP/NSURL records update in
+place, so re-query after stopping capture to obtain completed requests. A cursor
+is for pagination, not a stream of every update.
+
+`export` defaults to JSON and supports HAR for `http` and `nsurl`. Its response
+includes the artifact path, record count, and `nextBefore`; exports are bounded
+pages too. `evidence list` lists datasets with counts and reports `truncated`
+if its limit is exceeded.
+
+## Session lifecycle
 
 ```sh
-igf -L default session ls
-igf -L mastg rpc --device <udid> --platform ios --bundle com.example.app fs.roots
-igf -L mastg daemon stop
+igf session list
+igf session open --device DEVICE --platform ios --pid 123 --name example
+igf session close SESSION
+igf session gc
+igf daemon stop
 ```
 
-If the selected daemon is not running, the CLI starts it automatically.
+An active capture keeps its session alive until stopped, explicitly closed, or
+the target exits. Close the session when finished to unload its instrumentation.
+Inactive sessions expire after 10 minutes for apps and 30 minutes for process
+targets. The idle limits can be overridden with `IGF_APP_SESSION_TTL_MS` and
+`IGF_DAEMON_SESSION_TTL_MS`.
 
-## Rendezvous Files
+On iOS, opening another app closes an idle app session on that device. A session
+with active captures or an in-flight command requires `--replace` to be replaced.
 
-The daemon rendezvous lives in the user temp directory. These files are
-advisory only; a daemon is considered alive only when the endpoint responds to
-the protocol ping.
+`-L NAME` selects an isolated daemon. `--project PATH` overrides `PROJECT_DIR`.
+Commands reject a running daemon bound to another project instead of silently
+writing evidence elsewhere. After upgrading from the generic RPC CLI, run
+`igf daemon stop` once to stop the old daemon; new commands check the protocol
+version. Session open/list starts the selected daemon automatically. Other
+session and capture operations require it to be running.
 
-macOS and Linux:
+The daemon's rendezvous remains under `$TMPDIR/igf-<uid>/<label>` on Unix or
+`%TEMP%/igf-<user-hash>/<label>` on Windows. Evidence remains in the project.
 
-```text
-$TMPDIR/igf-$uid/<label>/
-  igfd.sock
-  igfd.pid
-  igfd.json
-```
-
-Windows:
-
-```text
-%TEMP%\igf-<user-hash>\<label>\
-  igfd.pid
-  igfd.json
-
-\\.\pipe\igf-<user-hash>-<label>
-```
-
-Durable data such as logs, stores, and pin snapshots still lives under the
-project directory (`--project` or `PROJECT_DIR`). Temp files only identify the
-running daemon.
-
-## Session Policy
-
-Session keys are stable:
-
-```text
-app:<device>:<platform>:<bundle>
-daemon:<device>:<platform>:<pid>
-```
-
-For app sessions, `igf rpc` reuses the matching key or creates it. On iOS, only
-one app session may be active on a device at a time. If a different iOS app
-session is active, the daemon closes an idle one before attaching to the new
-target. If that session has active references, the command fails unless
-`--replace` is passed.
-
-Daemon sessions are independent and do not participate in the iOS app-session
-mutex.
-
-Idle sessions are closed automatically:
-
-- app sessions: 10 minutes
-- inactive/background app sessions: 2 minutes
-- daemon sessions: 30 minutes
-
-The values can be overridden for tests or local workflows:
+## Browser interface
 
 ```sh
-IGF_APP_SESSION_TTL_MS=600000
-IGF_INACTIVE_SESSION_TTL_MS=120000
-IGF_DAEMON_SESSION_TTL_MS=1800000
+igf serve --no-open --port 31337
 ```
+
+The browser interface and REST endpoints remain available for interactive work.
+Its inspector RPC is independent of the smaller capture daemon protocol. The
+browser's saved hook configuration is not restored or overwritten by CLI sessions.

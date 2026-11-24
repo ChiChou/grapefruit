@@ -11,7 +11,7 @@ npm install -g igf
 Then run:
 
 ```
-igf
+igf serve
 ```
 
 ## Prebuilt Binary
@@ -75,7 +75,7 @@ Grapefruit requires Frida server running on the target device. Follow the offici
 Frida 16 is also supported for environments that haven't migrated yet. To use Frida 16, pass the CLI flag or set the environment variable:
 
 ```
-igf --frida 16
+igf serve --frida 16
 ```
 
 Or:

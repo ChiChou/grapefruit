@@ -1,97 +1,63 @@
 ---
 name: igf
 description: >-
-  Use Grapefruit's CLI for platform-specific mobile app inspection and
-  managed captures. Query persisted evidence through the REST API.
-  Use Frida directly for custom scripts and generic runtime primitives.
+  Manage mobile capture sessions and query saved evidence with the IGF CLI.
+  Use for reusable HTTP, crypto, JNI, and privacy captures on iOS or Android.
 ---
 
-# IGF CLI
+# IGF capture workflow
 
-## Scope
+Use IGF for managed captures and persisted evidence. Use Frida directly for
+custom scripts, device discovery, filesystem/keychain inspection, memory,
+classes, modules, and symbols. No generic IGF RPC or MCP interface is available.
 
-Use IGF for platform-specific inspection (storage, keychain/keystore, manifests,
-frameworks) and managed captures with persisted evidence and hook snapshots.
-Use Frida's Python API or CLI for custom scripts, memory operations, threads,
-module/symbol enumeration, and basic process metadata. Attach a separate Frida
-session for that work.
+Choose one project directory (`--project PATH` or `PROJECT_DIR`) for the task.
+Commands return JSON; failures return JSON on stderr with a nonzero exit code.
+Bare `igf` shows help. A web server is unnecessary for the CLI.
 
-The CLI and its daemon do not expose `script.*`, `memory.*`, `threads.*`,
-`symbol.*` (except platform-specific `symbol.strings`), `info.processInfo`,
-`webview.evaluate`, `jsc.run`, or `rn.inject`.
-
-## Commands
+## Session and capture
 
 ```sh
-igf rpc [target options] <namespace.method> [args...]
-igf session ls --json
-igf session open [target options]
-igf session close <id>
-igf session gc
-igf daemon stop
-igf setup [--global]
+igf session open --device DEVICE --platform android --bundle com.example.app
+igf session open --device DEVICE --platform ios --pid 123 --name example
+igf session list
+igf capture list --session SESSION
+igf capture start crypto --session SESSION
+igf capture stop crypto --session SESSION
+igf session close SESSION
 ```
 
-Target options:
+Use the session response's `id` for capture commands, `pid` for a separate Frida
+script, and `deviceId` plus `identifier` for evidence queries. Capture commands
+require an existing session. List presets on the actual target to learn what is
+available; do not assume every preset works on every platform.
 
-- `--device <id> --platform <ios|android> --bundle <id>` for an app.
-- `--device <id> --platform <ios|android> --pid <pid> [--name <name>]` for a process.
-- `--session <id>` to reuse an explicit daemon session.
+Sessions start without restoring old hooks. Active captures keep the session
+alive. Stop the captures and close sessions you opened when finished. On iOS,
+`--replace` closes an existing active app session; use it only when the task
+calls for that replacement. `-L NAME` isolates daemon instances. If an old
+daemon protocol is reported, stop it with `igf daemon stop` before retrying.
 
-Reuse the target supplied by the user. `-L <label>` selects an isolated daemon;
-`--project <path>` selects its data directory. `--replace` replaces an active iOS
-app session when needed. `--json` requests predictable machine output.
-
-RPC arguments are positional JSON values or plain strings. Use the actual
-namespace and method names from `agent/src/{fruity,droid}/router.ts` and their
-exported modules; there are no `igf agent`, `igf device`, `igf log`, or
-`igf history` subcommands.
-
-## Examples
+## Evidence
 
 ```sh
-# Inspect app storage
-igf rpc --device DEVICE --platform android --bundle com.example.app fs.roots
-igf rpc --session SESSION fs.ls /data/user/0/com.example.app
-igf rpc --session SESSION sqlite.tables /path/to/database
-igf rpc --session SESSION sqlite.dump /path/to/database users
-
-# Inspect app metadata
-igf rpc --device DEVICE --platform android --bundle com.example.app app.info
-igf rpc --device DEVICE --platform ios --bundle com.example.app info.plist
-
-# Manage captures
-igf rpc --session SESSION pins.list
-igf rpc --session SESSION pins.start crypto
-igf rpc --session SESSION pins.snapshot
-igf rpc --session SESSION pins.stop crypto
+igf evidence list
+igf evidence query crypto --device DEVICE --identifier IDENTIFIER --limit 20
+igf evidence query crypto --device DEVICE --identifier IDENTIFIER --before ROW_ID
+igf evidence export http --device DEVICE --identifier IDENTIFIER --format har --output traffic.har
+igf evidence attachment crypto --device DEVICE --identifier IDENTIFIER --id ROW_ID --output bytes.bin
 ```
 
-Common pin IDs:
+Evidence reads local storage without attaching to a device or starting a server.
+Kinds are hooks, crypto, http, nsurl, jni, flutter, xpc, privacy, and hermes.
+General capture presets write to hooks; inspect each record's category.
 
-- Both: `crypto`, `flutter`, `privacy`.
-- Android: `http`, `jni`, `classloader`, `clipboard`, `broadcast`, `intent`,
-  `sharedpref`, `pendingintent`, `sslpinning`, `webview`.
-- iOS: `nsurl`, `xpc`, `sqlite`, `pasteboard`, `deviceid`, `biometric`, `fileops`.
+Query results are previews. For full text or JSON, use export; for binary data,
+use attachment. Exports refuse to overwrite existing files. Query/export return
+up to 50 records by default, maximum 1000. Follow `nextBefore` to page backward;
+`--after` limits to newer IDs. HTTP/NSURL rows update in place: query again after
+stopping capture to read completed requests. A result with no records means no
+stored evidence, not proof that the target did not perform the behavior.
 
-RPC acquires a short lease and releases it after the call. The daemon keeps the
-instrumentation session alive until idle collection closes it. Stop captures
-when finished and retrieve their persisted results.
-
-## Persisted Evidence and Device Discovery
-
-The Web server is separate from the CLI daemon. Start `igf --no-open` with the
-same `--project` directory to query its REST API (default localhost:31337).
-
-```sh
-curl -s http://localhost:31337/api/devices
-curl -s http://localhost:31337/api/device/DEVICE/apps
-curl -s 'http://localhost:31337/api/history/crypto/DEVICE/com.example.app?limit=50'
-curl -s 'http://localhost:31337/api/history/http/DEVICE/com.example.app?limit=50'
-curl -s 'http://localhost:31337/api/history/nsurl/DEVICE/com.example.app?limit=50'
-```
-
-Additional history types include `jni`, `flutter`, `xpc`, `privacy`, and
-`hermes`. Hook records are at `/api/hooks/DEVICE/IDENTIFIER`. Consult `src/routes/data.ts` and `src/routes/hermes.ts` for filters
-and attachments. Present findings with actual captured evidence. Summarize large
-results and retrieve only the records needed.
+Keep large results in artifacts and cite record IDs and artifact paths in findings.
+Use `igf evidence --help` for the full query/export syntax.

@@ -5,7 +5,7 @@ Grapefruit 是一款面向 iOS 和 Android 的运行时移动安全研究工具�
 ## 快速开始
 
 ```
-npx igf
+npx igf serve
 ```
 
 在浏览器中打开终端输出的地址。该方式需要 Node.js 22.18 或更高版本。预编译二进制和其他安装方式见[安装指南](/cn/docs/install)。

@@ -11,7 +11,7 @@
 [![License](https://img.shields.io/github/license/chichou/grapefruit)](https://github.com/ChiChou/Grapefruit/blob/master/LICENSE)
 
 Runtime mobile application instrumentation toolkit powered by [Frida](https://frida.re).
-Inspect, hook, and modify mobile apps through a web-based interface.
+Manage captures and saved evidence through an agent-focused CLI, with a web interface for interactive inspection.
 
 Now it supports both iOS and Android!
 
@@ -23,13 +23,13 @@ Requires [Frida](https://frida.re) server running on your device. Follow the [of
 
 ```sh
 npm install -g igf
-igf
+igf --help
 ```
 
 **Or run without installing (requires Node.js 22.18+)**
 
 ```sh
-npx igf
+npx igf --help
 ```
 
 **Prebuilt binaries** for macOS, Linux, and Windows are available on [GitHub Releases](https://github.com/chichou/grapefruit/releases).
@@ -38,7 +38,11 @@ Both source development and prebuilt executables use Node.js; see the [developme
 ## Usage
 
 ```
-igf [options]           Start the server (default)
+igf session open ...   Open a managed capture session
+igf capture ...        List, start, and stop capture presets
+igf evidence ...       Query and export saved evidence offline
+igf serve [options]    Start the web interface
+igf --help             Show command help
 
 Options:
   --frida <16 | 17>      Frida version to use (default: 17)
@@ -61,6 +65,10 @@ Options:
 
 Command-line flags take precedence over environment variables when both are set.
 
+For the coding-agent workflow, see [CLI and Daemon](docs/cli.md). Agents use
+Frida directly for custom scripts; IGF manages reusable captures and their saved
+evidence. Bare `igf` shows help. Existing browser workflows start with `igf serve`.
+
 ## Features
 
 - **Runtime Method Hooking** - Intercept native and managed functions with structured logging
@@ -75,7 +83,7 @@ Command-line flags take precedence over environment variables when both are set.
 - **Privacy Monitor** - Track sensitive API access (camera, microphone, location, sensors, etc.)
 - **Thread Inspector** - View and manage process threads
 - **Module/Symbol Browser** - Inspect loaded modules and exported symbols
-- **Analysis & Decompilation** - DEX, Flutter AOT, Hermes bytecode, and native code. AI assistance available for hook script generation
+- **Analysis & Decompilation** - DEX, Flutter AOT, Hermes bytecode, and native code. offline native hook signature templates
 
 ### iOS
 

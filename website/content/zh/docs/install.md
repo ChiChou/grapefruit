@@ -11,7 +11,7 @@ npm install -g igf
 然后运行：
 
 ```
-igf
+igf serve
 ```
 
 ## 预编译二进制
@@ -75,7 +75,7 @@ Grapefruit 需要在目标设备上运行 Frida server。按官方指南配置�
 如果你的环境尚未迁移到 Frida 17，也可以使用 Frida 16。通过命令行参数或环境变量切换：
 
 ```
-igf --frida 16
+igf serve --frida 16
 ```
 
 或者：
