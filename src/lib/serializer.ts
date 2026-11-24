@@ -45,12 +45,12 @@ export function app(app: Application): SerializedApp {
   };
 }
 
-export function process(proc: Process): SerializedProcess {
+export function process(proc: Pick<Process, "name" | "pid" | "parameters">): SerializedProcess {
   const { name, pid, parameters } = proc;
   const params = parameters as {
     path?: string;
     user?: string;
-    ppid?: number;
+    ppid?: number | bigint;
     started?: string;
   };
   return {
@@ -58,7 +58,7 @@ export function process(proc: Process): SerializedProcess {
     pid,
     path: params.path,
     user: params.user,
-    ppid: params.ppid,
+    ppid: params.ppid === undefined ? undefined : Number(params.ppid),
     started: params.started,
   };
 }
