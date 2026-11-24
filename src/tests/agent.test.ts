@@ -4,7 +4,7 @@ import assert from "node:assert";
 import { agent } from "../lib/assets.ts";
 
 describe("load agent", () => {
-  ["fruity", "droid", "transport"].forEach((variant) => {
+  ["fruity", "droid", "transport", "capture-fruity", "capture-droid"].forEach((variant) => {
     it(`should load ${variant} agent source`, async () => {
       const source = await agent(variant);
       assert(typeof source === "string", "Agent source should be a string");

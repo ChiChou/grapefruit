@@ -12,6 +12,8 @@
   "scripts": {
     "build:fruity": "frida-compile src/fruity/index.ts -o dist/fruity.js",
     "build:droid": "frida-compile src/droid/index.ts -o dist/droid.js",
+    "build:capture:fruity": "frida-compile src/fruity/capture.ts -o dist/capture-fruity.js",
+    "build:capture:droid": "frida-compile src/droid/capture.ts -o dist/capture-droid.js",
     "build:transport": "frida-compile src/transport.ts -o dist/transport.js",
     "watch:fruity": "npm run build:fruity -- --watch",
     "watch:droid": "npm run build:droid -- --watch",
