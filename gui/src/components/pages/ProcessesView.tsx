@@ -165,74 +165,72 @@ export function ProcessesView() {
           {searchQuery ? t("no_processes_matching_search") : t("no_processes_found")}
         </p>
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <SortableHead field="pid">PID</SortableHead>
-                <SortableHead field="name">{t("name")}</SortableHead>
-                <SortableHead field="user">{t("user")}</SortableHead>
-                <SortableHead field="path">{t("path")}</SortableHead>
-                <TableHead className="w-12"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredAndSortedProcesses.map((process) => (
-                <TableRow key={process.pid}>
-                  <TableCell>
-                    <Link
-                      to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
-                      className="text-amber-600 dark:text-amber-400 hover:underline"
-                    >
-                      {process.pid}
-                    </Link>
-                  </TableCell>
-                  <TableCell>
-                    <Link
-                      to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
-                      className="block"
-                    >
-                      {process.name}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {process.user ?? "-"}
-                  </TableCell>
-                  <TableCell
-                    className="text-muted-foreground text-xs font-mono truncate max-w-xs"
-                    title={process.path}
+        <Table>
+          <TableHeader>
+            <TableRow className="border-border hover:bg-transparent">
+              <SortableHead field="pid">PID</SortableHead>
+              <SortableHead field="name">{t("name")}</SortableHead>
+              <SortableHead field="user">{t("user")}</SortableHead>
+              <SortableHead field="path">{t("path")}</SortableHead>
+              <TableHead className="w-12"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="[&_tr]:border-border/40">
+            {filteredAndSortedProcesses.map((process) => (
+              <TableRow key={process.pid}>
+                <TableCell>
+                  <Link
+                    to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
+                    className="text-amber-600 dark:text-amber-400 hover:underline"
                   >
-                    {process.path ?? "-"}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <button
-                            type="button"
-                            onClick={(e) => e.stopPropagation()}
-                            className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-muted-foreground hover:text-red-500 transition-colors"
-                            title={t("kill_process")}
-                          />
-                        }
+                    {process.pid}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <Link
+                    to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
+                    className="block"
+                  >
+                    {process.name}
+                  </Link>
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {process.user ?? "-"}
+                </TableCell>
+                <TableCell
+                  className="text-muted-foreground text-xs font-mono truncate max-w-xs"
+                  title={process.path}
+                >
+                  {process.path ?? "-"}
+                </TableCell>
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <button
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          className="p-1 rounded hover:bg-red-100 dark:hover:bg-red-900/30 text-muted-foreground hover:text-red-500 transition-colors"
+                          title={t("kill_process")}
+                        />
+                      }
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        onClick={(e) => handleKillProcess(process.pid, e)}
+                        className="text-destructive focus:text-destructive"
                       >
-                        <XCircle className="w-4 h-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onClick={(e) => handleKillProcess(process.pid, e)}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          {t("kill_process")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+                        {t("kill_process")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
     </div>
   );
