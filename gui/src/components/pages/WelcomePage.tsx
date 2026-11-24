@@ -13,22 +13,19 @@ export function WelcomePage() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden sm:flex-row">
-      <div className="native-chrome flex w-full flex-col border-b border-border bg-sidebar sm:h-full sm:w-64 sm:border-b-0 sm:border-r">
-        <div className="flex h-16 items-center justify-center border-b border-sidebar-border px-4">
+      <div className="native-chrome flex w-full shrink-0 flex-col border-b border-border bg-sidebar sm:h-full sm:w-64 sm:border-b-0 sm:border-r">
+        <div className="flex h-14 items-center border-b border-sidebar-border px-5">
           <Link
             to="/"
             aria-label={t("logo_alt")}
             className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           >
-            <img src={logo} alt={t("logo_alt")} className="h-10 w-40" />
+            <img src={logo} alt={t("logo_alt")} className="h-8 w-32" />
           </Link>
         </div>
 
         {/* Devices */}
-        <div className="flex-1 overflow-auto px-4">
-          <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider mb-2">
-            {t("devices")}
-          </p>
+        <div className="flex-1 overflow-auto px-3 py-3">
           <Devices />
         </div>
 
@@ -68,7 +65,7 @@ export function WelcomePage() {
           <DarkmodeToggle />
         </footer>
       </div>
-      <main className="flex-1 overflow-auto">
+      <main className="min-h-0 min-w-0 flex-1 overflow-auto">
         <Outlet />
       </main>
     </div>

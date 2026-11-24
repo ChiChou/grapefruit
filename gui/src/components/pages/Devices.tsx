@@ -2,12 +2,10 @@ import io from "socket.io-client";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { TriangleAlert, RefreshCw, Plus, X } from "lucide-react";
+import { TriangleAlert, RefreshCw, Plus, Ellipsis, Smartphone, Monitor, Network } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { Spinner } from "@/components/ui/spinner";
-import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -33,6 +31,7 @@ export function Devices() {
   const {
     data: devices = [],
     isLoading: loading,
+    isFetching,
     error,
     refetch,
   } = useQuery<Device[], Error>({
@@ -93,7 +92,6 @@ export function Devices() {
 
   useEffect(() => {
     const socket = io("/devices").on("change", () => {
-      console.log("device changed");
       queryClient.invalidateQueries({ queryKey: ["devices"] });
     });
 
@@ -102,57 +100,34 @@ export function Devices() {
     };
   }, [queryClient]);
 
-  if (loading) {
-    return (
-      <>
-        <h2 className="mb-4 text-lg  dark:text-foreground font-light">
-          <Spinner className="inline-block h-5 w-5 animate-spin" />
-        </h2>
-        <div className="flex flex-col gap-2" role="status" aria-live="polite">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-8 w-3/4 rounded-md bg-accent animate-pulse"
-            />
-          ))}
-        </div>
-      </>
-    );
-  }
-
-  if (error) {
-    return (
-      <>
-        <p className="text-sm text-red-500 dark:text-red-400">
-          {t("error")}: {error.message}
-        </p>
-      </>
-    );
-  }
-
   return (
     <>
-      <div className="flex items-end justify-between mb-4">
+      <div className="mb-2 flex h-8 items-center gap-1 px-2">
+        <h2 className="mr-auto text-xs font-medium text-muted-foreground">{t("devices")}</h2>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon-sm"
+          className="h-7 w-7"
+          disabled={isFetching}
+          aria-label={t("reload")}
           onClick={() => refetch()}
           title={t("reload")}
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
         </Button>
         <DropdownMenu open={addMenuOpen} onOpenChange={setAddMenuOpen}>
           <DropdownMenuTrigger
-            render={<Button variant="outline" size="icon-sm" title={t("add_device")} />}
+            render={<Button variant="ghost" size="icon-sm" className="h-7 w-7" aria-label={t("add_device")} title={t("add_device")} />}
           >
             <Plus className="h-4 w-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-64 p-4">
             <div className="space-y-3">
-              <label className="text-sm font-medium">
+              <label htmlFor="remote-address" className="text-sm font-medium">
                 {t("add_remote_device")}
               </label>
               <input
+                id="remote-address"
                 type="text"
                 placeholder={t("ip_address")}
                 value={ipAddress}
@@ -185,40 +160,42 @@ export function Devices() {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <Separator className="mb-4" />
-      {devices.length === 0 ? (
+      {error && <p role="alert" className="px-2 py-2 text-xs text-destructive">{error.message}</p>}
+      {loading ? (
+        <div role="status" aria-label={t("loading")} className="space-y-1">
+          {Array.from({ length: 3 }, (_, i) => <div key={i} className="h-9 animate-pulse rounded-md bg-accent" />)}
+        </div>
+      ) : devices.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center flex items-center justify-center gap-2">
           <TriangleAlert className="h-4 w-4" />
           {t("no_devices_found")}
         </p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-1">
           {devices.map((device) => (
-            <li key={device.id} className="flex items-center gap-2 min-w-0">
+            <li key={device.id} className={`group flex min-w-0 items-center rounded-md ${udid === device.id ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-accent/50"}`}>
               <Link
                 to={`/list/${device.id}/apps`}
-                className={`flex-1 block rounded-md px-3 py-2 text-sm transition-colors hover:bg-accent min-w-0 truncate ${
-                  udid === device.id
-                    ? "bg-accent font-medium text-accent-foreground"
-                    : "text-muted-foreground"
-                }`}
+                aria-current={udid === device.id ? "page" : undefined}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 title={device.name || device.id}
               >
-                {device.name || device.id}
+                {device.type === "usb" ? <Smartphone aria-hidden="true" className="h-4 w-4 shrink-0" /> : device.type === "remote" ? <Network aria-hidden="true" className="h-4 w-4 shrink-0" /> : <Monitor aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                <span className="truncate">{device.name || device.id}</span>
               </Link>
-              {device.type === "remote" && (
+              {device.removable && (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     render={
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        title={t("delete")}
-                        className="shrink-0 flex-none"
+                        aria-label={`${t("actions")}: ${device.name || device.id}`}
+                        className="mr-1 h-7 w-7 shrink-0"
                       />
                     }
                   >
-                    <X className="h-4 w-4" />
+                    <Ellipsis className="h-4 w-4" />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
