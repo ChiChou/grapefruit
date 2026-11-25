@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
-import { PanelBottom, PanelLeft, RotateCcw, Search } from "lucide-react";
+import { Keyboard, PanelBottom, PanelLeft, RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface WorkspaceActionsValue {
@@ -30,6 +30,7 @@ export function WorkspaceActions() {
 
   return (
     <div className="native-chrome flex h-full items-center gap-0.5 px-1">
+      <Button variant="ghost" size="icon-xs" aria-label={t("shortcuts")} title={`${t("shortcuts")} (?)`} onClick={() => window.dispatchEvent(new Event("workspace:shortcuts"))}><Keyboard className="text-muted-foreground" /></Button>
       <Button
         variant="ghost"
         size="icon-xs"

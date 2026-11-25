@@ -4,18 +4,15 @@ import type { DockviewApi, AddPanelOptions } from "dockview";
 export interface DockContextType {
   api: DockviewApi | null;
   /**
-   * Open or focus a singleton panel (only one instance allowed).
-   * If the panel already exists, it will be focused instead of creating a new one.
+   * Navigate to a session tool, or open a document in Files.
    */
   openSingletonPanel: (options: AddPanelOptions) => void;
   /**
-   * Open or focus a file viewer panel.
-   * Panels are identified by their id (e.g. constructed from file path).
-   * If a panel with the same id exists, it will be focused.
+   * Open a document in Files. Runtime inspections navigate to their tool route.
    */
   openFilePanel: (options: AddPanelOptions) => void;
   /**
-   * Reset the dock layout to the default (Home tab only).
+   * Return Home and restore the navigation and output panel defaults.
    */
   resetLayout: () => void;
 }

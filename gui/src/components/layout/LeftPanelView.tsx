@@ -1,153 +1,57 @@
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { useRef, useState } from "react";
+import { NavLink, useLocation, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ChevronDown, ChevronRight, FolderOpen } from "lucide-react";
+import { useSession } from "@/context/SessionContext";
+import { useRuntimes } from "@/context/RuntimeContext";
+import { getRouteFeatures, getPanelFeatures, type FeatureIcon } from "@/lib/features";
+import { useDock } from "@/context/DockContext";
+import { destination, documents } from "@/lib/workspace";
+import { useList } from "@/lib/use-list";
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { DarkmodeToggle } from "../shared/DarkmodeToggle";
-import { LanguageSelector } from "../shared/LanguageSelector";
-import { useSession, Mode } from "@/context/SessionContext";
-import { getRouteFeatures } from "@/lib/features";
+type Item = { id: string; label: string; icon: FeatureIcon; href?: string; open?: () => void };
+const runtime = new Set(["classes", "modules", "threads", "il2cpp", "jsc", "webview", "droidWebview", "reactNative"]);
+const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders", "handles", "droidHandles"]);
+const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "flutterChannels", "memoryScan", "uiDump"]);
 
-import logo from "../../assets/grapefruit.svg";
-
-interface NavItemProps {
-  to: string;
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}
-
-function NavItem({ to, icon, label, onClick }: NavItemProps) {
-  return (
-    <NavLink
-      to={to}
-      aria-label={label}
-      onClick={onClick}
-      className={({ isActive }) =>
-        `relative flex h-11 w-full shrink-0 items-center justify-center border-l-2 text-sidebar-foreground/60 outline-none hover:bg-sidebar-accent/50 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50 ${
-          isActive ? "border-primary bg-sidebar-accent/50 text-sidebar-foreground" : "border-transparent"
-        }`
-      }
-    >
-      <Tooltip>
-        <TooltipTrigger render={<span className="flex items-center justify-center" />}>
-          {icon}
-        </TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    </NavLink>
-  );
-}
-
-interface ActionNavItemProps {
-  icon: React.ReactNode;
-  label: string;
-  onClick: () => void;
-}
-
-function ActionNavItem({ icon, label, onClick }: ActionNavItemProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      className="mx-auto flex h-9 w-9 items-center justify-center rounded-md text-sidebar-foreground/70 outline-none hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <Tooltip>
-        <TooltipTrigger render={<span className="flex items-center justify-center" />}>
-          {icon}
-        </TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    </button>
-  );
-}
-
-type NavEntry =
-  | { kind: "route"; route: string; icon: React.ReactNode; label: string }
-  | { kind: "action"; id: string; icon: React.ReactNode; label: string; action: () => void };
-
-export function ActivityBar({ onNavigate }: { onNavigate: () => void }) {
+export function ActivityBar({ last }: { last: Record<string, string> }) {
   const { t } = useTranslation();
-  const { device, bundle, platform, mode, pid } = useSession();
-  // Determine the target for URL (bundle for app mode, pid for daemon mode)
-  const target = mode === Mode.App ? bundle : pid;
-  const basePath = `/workspace/${platform}/${device}/${mode}/${target}`;
-
-  const routeItems = getRouteFeatures(platform, mode);
-  const navItems: NavEntry[] = routeItems.map((f) => {
-    const Icon = f.icon;
-    return {
-      kind: "route" as const,
-      route: f.route,
-      icon: <Icon className="h-5 w-5" />,
-      label: t(f.label),
-    };
-  });
-
-  return (
-    <nav aria-label={t("navigation")} className="workspace-activity native-chrome flex w-12 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
-      <div className="flex h-10 shrink-0 items-center justify-center">
-        <Link
-          to={`/list/${device}/apps`}
-          aria-label={t("apps")}
-          className="flex h-9 w-9 items-center justify-center rounded-md outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring/50"
-        >
-          <img src={logo} alt={t("logo_alt")} className="h-6 w-6" />
-        </Link>
-      </div>
-
-      {navItems.length > 0 ? (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {navItems.map((item) =>
-            item.kind === "route" ? (
-              <NavItem
-                key={item.route}
-                to={`${basePath}/${item.route}`}
-                icon={item.icon}
-                label={item.label}
-                onClick={onNavigate}
-              />
-            ) : (
-              <ActionNavItem
-                key={item.id}
-                icon={item.icon}
-                label={item.label}
-                onClick={item.action}
-              />
-            ),
-          )}
-        </div>
-      ) : (
-        <div className="flex-1" />
-      )}
-
-      {/* Settings at bottom */}
-      <div className="flex flex-col items-center gap-1 py-2">
-        <LanguageSelector />
-        <DarkmodeToggle />
-      </div>
-    </nav>
-  );
-}
-
-export function LeftPanelView() {
-  const { t } = useTranslation();
-  const { platform, mode } = useSession();
+  const { openFilePanel } = useDock();
+  const { device, platform, mode } = useSession();
+  const { target } = useParams();
   const { pathname } = useLocation();
-  const feature = getRouteFeatures(platform, mode).find((f) =>
-    pathname.endsWith(`/${f.route}`),
-  );
-
-  return (
-    <aside className="flex h-full min-w-0 flex-col bg-sidebar/40">
-      <div className="native-chrome flex h-8 shrink-0 items-center border-b border-border px-3 text-[11px] font-medium tracking-wide text-muted-foreground">
-        {feature ? t(feature.label) : t("navigation")}
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto"><Outlet /></div>
-    </aside>
-  );
+  const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target ?? "")}`;
+  const runtimes = useRuntimes();
+  const host = useRef<HTMLElement>(null);
+  const keys = useList(host, { selector: "[data-tool]" });
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const items: Item[] = [
+    ...getRouteFeatures(platform, mode, runtimes).map((item) => ({ id: item.route, label: item.label, icon: item.icon, href: last[item.route] ?? `${base}/${item.route}` })),
+    { id: "files", label: "files", icon: FolderOpen, href: `${base}/files` },
+    ...getPanelFeatures(platform, mode, runtimes).filter((item) => item.component !== "files").map((item) => ({
+      id: item.component, label: item.label, icon: item.icon,
+      ...(documents.has(item.component) ? { open: () => openFilePanel({ id: item.id, component: item.component, title: t(item.label), params: item.params }) } : { href: destination(base, item.component, item.params) }),
+    })),
+  ];
+  const group = (item: Item) => runtime.has(item.id) ? "nav_runtime" : storage.has(item.id) ? "nav_storage" : instruments.has(item.id) ? "nav_instrumentation" : "nav_target";
+  const render = (item: Item) => {
+    const content = <><item.icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{t(item.label)}</span></>;
+    return item.href ? <NavLink data-tool key={item.id} to={item.href} className="tool-link" title={t(item.label)}>{content}</NavLink> : <button data-tool key={item.id} type="button" onClick={item.open} className="tool-link w-full" title={t(item.label)}>{content}</button>;
+  };
+  return <nav ref={host} {...keys} aria-label={t("navigation")} className="native-chrome w-[196px] shrink-0 overflow-y-auto border-r bg-sidebar/50 py-1">
+    {items.filter((item) => item.id === "home").map(render)}
+    {["nav_target", "nav_runtime", "nav_storage", "nav_instrumentation"].map((name) => {
+      const members = items.filter((item) => item.id !== "home" && group(item) === name);
+      if (!members.length) return null;
+      const active = members.some((item) => item.href && (pathname === item.href || pathname.startsWith(item.href + "/")));
+      const open = !collapsed.has(name);
+      return <section key={name} className="mt-2">
+        <button data-tool type="button" aria-expanded={open} onClick={() => setCollapsed((old) => { const next = new Set(old); if (open) next.add(name); else next.delete(name); return next; })}
+          className="tree-row flex h-7 w-full items-center gap-1 px-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}{t(name)}{!open && active && <span className="ml-auto size-1 rounded-full bg-primary" />}
+        </button>
+        {open && members.map(render)}
+      </section>;
+    })}
+  </nav>;
 }

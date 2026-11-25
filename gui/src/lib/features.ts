@@ -1,8 +1,8 @@
+import type { Runtimes } from "@/context/RuntimeContext";
 import type React from "react";
 import {
   FileText,
   FileCode,
-  FileSearch,
   FolderOpen,
   FolderSearch,
   FolderKey,
@@ -23,8 +23,6 @@ import {
   Package,
   Braces,
   Link as LinkIcon,
-  MapPin,
-  Anchor,
   Blocks,
   Puzzle,
   ShieldAlert,
@@ -84,40 +82,34 @@ const pf = (
 
 const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
   "fruity:app": [
-    rf("general", Info, "general"),
+    rf("home", Info, "home"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("extensions", Blocks, "Extensions"),
     rf("device", Smartphone, "device_info"),
-    rf("hooks", Anchor, "hooks"),
-    rf("geolocation", MapPin, "geolocation_simulation"),
-    rf("threads", Cpu, "Threads"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "fruity:daemon": [
+    rf("home", Info, "home"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("device", Smartphone, "device_info"),
-    rf("hooks", Anchor, "hooks"),
-    rf("threads", Cpu, "Threads"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "droid:app": [
-    rf("general", Info, "general"),
+    rf("home", Info, "home"),
     rf("classes", Braces, "classes"),
     rf("components", Puzzle, "components"),
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("device", Smartphone, "device_info"),
-    rf("hooks", Anchor, "hooks"),
-    rf("threads", Cpu, "Threads"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "droid:daemon": [
+    rf("home", Info, "home"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
-    rf("threads", Cpu, "Threads"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
 };
@@ -142,13 +134,6 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       FileText,
       "Info.plist",
       "home_infoplist_desc",
-    ),
-    pf(
-      "info_plist_insights_tab",
-      "infoPlistInsights",
-      FileSearch,
-      "plist_insights_title",
-      "home_plist_insights_desc",
     ),
     pf(
       "binary_cookie_tab",
@@ -187,7 +172,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "flutter_channels_tab",
       "flutterChannels",
       SiFlutter,
-      "flutter_channels",
+      "Flutter",
       "flutter_channels_desc",
     ),
     pf("xpc_tab", "xpc", Cable, "XPC", "home_xpc_desc"),
@@ -263,7 +248,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "flutter_channels_tab",
       "flutterChannels",
       SiFlutter,
-      "flutter_channels",
+      "Flutter",
       "flutter_channels_desc",
     ),
     pf(
@@ -323,15 +308,17 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
 export function getRouteFeatures(
   platform: PlatformType | undefined,
   mode: ModeType | undefined,
+  runtimes?: Runtimes,
 ): RouteFeature[] {
   if (!platform || !mode) return [];
-  return routeFeatures[`${platform}:${mode}`] ?? [];
+  return (routeFeatures[`${platform}:${mode}`] ?? []).filter((feature) => feature.route !== "il2cpp" || runtimes?.il2cpp);
 }
 
 export function getPanelFeatures(
   platform: PlatformType | undefined,
   mode: ModeType | undefined,
+  runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return panelFeatures[`${platform}:${mode}`] ?? [];
+  return (panelFeatures[`${platform}:${mode}`] ?? []).filter((feature) => feature.component === "reactNative" ? runtimes?.reactNative : feature.component === "flutterChannels" ? runtimes?.flutter : true);
 }

@@ -1,3 +1,4 @@
+import { useRuntimes } from "@/context/RuntimeContext";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import {
@@ -51,6 +52,7 @@ interface CommandPaletteProps {
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { t } = useTranslation();
+  const runtimes = useRuntimes();
   const { platform, mode, device, bundle, pid } = useSession();
   const { openSingletonPanel, resetLayout } = useDock();
   const { theme, setTheme } = useTheme();
@@ -59,8 +61,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const target = mode === Mode.App ? bundle : pid;
   const basePath = `/workspace/${platform}/${device}/${mode}/${target}`;
 
-  const routes = getRouteFeatures(platform, mode);
-  const panels = getPanelFeatures(platform, mode);
+  const routes = getRouteFeatures(platform, mode, runtimes);
+  const panels = getPanelFeatures(platform, mode, runtimes);
 
   const close = () => onOpenChange(false);
 

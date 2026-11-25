@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
@@ -74,9 +75,11 @@ export function StatusBar() {
     }
   };
 
-  return (
+  const container = document.getElementById("workspace-status");
+  if (!container) return null;
+  return createPortal(
     <footer
-      className="native-chrome flex h-6 shrink-0 items-center justify-between border-t border-border bg-sidebar px-2 text-[11px] text-muted-foreground"
+      className="native-chrome flex h-6 shrink-0 items-center justify-between bg-sidebar px-2 text-[11px] text-muted-foreground"
     >
       <div className="flex items-center gap-1">
         <DropdownMenu>
@@ -126,6 +129,6 @@ export function StatusBar() {
         {platform && <span>{platform === "fruity" ? "iOS" : "Android"}</span>}
         {pid && <span className="tabular-nums">PID {pid}</span>}
       </div>
-    </footer>
+    </footer>, container,
   );
 }
