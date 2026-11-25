@@ -747,3 +747,28 @@ test("KeyChain uses a separate inspector at desktop and tablet sizes and opens d
   await inspector.getByRole("tab", { name: "Attributes", exact: true }).click();
   await expect(inspector.getByText("Certificate", { exact: true }).last()).toBeVisible();
 });
+
+
+test("Alt W closes documents, preserves pinned tabs and guards unsaved edits", async ({ page }) => {
+  await page.keyboard.press("Alt+KeyW");
+  await expect(tab(page, "Home")).toBeVisible();
+  await tool(page, "KeyChain");
+  await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
+  const inspector = page.getByRole("region", { name: "Keychain item", exact: true });
+  await inspector.getByRole("button", { name: "Edit", exact: true }).click();
+  await inspector.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
+  await inspector.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.press("Alt+KeyW");
+  await expect(tab(page, "KeyChain")).toBeVisible();
+  await inspector.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.keyboard.press("Alt+KeyW");
+  await expect(tab(page, "KeyChain")).toHaveCount(0);
+  await expect(tab(page, "Home")).toBeVisible();
+  await tool(page, "KeyChain");
+  await page.keyboard.press("ControlOrMeta+KeyK");
+  await page.getByRole("dialog").getByRole("combobox").fill("Close");
+  await page.getByRole("option").filter({ hasText: "Close" }).click();
+  await expect(tab(page, "KeyChain")).toHaveCount(0);
+  expect(page.isClosed()).toBe(false);
+});

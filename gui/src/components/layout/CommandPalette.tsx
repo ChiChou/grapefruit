@@ -1,6 +1,8 @@
+import { close as closeDocument } from "@/lib/close-document";
 import { useRuntimes } from "@/context/RuntimeContext";
 import { useTranslation } from "react-i18next";
 import {
+  X,
   RotateCcw,
   Sun,
   Moon,
@@ -53,7 +55,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { t } = useTranslation();
   const runtimes = useRuntimes();
   const { platform, mode } = useSession();
-  const { openSingletonPanel, resetLayout } = useDock();
+  const { api, openSingletonPanel, resetLayout } = useDock();
   const { theme, setTheme } = useTheme();
 
   const routes = getRouteFeatures(platform, mode, runtimes);
@@ -141,6 +143,9 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
           <CommandSeparator />
           <CommandGroup heading={t("actions")}>
+            <CommandItem disabled={!api?.activePanel || ["home", "files_tab"].includes(api.activePanel.id)} onSelect={() => { const panel = api?.activePanel; close(); if (panel) closeDocument(panel); }}>
+              <X className="h-4 w-4" />{t("shortcut_files")}<kbd className="ml-auto text-xs text-muted-foreground">Alt W</kbd>
+            </CommandItem>
             <CommandItem
               onSelect={() => {
                 setTheme(theme === "dark" ? "light" : "dark");

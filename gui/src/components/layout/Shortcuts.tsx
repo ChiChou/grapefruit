@@ -16,6 +16,13 @@ export function Shortcuts({ dock }: { dock: DockviewApi | null }) {
     const key = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.repeat) return;
       const target = event.target as HTMLElement;
+      if (event.code === "KeyW" && event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && !target.closest('[role="dialog"], [role="alertdialog"]')) {
+        const panel = dock?.activePanel;
+        if (!panel) return;
+        event.preventDefault();
+        if (!["home", "files_tab"].includes(panel.id)) close(panel);
+        return;
+      }
       const editing = target.closest('input, textarea, select, [contenteditable="true"], .monaco-editor');
       if (event.key === "?" && !editing && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault(); setOpen(true); return;
@@ -51,7 +58,7 @@ export function Shortcuts({ dock }: { dock: DockviewApi | null }) {
     ["command_palette", `${mod} K`], ["shortcut_search", `${mod} F / /`], ["shortcut_refresh", "F5"],
     ["toggle_sidebar", `${mod} B`], ["toggle_panel", `${mod} J`],
     ["hooks", `${mod} Alt H`], ...(platform === "fruity" ? [["location", `${mod} Alt L`]] : []),
-    ["shortcut_files", `${mod} Alt W`], ["shortcut_list", "↑ ↓ Home End"], ["shortcut_fold", "← →"],
+    ["shortcut_files", /Mac|iPhone|iPad/.test(navigator.platform) ? "⌥ W" : "Alt W"], ["shortcut_list", "↑ ↓ Home End"], ["shortcut_fold", "← →"],
     ["shortcut_open", "Enter"], ["shortcut_select", "Space"], ["expand_all", `${mod} Alt →`], ["collapse_all", `${mod} Alt ←`],
   ];
   return <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>{t("shortcuts")}</DialogTitle></DialogHeader>
