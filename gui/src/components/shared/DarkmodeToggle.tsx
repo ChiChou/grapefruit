@@ -21,17 +21,17 @@ export function DarkmodeToggle() {
       <TooltipTrigger
         render={
           <Button
-            variant="outline"
-            size="icon"
+            variant="ghost"
+            size="icon-sm"
             onClick={toggleDarkMode}
             aria-label={t("toggle_dark_mode")}
           />
         }
       >
         {theme === "dark" ? (
-          <SunIcon className="h-5 w-5" />
+          <SunIcon className="size-4" />
         ) : (
-          <MoonIcon className="h-5 w-5" />
+          <MoonIcon className="size-4" />
         )}
       </TooltipTrigger>
     </Tooltip>
