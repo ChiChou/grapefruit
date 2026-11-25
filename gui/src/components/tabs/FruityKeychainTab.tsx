@@ -1,6 +1,7 @@
+import { canLeave } from "@/lib/close-document";
 import { useList } from "@/lib/use-list";
 import { activate, fold } from "@/lib/keyboard";
-import { useRef, useState, useMemo } from "react";
+import { Fragment, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -19,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
+import HexView from "@/components/shared/HexView";
 import {
   Popover,
   PopoverContent,
@@ -47,39 +49,21 @@ function formatBoolean(value: boolean | undefined): string {
   return value ? "✓" : "-";
 }
 
-function hexDump(base64Data: string | undefined): string {
-  if (!base64Data) return "";
+function decode(raw: string) {
+  return Uint8Array.from(atob(raw), (char) => char.charCodeAt(0));
+}
 
-  try {
-    const binaryString = atob(base64Data);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
-
-    const lines: string[] = [];
-    const bytesPerLine = 16;
-
-    for (let offset = 0; offset < bytes.length; offset += bytesPerLine) {
-      const lineBytes = bytes.slice(offset, offset + bytesPerLine);
-      const hexPart = Array.from(lineBytes)
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join(" ");
-      const asciiPart = Array.from(lineBytes)
-        .map((b) => {
-          const char = String.fromCharCode(b);
-          return b >= 32 && b <= 126 ? char : ".";
-        })
-        .join("");
-
-      const offsetHex = offset.toString(16).padStart(8, "0");
-      lines.push(`${offsetHex}  ${hexPart.padEnd(47, " ")}  |${asciiPart}|`);
-    }
-
-    return lines.join("\n");
-  } catch {
-    return "<invalid base64>";
-  }
+function RawView({ item }: { item: KeyChainItem }) {
+  const raw = item.raw!;
+  const queryClient = useQueryClient();
+  const mutation = useFruityMutation((api, patches: import("@/lib/hex-edit").Patch[]) => api.keychain.patch(item.persistentRef!, item.clazz!, data!.length, patches));
+  const { t } = useTranslation();
+  const data = useMemo(() => {
+    try { return decode(raw); }
+    catch { return null; }
+  }, [raw]);
+  if (!data) return <p role="alert" className="text-xs text-destructive">{t("invalid_base64")}</p>;
+  return <div className="h-64 min-w-0 overflow-hidden rounded border bg-background"><HexView data={data} onCommit={item.persistentRef && ["generic", "internet"].includes(item.clazz ?? "") ? async (patches) => { await mutation.mutateAsync(patches); await queryClient.invalidateQueries({ queryKey: ["fruity", "keychain"] }); } : undefined} /></div>;
 }
 
 export function FruityKeychainTab() {
@@ -112,23 +96,19 @@ export function FruityKeychainTab() {
     { persistentRef: string }
   >((api, { persistentRef }) => api.keychain.remove(persistentRef), {
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["keychain"] });
+      queryClient.invalidateQueries({ queryKey: ["fruity", "keychain"] });
     },
   });
 
   const handleDelete = async (item: KeyChainItem) => {
-    if (!item.persistentRef) return;
+    if (!item.persistentRef || !canLeave(list.current)) return;
     await removeMutation.mutateAsync({ persistentRef: item.persistentRef });
   };
 
   const downloadRaw = (item: KeyChainItem) => {
     if (!item.raw) return;
     try {
-      const binaryString = atob(item.raw);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
+      const bytes = decode(item.raw);
       const blob = new Blob([bytes], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -147,11 +127,7 @@ export function FruityKeychainTab() {
   const copyToClipboardRaw = async (item: KeyChainItem, rowId: string) => {
     if (!item.raw) return;
     try {
-      const binaryString = atob(item.raw);
-      const bytes = new Uint8Array(binaryString.length);
-      for (let i = 0; i < binaryString.length; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-      }
+      const bytes = decode(item.raw);
       const decoder = new TextDecoder("utf-8", { fatal: false });
       const text = decoder.decode(bytes);
       await navigator.clipboard.writeText(text);
@@ -170,6 +146,7 @@ export function FruityKeychainTab() {
   );
 
   const toggleClass = (clazz: string) => {
+    if (!canLeave(list.current)) return;
     setSelectedClasses((prev) => {
       const next = new Set(prev);
       if (next.has(clazz)) {
@@ -182,6 +159,7 @@ export function FruityKeychainTab() {
   };
 
   const toggleProt = (prot: string) => {
+    if (!canLeave(list.current)) return;
     setSelectedProts((prev) => {
       const next = new Set(prev);
       if (next.has(prot)) {
@@ -208,6 +186,7 @@ export function FruityKeychainTab() {
   }, [items, selectedClasses, selectedProts]);
 
   const clearFilters = () => {
+    if (!canLeave(list.current)) return;
     setSelectedClasses(new Set());
     setSelectedProts(new Set());
   };
@@ -470,7 +449,7 @@ export function FruityKeychainTab() {
     columns,
     state: { columnSizing, expanded },
     onColumnSizingChange: setColumnSizing,
-    onExpandedChange: setExpanded,
+    onExpandedChange: (next) => { if (canLeave(list.current)) setExpanded(next); },
     getCoreRowModel: getCoreRowModel(),
     getExpandedRowModel: getExpandedRowModel(),
     columnResizeMode: "onChange" as ColumnResizeMode,
@@ -486,7 +465,7 @@ export function FruityKeychainTab() {
   };
 
   const collapseAll = () => {
-    setExpanded({});
+    if (canLeave(list.current)) setExpanded({});
   };
 
   const hasExpanded =
@@ -502,7 +481,7 @@ export function FruityKeychainTab() {
       <div className="flex min-h-9 flex-wrap items-center gap-1 border-b px-3 py-1">
         <Button variant="ghost"
           size="sm"
-          data-action="refresh" onClick={() => refetch()}
+          data-action="refresh" onClick={() => { if (canLeave(list.current)) void refetch(); }}
           disabled={isLoading}
         >
           <RefreshCw className="size-3.5" />
@@ -533,7 +512,7 @@ export function FruityKeychainTab() {
             <input
               type="checkbox"
               checked={withBiometricId}
-              onChange={(e) => setWithBiometricId(e.target.checked)}
+              onChange={(e) => { if (canLeave(list.current)) setWithBiometricId(e.target.checked); }}
               className="rounded"
             />
             {t("require_biometric_id")}
@@ -586,7 +565,7 @@ export function FruityKeychainTab() {
             </thead>
             <tbody>
               {table.getRowModel().rows.map((row) => (
-                <>
+                <Fragment key={row.id}>
                   <tr
                     key={row.id} data-item
                     className="tree-row border-b border-border/50 hover:bg-muted/50 cursor-pointer tree-row"
@@ -728,16 +707,14 @@ export function FruityKeychainTab() {
                                   )}
                                 </Button>
                               </div>
-                              <pre className="font-mono text-xs bg-background/50 p-2 rounded overflow-x-auto max-h-40">
-                                {hexDump(row.original.raw)}
-                              </pre>
+                              <RawView item={row.original} />
                             </div>
                           )}
                         </div>
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>

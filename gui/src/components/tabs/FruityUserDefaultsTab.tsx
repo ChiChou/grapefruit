@@ -1,7 +1,10 @@
+import { canLeave } from "@/lib/close-document";
+import { DataEditor } from "@/components/shared/DataEditor";
 import { useList } from "@/lib/use-list";
-import { useRef, useState, useMemo } from "react";
+import { Fragment, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ChevronRight,
   RefreshCw,
   Trash2,
   Search,
@@ -48,6 +51,7 @@ export function FruityUserDefaultsTab() {
   const keys = useList(list, { selector: "tbody > tr[data-item]" });
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [datePickerKey, setDatePickerKey] = useState<string | null>(null);
@@ -85,6 +89,8 @@ export function FruityUserDefaultsTab() {
     },
   );
 
+  const patchMutation = useFruityMutation((api, { key, size, patches }: { key: string; size: number; patches: import("@/lib/hex-edit").Patch[] }) => api.userdefaults.patch(key, size, patches));
+
   const items: UserDefaultsItem[] = useMemo(() => {
     if (!defaults) return [];
     return Object.entries(defaults).map(([key, entry]) => ({
@@ -104,7 +110,7 @@ export function FruityUserDefaultsTab() {
   }, [items, searchQuery]);
 
   const handleDelete = async (key: string) => {
-    await removeMutation.mutateAsync({ key });
+    if (canLeave(list.current)) await removeMutation.mutateAsync({ key });
   };
 
   const startEdit = (item: UserDefaultsItem) => {
@@ -193,6 +199,7 @@ export function FruityUserDefaultsTab() {
         minSize: 200,
         cell: ({ row }) => {
           const item = row.original;
+          if (item.type === "data" && item.raw !== undefined) return <button type="button" aria-label={`${t("bytes")} · ${item.key}`} aria-expanded={expanded.has(item.key)} onClick={() => { if (!canLeave(list.current)) return; setExpanded((old) => { const next = new Set(old); if (!next.delete(item.key)) next.add(item.key); return next; }); }} className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"><ChevronRight className={`size-3.5 ${expanded.has(item.key) ? "rotate-90" : ""}`} />{Math.max(0, Math.floor(item.raw.length * 3 / 4) - (item.raw.match(/=+$/)?.[0].length ?? 0))} B</button>;
           if (editingKey === item.key) {
             return (
               <div className="flex items-center gap-2">
@@ -392,7 +399,7 @@ export function FruityUserDefaultsTab() {
       <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
         <Button variant="ghost"
           size="sm"
-          data-action="refresh" onClick={() => refetch()}
+          data-action="refresh" onClick={() => { if (canLeave(list.current)) void refetch(); }}
           disabled={isLoading}
         >
           <RefreshCw className="w-4 h-4 " />
@@ -405,7 +412,7 @@ export function FruityUserDefaultsTab() {
               data-search
               placeholder={t("search")}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => { if (canLeave(list.current)) setSearchQuery(e.target.value); }}
               className="pl-8 h-8"
             />
           </div>
@@ -460,7 +467,7 @@ export function FruityUserDefaultsTab() {
             </thead>
             <tbody>
               {table.getRowModel().rows.map((row) => (
-                <tr
+                <Fragment key={row.original.key}><tr
                   key={row.original.key} data-item
                   className="tree-row border-b border-border/50 hover:bg-muted/50"
                 >
@@ -480,6 +487,13 @@ export function FruityUserDefaultsTab() {
                     </td>
                   ))}
                 </tr>
+                {expanded.has(row.original.key) && row.original.raw !== undefined && <tr><td colSpan={columns.length} className="p-2">
+                  <DataEditor raw={row.original.raw} onCommit={async (patches) => {
+                    await patchMutation.mutateAsync({ key: row.original.key, size: atob(row.original.raw!).length, patches });
+                    await queryClient.invalidateQueries({ queryKey: ["fruity", "userdefaults"] });
+                  }} />
+                </td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table>
