@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Search, RefreshCw, FileCode, ExternalLink, Download, MoreHorizontal } from "lucide-react";
+import { Search, RefreshCw, FileCode, ExternalLink, Download, MoreHorizontal, Package } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useFileOpen } from "../files/FileActions";
 import { useDock } from "@/context/DockContext";
@@ -18,7 +18,7 @@ const views = [
   ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleClasses", "classes"],
 ] as const;
 
-function ModuleActions({ mod, active, menu = false }: { mod: ModuleInfo; active?: string; menu?: boolean }) {
+function ModuleActions({ mod, active, menu = false, toolsOnly = false }: { mod: ModuleInfo; active?: string; menu?: boolean; toolsOnly?: boolean }) {
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
   const { platform, device, pid } = useSession();
@@ -43,11 +43,11 @@ function ModuleActions({ mod, active, menu = false }: { mod: ModuleInfo; active?
     {platform !== Platform.Droid && <DropdownMenuItem disabled={dumping} onClick={() => void dump()}><Download />{t("dump_decrypted")}</DropdownMenuItem>}
   </>;
   return <div className="flex flex-wrap items-center gap-1" aria-label={`${t("actions")} · ${mod.name}`}>
-    {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <Button key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } })} aria-pressed={active === view} variant={active === view ? "secondary" : "ghost"} size="xs">{t(label)}</Button>)}
-    <span className="mx-1 h-4 border-l" />
-    <Button size="xs" variant="ghost" title={t("file_open_analysis")} aria-label={t("file_open_analysis")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path })}><FileCode />{t("file_open_analysis")}</Button>
-    <Button size="xs" variant="ghost" title={t("file_new_window")} aria-label={t("file_new_window")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path }, true)}><ExternalLink />{t("file_new_window")}</Button>
-    {platform !== Platform.Droid && <Button size="xs" variant="ghost" title={t("dump_decrypted")} aria-label={t("dump_decrypted")} disabled={dumping} onClick={() => void dump()}><Download />{t("dump_decrypted")}</Button>}
+    {!toolsOnly && views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <Button key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } })} aria-pressed={active === view} variant={active === view ? "secondary" : "ghost"} size="xs">{t(label)}</Button>)}
+    {!toolsOnly && <span className="mx-1 h-4 border-l" />}
+    <Button size={toolsOnly ? "icon-xs" : "xs"} variant="ghost" title={t("file_open_analysis")} aria-label={t("file_open_analysis")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path })}><FileCode />{!toolsOnly && t("file_open_analysis")}</Button>
+    <Button size={toolsOnly ? "icon-xs" : "xs"} variant="ghost" title={t("file_new_window")} aria-label={t("file_new_window")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path }, true)}><ExternalLink />{!toolsOnly && t("file_new_window")}</Button>
+    {platform !== Platform.Droid && <Button size={toolsOnly ? "icon-xs" : "xs"} variant="ghost" title={t("dump_decrypted")} aria-label={t("dump_decrypted")} disabled={dumping} onClick={() => void dump()}><Download />{!toolsOnly && t("dump_decrypted")}</Button>}
   </div>;
 }
 
@@ -65,12 +65,25 @@ function ModulePath({ mod }: { mod: ModuleInfo }) {
 }
 
 export function ModuleHeader({ path, active }: { path: string; active: string }) {
+  const { t } = useTranslation();
+  const { openFilePanel } = useDock();
+  const { platform } = useSession();
   const { data: modules = [] } = usePlatformQuery(["modules"], (api) => api.symbol.modules());
   const mod = modules.find((item) => item.path === path);
-  return <div className="shrink-0 space-y-2 border-b bg-sidebar/20 px-3 py-2">
-    <div className="truncate text-[13px] font-medium">{mod?.name ?? path.split("/").pop()}</div>
-    {mod && <><div className="flex min-w-0 items-center gap-4"><ModuleRange mod={mod} /><ModulePath mod={mod} /></div><ModuleActions mod={mod} active={active} /></>}
-  </div>;
+  const name = mod?.name ?? path.split("/").pop() ?? path;
+  return <header className="shrink-0 border-b bg-sidebar/20" data-testid="module-header">
+    <div className="flex min-w-0 items-center gap-2 px-3 pt-2">
+      <Package className="size-4 shrink-0 text-muted-foreground" />
+      <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium" title={name}>{name}</h2>
+      {mod && <><span className="shrink-0 font-mono text-[11px] text-muted-foreground">{(mod.size / 1024 / 1024).toFixed(1)} MiB</span><ModuleActions mod={mod} toolsOnly /></>}
+    </div>
+    {mod && <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 px-3 py-2"><ModuleRange mod={mod} /><div className="min-w-0 flex-1 basis-48"><ModulePath mod={mod} /></div></div>}
+    <nav aria-label="Module views" className="flex overflow-x-auto px-1">
+      {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <button key={view} type="button" aria-current={view === active ? "page" : undefined}
+        onClick={() => openFilePanel({ id: `${view}:${path}`, component: view, title: `${name} · ${t(label)}`, params: { path } })}
+        className="h-8 shrink-0 border-b-2 border-transparent px-3 text-xs text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">{t(label)}</button>)}
+    </nav>
+  </header>;
 }
 
 export function ModulesPanel() {

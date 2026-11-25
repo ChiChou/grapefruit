@@ -210,7 +210,7 @@ export function SymbolsTableView({
     if (selectable) {
       cols.push({
         id: "select",
-        header: "",
+        header: ({ table }) => <Checkbox aria-label="Select all" checked={table.getIsAllPageRowsSelected()} indeterminate={table.getIsSomePageRowsSelected()} onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)} />,
         size: 90,
         minSize: 90,
         cell: ({ row }) => {
@@ -378,56 +378,18 @@ export function SymbolsTableView({
         modulePath={modulePath ?? null}
         onConfirm={handleHookConfirm}
       />
-      <div className="flex items-center gap-2 mb-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            data-search
-              placeholder={t("search")}
-            value={globalFilter}
-            onChange={(e) => setGlobalFilter(e.target.value)}
-            className="pl-9"
-          />
+      <div className="flex min-h-10 shrink-0 items-center gap-3 border-b px-3 py-1.5">
+        <div className="relative min-w-0 max-w-md flex-1">
+          <Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" />
+          <Input data-search aria-label={t("search")} placeholder={t("search")} value={globalFilter} onChange={(e) => setGlobalFilter(e.target.value)} className="h-7 pl-7 text-xs" />
         </div>
+        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{rows.length.toLocaleString()} / {data.length.toLocaleString()}</span>
+        {selectable && selectedCount > 0 && <Button size="xs" variant="ghost" className="ml-auto" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_batch_generate")} · {selectedCount}</Button>}
       </div>
-
-      {selectable && (
-        <div className="flex items-center gap-2 mb-2">
-          <Checkbox
-            checked={table.getIsAllPageRowsSelected()}
-            indeterminate={table.getIsSomePageRowsSelected()}
-            onCheckedChange={(value) =>
-              table.toggleAllPageRowsSelected(!!value)
-            }
-            aria-label="Select all"
-            className="shrink-0"
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleBatchGenerateCode}
-            disabled={selectedCount === 0}
-            className="gap-1.5"
-          >
-            <Code className="h-4 w-4" />
-            {t("hook_batch_generate")}
-          </Button>
-          {selectedCount > 0 && (
-            <span className="text-sm text-muted-foreground">
-              {t("hook_selected_count", { count: selectedCount })}
-            </span>
-          )}
-        </div>
-      )}
-
-      <div className="text-xs text-muted-foreground mb-1">
-        {rows.length.toLocaleString()} / {data.length.toLocaleString()}{" "}
-        {t("items")}
-      </div>
-      <div ref={tableContainerRef} {...keys} className="overflow-auto flex-1">
+      <div ref={tableContainerRef} {...keys} className="min-h-0 overflow-auto flex-1">
         <table
           className="w-full text-sm border-collapse"
-          style={{ width: table.getCenterTotalSize() }}
+          style={{ width: table.getCenterTotalSize(), minWidth: "100%" }}
         >
           <thead className="sticky top-0 bg-background z-10">
             {table.getHeaderGroups().map((headerGroup) => (

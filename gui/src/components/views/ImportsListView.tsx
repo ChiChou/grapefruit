@@ -299,20 +299,20 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         modulePath={hookDialogTarget?.module ?? null}
         onConfirm={handleHookConfirm}
       />
-      <div className="flex items-center gap-2 mb-3">
-        <div className="relative flex-1">
+      <div className="flex min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1.5">
+        <div className="relative min-w-0 max-w-md flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             data-search
               placeholder={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            className="h-7 pl-9 text-xs"
           />
         </div>
         <button
           type="button"
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-muted border border-border rounded-md hover:bg-accent cursor-pointer transition"
+          className="flex h-7 shrink-0 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" onClick={expandAll}
         >
           <span>⤢</span>
@@ -320,7 +320,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         </button>
         <button
           type="button"
-          className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium bg-muted border border-border rounded-md hover:bg-accent cursor-pointer transition"
+          className="flex h-7 shrink-0 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" onClick={collapseAll}
         >
           <span>⤡</span>

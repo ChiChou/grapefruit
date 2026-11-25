@@ -79,6 +79,7 @@ test.beforeEach(async ({ page }) => {
         key === "info.processInfo" ? { platform: "darwin", arch: "arm64", pointerSize: 8 } :
         key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true } } :
         key === "symbol.modules" ? modules :
+        key === "classdump.classesForModule" ? Array.from({ length: 12000 }, (_, i) => `UIFixtureClass${String(i).padStart(5, "0")}`) :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
         key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
         key === "pins.tree" || key === "pins.refresh" ? catalogFixture.tree() :
@@ -857,4 +858,34 @@ test("native hook prototypes validate in Monaco, complete types and retain their
   await expect(popup.getByRole("checkbox", { name: "entry", exact: true })).toBeChecked();
   await popup.getByRole("button", { name: "Remove entry", exact: true }).click();
   await expect(popup.getByRole("checkbox", { name: "entry", exact: true })).toHaveCount(0);
+});
+
+
+test("module details keep compact navigation and virtualize a UIKitCore-sized class catalog", async ({ page }, info) => {
+  modules = [{ name: "UIKitCore", path: "/System/Library/PrivateFrameworks/UIKitCore.framework/UIKitCore", base: "0x1000", size: 80000000 }];
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await tool(page, "Modules");
+  await page.getByRole("complementary", { name: "Modules" }).getByRole("button", { name: "UIKitCore", exact: true }).click();
+  const header = page.locator('[data-testid="module-header"]:visible');
+  await expect(header.getByRole("button", { name: "Modules", exact: true })).toHaveCount(0);
+  await header.getByRole("button", { name: "Classes", exact: true }).click();
+  const search = page.getByRole("textbox", { name: "Search module classes", exact: true });
+  await expect(page.getByText("12,000 / 12,000", { exact: true })).toBeVisible();
+  const list = page.getByLabel("Module classes", { exact: true });
+  expect(await list.locator("[data-nav-index]").count()).toBeLessThan(250);
+  await list.locator("[data-nav-index]").first().focus();
+  await page.keyboard.press("End");
+  await expect(list.locator("[data-nav-index='11999']")).toBeFocused();
+  await search.fill("Class00042");
+  await expect(page.getByRole("button", { name: "UIFixtureClass00042", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("module-classes-desktop.png") });
+  await page.getByRole("button", { name: "UIFixtureClass00042", exact: true }).click();
+  await expect(tab(page, "UIFixtureClass00042")).toBeVisible();
+  await tab(page, "UIKitCore · Classes").click();
+  await expect(search).toHaveValue("Class00042");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await search.fill("");
+  expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("module-classes-ipad.png") });
 });

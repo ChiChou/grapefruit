@@ -1,122 +1,59 @@
-import { useCallback, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
+import { Braces, FileCode, Search, RefreshCw } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useDock } from "@/context/DockContext";
 import { useFruityQuery } from "@/lib/queries";
+import { useList } from "@/lib/use-list";
 
-interface ClassesListViewProps {
-  path: string;
-}
-
-export function ClassesListView({ path }: ClassesListViewProps) {
+export function ClassesListView({ path }: { path: string }) {
   const { openFilePanel } = useDock();
   const { t } = useTranslation();
-  const [searchValue, setSearchValue] = useState("");
-
-  const { data: classes, isLoading: loading } = useFruityQuery(
-    ["moduleClasses", path],
-    (api) => api.classdump.classesForModule(path)
-  );
-
-  const searchTerm = searchValue.trim();
-  const searchLower = searchTerm.toLowerCase();
-
-  const filtered = useMemo(
-    () => classes?.filter((c) => c.toLowerCase().includes(searchLower)),
-    [classes, searchLower],
-  );
-
-  const highlightMatch = useCallback(
-    (className: string) => {
-      if (!searchTerm) return className;
-
-      const lower = className.toLowerCase();
-      const idx = lower.indexOf(searchLower);
-      if (idx === -1) return className;
-
-      const before = className.slice(0, idx);
-      const match = className.slice(idx, idx + searchTerm.length);
-      const after = className.slice(idx + searchTerm.length);
-
-      return (
-        <>
-          {before}
-          <span className="rounded bg-yellow-200 px-0.5 text-yellow-900 dark:bg-yellow-400/70 dark:text-yellow-900">
-            {match}
-          </span>
-          {after}
-        </>
-      );
-    },
-    [searchLower, searchTerm],
-  );
-
-  const openClassTab = useCallback(
-    (className: string) => {
-      openFilePanel({
-        id: `class_${className}`,
-        component: "classDetail",
-        title: className,
-        params: { className },
-      });
-    },
-    [openFilePanel],
-  );
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-full gap-2 text-muted-foreground">
-        <Spinner />
-        {t("loading")}...
-      </div>
-    );
-  }
-
-  if (!classes || classes.length === 0) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        {t("no_results")}
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col h-full">
-      <div className="relative mb-3">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          data-search
-              placeholder={t("search")}
-          value={searchValue}
-          onChange={(e) => setSearchValue(e.target.value)}
-          className="pl-9 h-8 text-sm"
-        />
-      </div>
-      <div className="text-xs text-muted-foreground mb-2">
-        {filtered?.length.toLocaleString() ?? 0} / {classes?.length.toLocaleString() ?? 0} {t("items")}
-      </div>
-      <div className="flex-1 overflow-auto">
-        {filtered && filtered.length > 0 ? (
-          <div className="flex flex-wrap gap-3">
-            {filtered.map((className) => (
-              <button
-                key={className}
-                type="button"
-                className="cursor-pointer rounded-md border border-border/50 bg-muted/30 px-3 py-1.5 text-xs font-mono text-foreground/90 transition-colors hover:bg-accent hover:text-accent-foreground hover:border-accent"
-                onClick={() => openClassTab(className)}
-              >
-                {highlightMatch(className)}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-            {t("no_results")}
-          </div>
-        )}
-      </div>
+  const [search, setSearch] = useState("");
+  const term = useDeferredValue(search.trim().toLowerCase());
+  const [columns, setColumns] = useState(1);
+  const ref = useRef<HTMLDivElement>(null);
+  const query = useFruityQuery(["moduleClasses", path], (api) => api.classdump.classesForModule(path));
+  const classes = useMemo(() => [...(query.data ?? [])].sort((a, b) => a.localeCompare(b)), [query.data]);
+  const filtered = useMemo(() => classes.filter((name) => name.toLowerCase().includes(term)), [classes, term]);
+  useEffect(() => {
+    if (!ref.current) return;
+    const observer = new ResizeObserver(([entry]) => setColumns(Math.max(1, Math.min(4, Math.floor(entry.contentRect.width / 360)))));
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+  const rows = useVirtualizer({ count: Math.ceil(filtered.length / columns), getScrollElement: () => ref.current, estimateSize: () => 34, overscan: 6 });
+  const keys = useList(ref, { grid: true, count: filtered.length, scroll: (index) => rows.scrollToIndex(Math.floor(index / columns)) });
+  useEffect(() => { ref.current?.scrollTo({ top: 0 }); }, [term]);
+  const open = (className: string, dump = false) => openFilePanel({
+    id: `${dump ? "classdump" : "class"}_${className}`, component: dump ? "classDump" : "classDetail",
+    title: dump ? `Classdump · ${className}` : className, params: { className },
+  });
+  const highlight = (name: string) => {
+    const index = name.toLowerCase().indexOf(term);
+    if (!term || index < 0) return name;
+    return <>{name.slice(0, index)}<mark className="bg-primary/15 text-foreground">{name.slice(index, index + term.length)}</mark>{name.slice(index + term.length)}</>;
+  };
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex min-h-10 shrink-0 items-center gap-3 border-b px-3 py-1.5">
+      <div className="relative min-w-0 max-w-md flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search module classes" placeholder="Search classes" value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 pl-7 text-xs" /></div>
+      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filtered.length.toLocaleString()} / {classes.length.toLocaleString()}</span>
+      <Button size="icon-xs" variant="ghost" className="ml-auto" data-action="refresh" title={t("reload")} aria-label={t("reload")} disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button>
     </div>
-  );
+    {query.error && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
+    <div ref={ref} {...keys} aria-label="Module classes" aria-busy={query.isLoading || search.trim().toLowerCase() !== term} className="min-h-0 flex-1 overflow-auto">
+      {query.isLoading ? <div className="space-y-3 p-3">{Array.from({ length: 12 }, (_, i) => <Skeleton key={i} className="h-5 max-w-sm" />)}</div> : filtered.length ? <div style={{ height: rows.getTotalSize(), position: "relative" }}>
+        {rows.getVirtualItems().map((row) => <div key={row.key} className="absolute left-0 top-0 grid w-full" style={{ height: row.size, transform: `translateY(${row.start}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+          {filtered.slice(row.index * columns, (row.index + 1) * columns).map((name, column) => <div key={name} className="group flex min-w-0 items-center gap-2 border-b border-r border-border/30 px-3 hover:bg-muted/50 focus-within:bg-muted/50">
+            <Braces aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+            <button type="button" data-nav-index={row.index * columns + column} title={name} onClick={() => open(name)} className="min-w-0 flex-1 truncate text-left font-mono text-xs">{highlight(name)}</button>
+            <Button size="icon-xs" variant="ghost" className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" title={`Classdump · ${name}`} aria-label={`Classdump · ${name}`} onClick={() => open(name, true)}><FileCode className="size-3" /></Button>
+          </div>)}
+        </div>)}
+      </div> : <p className="p-4 text-xs text-muted-foreground">{t("no_results")}</p>}
+    </div>
+  </div>;
 }

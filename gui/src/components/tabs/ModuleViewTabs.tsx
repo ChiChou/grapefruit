@@ -14,7 +14,7 @@ export function ModuleImportsTab({
   params,
 }: ViewProps<ModuleViewParams>) {
   return (
-    <div className="h-full flex flex-col p-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       <ImportsListView path={params.path} />
     </div>
   );
@@ -24,7 +24,7 @@ export function ModuleSectionsTab({
   params,
 }: ViewProps<ModuleViewParams>) {
   return (
-    <div className="h-full flex flex-col p-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       <SectionsListView path={params.path} />
     </div>
   );
@@ -34,7 +34,7 @@ export function ModuleClassesTab({
   params,
 }: ViewProps<ModuleViewParams>) {
   return (
-    <div className="h-full flex flex-col p-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       <ClassesListView path={params.path} />
     </div>
   );
@@ -44,7 +44,7 @@ export function ModuleSymbolsTab({
   params,
 }: ViewProps<ModuleViewParams>) {
   return (
-    <div className="h-full flex flex-col p-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       <SymbolsListView path={params.path} />
     </div>
   );
@@ -54,7 +54,7 @@ export function ModuleExportedTab({
   params,
 }: ViewProps<ModuleViewParams>) {
   return (
-    <div className="h-full flex flex-col p-4 overflow-hidden">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
       <ExportedListView path={params.path} />
     </div>
   );
