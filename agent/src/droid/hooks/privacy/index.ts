@@ -10,52 +10,28 @@ import hookLocation from "./location.js";
 import hookHealth from "./health.js";
 import hookMisc from "./misc.js";
 
-const hooks: InvocationListener[] = [];
-let running = false;
+import { listeners } from "@/common/hooks/catalog.js";
 
-export function start() {
-  if (running || !available()) return;
-  running = true;
+const modules = { microphone: hookMicrophone, camera: hookCamera, photos: hookPhotos, location: hookLocation, health: hookHealth, sensors: hookSensors, bluetooth: hookBluetooth, wifi: hookWifi, misc: hookMisc };
 
-  Java.perform(() => {
-    const modules = [
-      hookMicrophone,
-      hookCamera,
-      hookPhotos,
-      hookSensors,
-      hookBluetooth,
-      hookWifi,
-      hookLocation,
-      hookHealth,
-      hookMisc,
-    ];
-
-    for (const fn of modules) {
-      try {
-        hooks.push(...fn());
-      } catch (e) {
-        console.warn(`privacy: ${fn.name} failed:`, e);
-      }
-    }
-  });
+const classes: Record<string, string[]> = {
+  microphone: ["android.media.AudioRecord", "android.media.MediaRecorder"], camera: ["android.hardware.Camera", "android.hardware.camera2.CameraManager"],
+  photos: ["android.content.ContentResolver"], location: ["android.location.LocationManager"],
+  health: ["androidx.health.connect.client.HealthConnectClient", "com.google.android.gms.fitness.HistoryClient"],
+  sensors: ["android.hardware.SensorManager"], bluetooth: ["android.bluetooth.BluetoothAdapter"], wifi: ["android.net.wifi.WifiManager"], misc: ["android.app.usage.UsageStatsManager"],
+};
+function available(id: string) {
+  if (!Java.available) return false;
+  let found = false;
+  Java.performNow(() => { found = classes[id].some((name) => { try { Java.use(name); return true; } catch { return false; } }); });
+  return found;
 }
 
-export function stop() {
-  for (const h of hooks) {
-    try {
-      h.detach();
-    } catch {
-      /* ignore */
-    }
-  }
-  hooks.length = 0;
-  running = false;
-}
-
-export function status(): boolean {
-  return running;
-}
-
-export function available(): boolean {
-  return Java.available;
-}
+export const entries = Object.entries(modules).map(([id, install]) => ({
+  id: `privacy/${id}`,
+  entry: listeners(() => {
+    let hooks: InvocationListener[] = [];
+    Java.performNow(() => { hooks = install(); });
+    return hooks;
+  }, () => available(id)),
+}));

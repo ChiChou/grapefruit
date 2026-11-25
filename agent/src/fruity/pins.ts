@@ -1,4 +1,6 @@
-import type { PinInfo, PinRule } from "@/common/pins.js";
+import { catalog } from "@/common/hooks/catalog.js";
+import ObjC from "frida-objc-bridge";
+import type { PinRule } from "@/common/pins.js";
 
 import * as hookGroup from "./hooks/index.js";
 import * as crypto from "./hooks/crypto/index.js";
@@ -9,82 +11,22 @@ import * as privacy from "./hooks/privacy/index.js";
 import * as objc from "./hooks/objc.js";
 import * as native from "@/common/hooks/native.js";
 
-interface PinEntry {
-  start(): void;
-  stop(): void;
-  status(): boolean;
-  available(): boolean;
-}
-
-const BUILTIN_GROUPS = [
-  "sqlite",
-  "pasteboard",
-  "deviceid",
-  "biometric",
-  "fileops",
-] as const;
-
-const registry = new Map<string, PinEntry>();
-
-// Register built-in hook groups
-for (const id of BUILTIN_GROUPS) {
-  registry.set(id, {
-    start: () => hookGroup.start(id),
-    stop: () => hookGroup.stop(id),
-    status: () => hookGroup.status()[id] ?? false,
-    available: () => true,
-  });
-}
-
-registry.set("crypto", crypto);
-registry.set("nsurl", nsurl);
-registry.set("flutter", flutter);
-registry.set("xpc", xpc);
-registry.set("privacy", privacy);
-
-export function list(): PinInfo[] {
-  const result: PinInfo[] = [];
-  for (const [id, entry] of registry) {
-    result.push({
-      id,
-      active: entry.status(),
-      available: entry.available(),
-    });
-  }
-  return result;
-}
-
-function resolve(id: string): PinEntry {
-  const entry = registry.get(id);
-  if (!entry) throw new Error(`Unknown pin: ${id}`);
-  return entry;
-}
-
-export function active(id: string): boolean {
-  return resolve(id).status();
-}
-
-export function available(id: string): boolean {
-  return resolve(id).available();
-}
-
-export function start(id: string): void {
-  resolve(id).start();
-}
-
-export function stop(id: string): void {
-  resolve(id).stop();
-}
+const builtin = (id: string, available: () => boolean) => ({ id, entry: {
+  start: () => hookGroup.start(id), stop: () => hookGroup.stop(id),
+  status: () => hookGroup.status()[id] ?? false, available,
+} });
+const registry = catalog([
+  { id: "group/storage", children: [builtin("sqlite", () => !!Process.findModuleByName("libsqlite3.dylib")), builtin("fileops", () => true), builtin("pasteboard", () => ObjC.available && !!ObjC.classes.UIPasteboard)] },
+  { id: "group/network", children: [{ id: "nsurl", entry: nsurl }, { id: "xpc", entry: xpc }] },
+  { id: "group/runtime", children: [{ id: "flutter", entry: flutter }] },
+  { id: "group/security", children: [{ id: "crypto", entry: crypto }] },
+  { id: "privacy", children: privacy.entries },
+  { id: "group/overrides", children: [builtin("deviceid", () => ObjC.available && !!ObjC.classes.UIDevice), builtin("biometric", () => ObjC.available && !!ObjC.classes.LAContext)] },
+]);
+export const { tree, list, set, active, available, start, stop } = registry;
 
 export function snapshot(): PinRule[] {
-  const rules: PinRule[] = [];
-
-  // Collect active built-in pins
-  for (const [id, entry] of registry) {
-    if (entry.status()) {
-      rules.push({ type: "builtin", id });
-    }
-  }
+  const rules: PinRule[] = registry.snapshot();
 
   // Collect active user-defined ObjC hooks
   for (const { cls, sel } of objc.list()) {

@@ -25,7 +25,7 @@ export function createNative(
     start(group: string) {
       if (active.has(group)) return;
       const hooks = get(group);
-      if (!hooks) return;
+      if (!hooks?.length) throw new Error(`No supported methods found: ${group}`);
       active.set(group, hooks);
     },
 

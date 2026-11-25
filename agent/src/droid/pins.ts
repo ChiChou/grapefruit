@@ -1,89 +1,33 @@
-import type { PinInfo, PinRule } from "@/common/pins.js";
+import { catalog } from "@/common/hooks/catalog.js";
+import type { PinRule } from "@/common/pins.js";
 
-import * as hookGroup from "./hooks/index.js";
+import * as clipboard from "./hooks/clipboard.js";
+import * as sharedpref from "./hooks/sharedpref.js";
+import * as intent from "./hooks/intent.js";
+import * as broadcast from "./hooks/broadcast.js";
+import * as pendingintent from "./hooks/pendingintent.js";
+import * as classloader from "./hooks/classloader.js";
+import * as webview from "./hooks/webview.js";
+import * as sslpinning from "./hooks/sslpinning.js";
 import * as crypto from "./hooks/crypto/index.js";
 import * as flutter from "./hooks/flutter.js";
 import * as jni from "./hooks/jni.js";
 import * as privacy from "./hooks/privacy/index.js";
 import * as http from "./hooks/http/common.js";
 
-interface PinEntry {
-  start(): void;
-  stop(): void;
-  status(): boolean;
-  available(): boolean;
-}
-
-const BUILTIN_GROUPS = [
-  "classloader",
-  "clipboard",
-  "broadcast",
-  "intent",
-  "sharedpref",
-  "pendingintent",
-  "sslpinning",
-  "webview",
-] as const;
-
-const registry = new Map<string, PinEntry>();
-
-for (const id of BUILTIN_GROUPS) {
-  registry.set(id, {
-    start: () => hookGroup.start(id),
-    stop: () => hookGroup.stop(id),
-    status: () => hookGroup.status()[id] ?? false,
-    available: () => true,
-  });
-}
-
-registry.set("crypto", crypto);
-registry.set("flutter", flutter);
-registry.set("jni", jni);
-registry.set("privacy", privacy);
-registry.set("http", http);
-
-export function list(): PinInfo[] {
-  const result: PinInfo[] = [];
-  for (const [id, entry] of registry) {
-    result.push({
-      id,
-      active: entry.status(),
-      available: entry.available(),
-    });
-  }
-  return result;
-}
-
-function resolve(id: string): PinEntry {
-  const entry = registry.get(id);
-  if (!entry) throw new Error(`Unknown pin: ${id}`);
-  return entry;
-}
-
-export function active(id: string): boolean {
-  return resolve(id).status();
-}
-
-export function available(id: string): boolean {
-  return resolve(id).available();
-}
-
-export function start(id: string): void {
-  resolve(id).start();
-}
-
-export function stop(id: string): void {
-  resolve(id).stop();
-}
+const registry = catalog([
+  { id: "group/storage", children: [{ id: "clipboard", entry: clipboard }, { id: "sharedpref", entry: sharedpref }] },
+  { id: "group/network", children: [{ id: "http", entry: http }] },
+  { id: "group/ipc", children: [{ id: "intent", entry: intent }, { id: "broadcast", entry: broadcast }, { id: "pendingintent", entry: pendingintent }] },
+  { id: "group/runtime", children: [{ id: "classloader", entry: classloader }, { id: "webview", entry: webview }, { id: "jni", entry: jni }, { id: "flutter", entry: flutter }] },
+  { id: "group/security", children: [{ id: "crypto", entry: crypto }] },
+  { id: "privacy", children: privacy.entries },
+  { id: "group/overrides", children: [{ id: "sslpinning", entry: sslpinning }] },
+]);
+export const { tree, list, set, active, available, start, stop } = registry;
 
 export function snapshot(): PinRule[] {
-  const rules: PinRule[] = [];
-
-  for (const [id, entry] of registry) {
-    if (entry.status()) {
-      rules.push({ type: "builtin", id });
-    }
-  }
+  const rules: PinRule[] = registry.snapshot();
 
   return rules;
 }

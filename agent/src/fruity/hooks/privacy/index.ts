@@ -10,47 +10,18 @@ import hookBluetooth from "./bluetooth.js";
 import hookWifi from "./wifi.js";
 import hookMisc from "./misc.js";
 
-const hooks: InvocationListener[] = [];
-let running = false;
+import { listeners } from "@/common/hooks/catalog.js";
 
-export function start() {
-  if (running || !ObjC.available) return;
-  running = true;
+const modules = { microphone: hookMicrophone, camera: hookCamera, photos: hookPhotos, location: hookLocation, health: hookHealth, sensors: hookSensors, bluetooth: hookBluetooth, wifi: hookWifi, misc: hookMisc };
 
-  const modules = [
-    hookMicrophone,
-    hookCamera,
-    hookPhotos,
-    hookLocation,
-    hookHealth,
-    hookSensors,
-    hookBluetooth,
-    hookWifi,
-    hookMisc,
-  ];
+const classes: Record<string, string[]> = {
+  microphone: ["AVAudioRecorder", "AVCaptureDevice", "AVAudioEngine"], camera: ["AVCaptureSession", "AVCaptureDevice", "UIImagePickerController"],
+  photos: ["PHPhotoLibrary", "PHAsset"], location: ["CLLocationManager"], health: ["HKHealthStore"], sensors: ["CMMotionManager", "CMPedometer"],
+  bluetooth: ["CBCentralManager", "CBPeripheralManager"], wifi: ["NEHotspotNetwork"],
+  misc: ["INFocusStatusCenter", "GKLocalPlayer", "HMHomeManager", "HMCharacteristic", "HMCameraStreamControl", "SACrashDetectionManager", "SAFallDetectionManager", "SRSensorReader"],
+};
 
-  for (const fn of modules) {
-    try {
-      hooks.push(...fn());
-    } catch (e) {
-      console.warn("privacy: hook failed:", e);
-    }
-  }
-}
-
-export function stop() {
-  if (!running) return;
-  running = false;
-  for (const hook of hooks) {
-    hook.detach();
-  }
-  hooks.length = 0;
-}
-
-export function status(): boolean {
-  return running;
-}
-
-export function available(): boolean {
-  return ObjC.available;
-}
+export const entries = Object.entries(modules).map(([id, install]) => ({
+  id: `privacy/${id}`,
+  entry: listeners(install, () => (ObjC.available && classes[id].some((name) => !!ObjC.classes[name])) || (id === "wifi" && !!Process.findModuleByName("SystemConfiguration")?.findExportByName("CNCopyCurrentNetworkInfo"))),
+}));

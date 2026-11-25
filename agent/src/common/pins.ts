@@ -13,3 +13,16 @@ export type PinRule =
       name: string;
       sig?: { args: string[]; returns: string };
     };
+
+export interface PinNode extends PinInfo {
+  state: "off" | "on" | "mixed";
+  count: number;
+  activeCount: number;
+  children?: PinNode[];
+}
+
+export interface PinChange {
+  changed: string[];
+  skipped: string[];
+  errors: { id: string; message: string }[];
+}
