@@ -16,7 +16,7 @@ const build = join(root, ".r2-wasm");
 const source = join(build, "radare2");
 const output = join(root, "radare2.wasm");
 const marker = join(root, ".r2-wasm-id");
-const revision = 1;
+const revision = 2;
 
 const r2 = {
   version: "6.1.2",
@@ -104,6 +104,7 @@ async function prepareSource() {
   }
 
   const xps = join(source, "libr", "xps");
+  await copyFile(join(root, "scripts", "r2-plugins.cfg"), join(source, "dist", "plugins-cfg", "plugins.wasi.cfg"));
   for (const plugin of plugins) {
     const from = join(root, "externals", "radare", plugin.name);
     const to = join(xps, "p", plugin.name);
@@ -208,6 +209,7 @@ async function main() {
   const wasiSysroot = join(wasiRoot, "wasi-sysroot-29.0");
   run([need("sh"), "sys/wasi-api.sh"], source, {
     ...process.env,
+    CAPSTONE_ARCHS: "arm aarch64 x86",
     WASI_ROOT: wasiRoot,
     WASI_SDK: wasiSdk,
     WASI_SYSROOT: wasiSysroot,

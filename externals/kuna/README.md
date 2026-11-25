@@ -6,7 +6,9 @@ memory snapshot. No LLM, CLI subprocess, or network is used at runtime.
 
 The build compiles and packages only x86 (32/64), ARM (including Thumb), and
 AArch64 (including AppleSilicon/ARM64e) SLEIGH languages. Other processors and
-16-bit x86 language definitions are excluded. ARM64e uses the AppleSilicon
+16-bit x86 language definitions are excluded. Only little-endian definitions are
+shipped; big-endian ARM/AArch64 and Windows/Borland compiler specifications are
+excluded. GCC/default, Go, and legacy ARM APCS ABIs remain available. ARM64e uses the AppleSilicon
 specification; Thumb snapshots preserve the instruction mode and clear the
 entry pointer's mode bit. File inputs retain Kuna's format/ABI detection.
 

@@ -41,7 +41,8 @@ for (const processor of processors) {
     const xml = await readFile(join(dir, name), "utf8");
     const languages = [...xml.matchAll(/<language\b[\s\S]*?<\/language>/g)]
       .map((m) => m[0])
-      .filter((s) => /id="(?:x86:LE:(?:32|64):default|ARM:(?:LE|BE):32:v8T?|AARCH64:(?:LE|BE):64:(?:v8A|AppleSilicon))"/.test(s));
+      .filter((s) => /id="(?:x86:LE:(?:32|64):default|ARM:LE:32:v8T?|AARCH64:LE:64:(?:v8A|AppleSilicon))"/.test(s))
+      .map((s) => s.replace(/<compiler\b[^>]*\/\s*>/g, (compiler) => /id="(?:default|gcc|golang|apcs)"/.test(compiler) ? compiler : ""));
     if (!languages.length) continue;
     bundle[`${rel}/${name}`] = Buffer.from(`<language_definitions>\n${languages.join("\n")}\n</language_definitions>`).toString("base64");
     for (const language of languages) {
@@ -59,5 +60,5 @@ for (const processor of processors) {
 }
 await writeFile(join(output, "specs.json"), JSON.stringify(bundle));
 for (const name of ["LICENSE", "NOTICE"]) await copyFile(join(source, name), join(output, name));
-await writeFile(join(output, "version.json"), JSON.stringify({ commit, processors }));
+await writeFile(join(output, "version.json"), JSON.stringify({ commit, processors, endian: "little", compilers: ["default", "gcc", "golang", "apcs"] }));
 console.log(`Kuna ${commit.slice(0, 7)}: ${Object.keys(bundle).length} runtime specs → ${output}`);

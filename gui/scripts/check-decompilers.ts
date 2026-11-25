@@ -10,10 +10,22 @@ const module = await WebAssembly.compile(await readFile(join(root, "kuna", "kuna
 const bundle = JSON.parse(await readFile(join(root, "kuna", "specs.json"), "utf8"));
 const families = new Set(Object.keys(bundle).map((path) => path.split("/")[2]));
 assert.deepEqual([...families].sort(), ["AARCH64", "ARM", "x86"]);
-for (const value of Object.values(bundle) as string[]) {
+const languages: string[] = [];
+for (const [path, value] of Object.entries(bundle) as [string, string][]) {
+  if (!path.endsWith(".ldefs")) continue;
   const xml = Buffer.from(value, "base64").toString();
-  assert(!xml.includes('id="x86:LE:16:'), "16-bit x86 must not be advertised");
+  for (const [language] of xml.matchAll(/<language\b[\s\S]*?<\/language>/g)) {
+    languages.push(language.match(/<language\b[^>]*\bid="([^"]+)"/)![1]);
+    for (const [compiler] of language.matchAll(/<compiler\b[^>]*\/\s*>/g)) {
+      assert.match(compiler, /id="(?:default|gcc|golang|apcs)"/, `Non-mobile compiler: ${compiler}`);
+    }
+    for (const [, name] of language.matchAll(/(?:slafile|processorspec|spec)="([^"]+)"/g)) {
+      assert(bundle[path.replace(/[^/]+$/, name)], `Missing processor dependency ${name}`);
+    }
+  }
 }
+assert.deepEqual(languages.sort(), ["x86:LE:32:default", "x86:LE:64:default", "ARM:LE:32:v8", "ARM:LE:32:v8T", "AARCH64:LE:64:v8A", "AARCH64:LE:64:AppleSilicon"].sort());
+assert(!Object.keys(bundle).some((path) => /(?:_be|AARCH64BE|win|borland|delphi)/.test(path)), "Unused processor/compiler files must not be bundled");
 assert.equal(target("mips", 32), null);
 assert.equal(target("x86", 16), null);
 assert.equal(target("arm", 16), "thumb");

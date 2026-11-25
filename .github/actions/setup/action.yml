@@ -22,7 +22,7 @@ runs:
           .r2-wasm/radare2/libr/util/libr_util.a
           .r2-wasm/radare2/subprojects/sdb/include
           .r2-wasm/radare2/subprojects/sdb/src/libsdb.a
-        key: r2-wasi-v2-${{ hashFiles('scripts/build-r2-wasm.ts', 'scripts/patches/r2flutter-r2-6.1.2.patch', 'externals/radare/r2hermes', 'externals/radare/r2flutter') }}
+        key: r2-wasi-v2-${{ hashFiles('scripts/build-r2-wasm.ts', 'scripts/r2-plugins.cfg', 'scripts/patches/r2flutter-r2-6.1.2.patch', 'externals/radare/r2hermes', 'externals/radare/r2flutter') }}
 
     - name: Build radare2 WASI
       if: steps.cache-r2-wasi.outputs.cache-hit != 'true'
@@ -34,7 +34,7 @@ runs:
       uses: actions/cache@v5
       with:
         path: externals/radare/r2hermes.wasm/dist
-        key: r2hermes-wasm-${{ hashFiles('scripts/build-r2-wasm.ts', 'externals/radare/r2hermes/**', 'externals/radare/r2hermes.wasm/build.ts', 'externals/radare/r2hermes.wasm/hbc_wasm.c') }}
+        key: r2hermes-wasm-${{ hashFiles('scripts/build-r2-wasm.ts', 'scripts/r2-plugins.cfg', 'externals/radare/r2hermes/**', 'externals/radare/r2hermes.wasm/build.ts', 'externals/radare/r2hermes.wasm/hbc_wasm.c') }}
 
     - name: Build r2hermes WASM
       if: steps.cache-wasm.outputs.cache-hit != 'true'

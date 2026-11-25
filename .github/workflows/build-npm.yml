@@ -44,6 +44,9 @@ jobs:
       - name: Check radare2 WASI plugins
         run: npm run check:r2-wasm -- radare2.wasm externals/radare/r2flutter/test/bins/android/first/libapp.so
 
+      - name: Check offline decompilers
+        run: npm run check:decompilers
+
       - name: Package
         run: npm pack
 
