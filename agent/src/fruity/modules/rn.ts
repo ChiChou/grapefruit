@@ -8,6 +8,7 @@ import {
 import { unlink } from "@/lib/file.js";
 import { NSData, NSURL } from "../typings.js";
 import { getTracker } from "@/fruity/lib/weak.js";
+import { libraries, type Method, type ReactDetails } from "@/common/runtime.js";
 
 const CLASS_NAMES: Record<RNArch, string> = {
   legacy: "RCTCxxBridge",
@@ -129,6 +130,99 @@ export function list(): RNInstance[] {
     });
   }
   return results;
+}
+
+export function inspect(handle: string, architecture: RNArch): ReactDetails {
+  const instance = getTracker().get(handle);
+  if (
+    instance.$className !== CLASS_NAMES[architecture] &&
+    !instance.isKindOfClass_(ObjC.classes[CLASS_NAMES[architecture]])
+  )
+    throw new Error("React Native instance changed");
+  const result: ReactDetails = {
+    bundle: null,
+    engine:
+      libraries(/hermes|JavaScriptCore/i)
+        .map((m) => m.name)
+        .join(", ") || null,
+    modules: [],
+    issues: [],
+  };
+  try {
+    const manager =
+      architecture === "legacy"
+        ? instance
+        : instance.$ivars._bridgeModuleDecorator?.bundleManager();
+    result.bundle = manager?.bundleURL()?.toString() ?? null;
+  } catch {
+    result.issues.push("Bundle URL unavailable in this runtime");
+  }
+  let classes: ObjC.Object[] = [];
+  try {
+    const address = Module.findGlobalExportByName("RCTGetModuleClasses");
+    const array =
+      architecture === "legacy" && "- moduleClasses" in instance
+        ? instance.moduleClasses()
+        : address
+          ? new ObjC.Object(new NativeFunction(address, "pointer", [])())
+          : null;
+    if (array) {
+      for (let i = 0; i < Math.min(Number(array.count()), 4096); i++)
+        classes.push(array.objectAtIndex_(i));
+    } else {
+      const appPath = ObjC.classes.NSBundle.mainBundle()
+        .bundlePath()
+        .toString();
+      const names = Object.values(
+        ObjC.enumerateLoadedClassesSync({
+          ownedBy: new ModuleMap((m) => m.path.startsWith(appPath)),
+        }),
+      ).flat();
+      const protocols = [
+        ObjC.protocols.RCTBridgeModule,
+        ObjC.protocols.RCTTurboModule,
+      ].filter(Boolean);
+      classes = names
+        .map((name) => ObjC.classes[name])
+        .filter((cls) =>
+          protocols.some((protocol) =>
+            cls.conformsToProtocol_(protocol.handle),
+          ),
+        );
+    }
+    const manager =
+      architecture === "legacy"
+        ? instance
+        : instance.$ivars._turboModuleManager;
+    for (const cls of classes) {
+      const className = cls.$className;
+      const name = (
+        ("+ moduleName" in cls ? cls.moduleName()?.toString() : null) ||
+        className
+      ).replace(/^(RCT|RK)/, "");
+      let initialized: boolean | null = null;
+      try {
+        if (manager && "- moduleIsInitialized:" in manager)
+          initialized = !!manager.moduleIsInitialized_(
+            architecture === "legacy" ? cls : Memory.allocUtf8String(name),
+          );
+      } catch {}
+      result.modules.push({ name, className, initialized });
+    }
+  } catch (error) {
+    result.issues.push(`Module inventory: ${error}`);
+  }
+  result.modules.sort((a, b) => a.name.localeCompare(b.name));
+  return result;
+}
+
+export function methods(className: string): Method[] {
+  const cls = ObjC.classes[className];
+  if (!cls) throw new Error("Class no longer available");
+  return cls.$ownMethods
+    .filter((name) => name.startsWith("- "))
+    .map((name) => ({ name, signature: cls[name].types }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function inject(

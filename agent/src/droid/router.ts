@@ -5,6 +5,7 @@ import * as checksec from "./modules/checksec/index.js";
 import * as classes from "./modules/classes.js";
 import * as device from "./modules/device.js";
 import * as fs from "./modules/fs.js";
+import * as flutter from "./modules/flutter.js";
 import * as hook from "./hooks/index.js";
 import * as keystore from "./modules/keystore.js";
 import * as lsof from "./modules/lsof.js";
@@ -38,6 +39,7 @@ export default {
   classes,
   device,
   fs,
+  flutter,
   hook,
   keystore,
   lsof,

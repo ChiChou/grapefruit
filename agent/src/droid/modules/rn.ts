@@ -8,6 +8,8 @@ import {
 } from "@/common/hermes.js";
 import { readFile, unlink } from "@/lib/file.js";
 import { getTracker } from "@/droid/lib/weak.js";
+import { libraries, type Method, type ReactDetails } from "@/common/runtime.js";
+import { field, items } from "@/droid/lib/inspect.js";
 
 const CLASS_NAMES: Record<RNArch, string> = {
   legacy: "com.facebook.react.bridge.CatalystInstanceImpl",
@@ -90,6 +92,90 @@ export function list() {
       } catch {}
     }
     return results;
+  });
+}
+
+export function inspect(handle: string, architecture: RNArch): ReactDetails {
+  return perform(() => {
+    const instance = getTracker().get(handle);
+    const result: ReactDetails = {
+      bundle: null,
+      engine:
+        libraries(/hermes|jsc/i)
+          .map((m) => m.name)
+          .join(", ") || null,
+      modules: [],
+      issues: [],
+    };
+    try {
+      const context =
+        architecture === "legacy"
+          ? instance
+          : field(instance, "mContext", "context");
+      result.bundle = context?.getSourceURL()?.toString() ?? null;
+    } catch {
+      result.issues.push("Bundle URL unavailable in this runtime");
+    }
+    try {
+      if (architecture === "legacy") {
+        const registry = field(instance, "mNativeModuleRegistry");
+        const modules = registry && field(registry, "mModules", "modules");
+        if (!modules) throw new Error("Native module registry unavailable");
+        for (const holder of items(modules.values())) {
+          const module = field(holder, "mModule", "internalModule");
+          const initialized =
+            typeof holder.hasInstance === "function"
+              ? !!holder.hasInstance()
+              : !!module;
+          result.modules.push({
+            name: holder.getName().toString(),
+            className: module?.$className ?? holder.getClassName().toString(),
+            initialized,
+          });
+        }
+      } else {
+        for (const module of items(instance.getNativeModules()))
+          result.modules.push({
+            name: module.getName().toString(),
+            className: module.$className,
+            initialized: true,
+          });
+      }
+    } catch (error) {
+      result.issues.push(`Module inventory: ${error}`);
+    }
+    result.modules.sort((a, b) => a.name.localeCompare(b.name));
+    return result;
+  });
+}
+
+export function methods(className: string): Method[] {
+  return perform(() => {
+    const cls = Java.use(className);
+    const result: Method[] = [];
+    for (
+      let type = cls.class;
+      type && type.getName().toString() !== "java.lang.Object";
+      type = type.getSuperclass()
+    ) {
+      for (const method of type.getDeclaredMethods()) {
+        if (
+          method
+            .getDeclaredAnnotations()
+            .some(
+              (annotation: Java.Wrapper) =>
+                annotation.annotationType().getName().toString() ===
+                "com.facebook.react.bridge.ReactMethod",
+            )
+        ) {
+          result.push({
+            name: method.getName().toString(),
+            signature: method.toGenericString().toString(),
+          });
+        }
+      }
+    }
+    return result.sort((a, b) => a.name.localeCompare(b.name));
   });
 }
 

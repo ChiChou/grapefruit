@@ -252,13 +252,11 @@ export type AsyncDroidRPC = RemoteRPC<DroidRPCRoute>;
 
 /**
  * Shared RPC surface across both platforms.
- * Only includes namespaces backed by the same @/common/* source,
- * guaranteeing identical types on both fruity and droid.
- * (flutter and fs exist on both but have platform-specific implementations)
+ * Includes common modules and runtime inspectors with matching platform APIs.
  */
 export type CommonRPC = Pick<
   AsyncFruityRPC,
-  "il2cpp" | "symbol" | "memory" | "native" | "sqlite" | "script" | "syslog" | "rn" | "threads"
+  "il2cpp" | "symbol" | "memory" | "native" | "sqlite" | "script" | "syslog" | "rn" | "flutter" | "threads"
 > & Pick<AsyncDroidRPC, "info">;
 
 type Platform = "fruity" | "droid";
