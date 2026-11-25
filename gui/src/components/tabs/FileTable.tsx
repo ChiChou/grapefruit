@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { FileActions } from "../files/FileActions";
+import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Folder,
@@ -51,6 +52,7 @@ import type { MetaData } from "@agent/fruity/modules/fs";
 import { formatSize, formatDate, typeFor } from "@/lib/explorer.ts";
 
 interface FileTableProps {
+  controls?: ReactNode;
   items: MetaData[];
   isLoading: boolean;
   cwd: string;
@@ -66,6 +68,7 @@ interface FileTableProps {
 }
 
 export function FileTable({
+  controls,
   items,
   isLoading,
   cwd,
@@ -250,7 +253,8 @@ export function FileTable({
     return (
       <div className="flex flex-col h-full">
         {(onRefresh || (!isReadOnly && onUpload)) && (
-          <div className="flex items-center gap-2 px-2 py-1 border-b">
+          <div className="flex h-9 items-center gap-2 px-3 border-b">
+            {controls}
             {!isReadOnly && onUpload && (
               <Button
                 variant="outline"
@@ -258,7 +262,7 @@ export function FileTable({
                 className="h-7 text-xs"
                 onClick={onUpload}
               >
-                <Upload className="h-3 w-3 mr-1" />
+                <Upload className="h-3 w-3 " />
                 {t("upload")}
               </Button>
             )}
@@ -267,7 +271,8 @@ export function FileTable({
                 variant="outline"
                 size="sm"
                 className="h-7 text-xs"
-                onClick={onRefresh}
+                data-action="refresh" onClick={onRefresh}
+                  aria-label={t("reload")} title={t("reload")}
               >
                 <RefreshCw className="h-3 w-3" />
               </Button>
@@ -288,13 +293,9 @@ export function FileTable({
 
   return (
     <div className="flex flex-col h-full">
-      {!isReadOnly && (
-        <div className="flex items-center gap-2 px-2 py-1 border-b shrink-0">
-          <Checkbox
-            checked={selectedFiles.size === items.length && items.length > 0}
-            onCheckedChange={toggleSelectAll}
-            aria-label={t("select_all")}
-          />
+      {(controls || (!isReadOnly && (selectedFiles.size > 0 || onUpload || onRefresh))) && (
+        <div className="flex h-9 items-center gap-2 px-3 border-b shrink-0">
+          {controls}
           {selectedFiles.size > 0 && (
             <>
               <span className="text-xs text-muted-foreground">
@@ -308,9 +309,9 @@ export function FileTable({
                 onClick={() => setShowBatchDeleteDialog(true)}
               >
                 {isBatchDeleting ? (
-                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                  <Loader2 className="h-3 w-3 animate-spin " />
                 ) : (
-                  <Trash2 className="h-3 w-3 mr-1" />
+                  <Trash2 className="h-3 w-3 " />
                 )}
                 {t("batch_delete")}
               </Button>
@@ -352,7 +353,7 @@ export function FileTable({
                   className="h-7 text-xs"
                   onClick={onUpload}
                 >
-                  <Upload className="h-3 w-3 mr-1" />
+                  <Upload className="h-3 w-3 " />
                   {t("upload")}
                 </Button>
               )}
@@ -361,7 +362,8 @@ export function FileTable({
                   variant="outline"
                   size="sm"
                   className="h-7 text-xs"
-                  onClick={onRefresh}
+                  data-action="refresh" onClick={onRefresh}
+                  aria-label={t("reload")} title={t("reload")}
                 >
                   <RefreshCw className="h-3 w-3" />
                 </Button>
@@ -374,7 +376,7 @@ export function FileTable({
         <Table>
           <TableHeader>
             <TableRow>
-              {!isReadOnly && <TableHead className="w-8"></TableHead>}
+              {!isReadOnly && <TableHead className="w-10"><Checkbox checked={selectedFiles.size === items.length && items.length > 0} indeterminate={selectedFiles.size > 0 && selectedFiles.size < items.length} onCheckedChange={toggleSelectAll} aria-label={t("select_all")} /></TableHead>}
               <TableHead className="w-8"></TableHead>
               <TableHead>{t("name")}</TableHead>
               <TableHead className="w-32"></TableHead>
@@ -394,6 +396,8 @@ export function FileTable({
                   {!isReadOnly && (
                     <TableCell>
                       <Checkbox
+                        data-row-select
+                        aria-label={`${t("select")} ${item.name}`}
                         checked={selectedFiles.has(item.name)}
                         onCheckedChange={() => toggleSelect(item.name)}
                       />
@@ -401,12 +405,12 @@ export function FileTable({
                   )}
                   <TableCell>
                     {isFolder ? (
-                      <Folder className="w-4 h-4 text-yellow-500" />
+                      <Folder className="w-4 h-4 text-muted-foreground" />
                     ) : (
                       <File className="w-4 h-4 text-muted-foreground" />
                     )}
                   </TableCell>
-                  <TableCell className="font-mono text-sm">
+                  <TableCell className="text-[13px]">
                     {isEditing ? (
                       <div className="flex items-center gap-1">
                         <Input
@@ -445,16 +449,18 @@ export function FileTable({
                     ) : isFolder ? (
                       <button
                         type="button"
+                        data-row-action
                         onClick={() => onNavigate?.(item.name)}
-                        className="hover:text-amber-600 dark:hover:text-amber-400 hover:underline"
+                        className="text-left hover:underline underline-offset-2"
                       >
                         {item.name}
                       </button>
                     ) : (
                       <button
                         type="button"
+                        data-row-action
                         onClick={() => onPreview(item.name, typeFor(item.name))}
-                        className="hover:text-amber-600 dark:hover:text-amber-400 hover:underline"
+                        className="text-left hover:underline underline-offset-2"
                       >
                         {item.name}
                       </button>
@@ -469,7 +475,7 @@ export function FileTable({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-7 w-7 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                             onClick={() => onDownload(item.name)}
                             title={t("download")}
                           >
@@ -480,7 +486,7 @@ export function FileTable({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="h-7 w-7 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                             onClick={() => startEditing(item.name)}
                             title={t("rename")}
                           >
@@ -505,6 +511,7 @@ export function FileTable({
                               align="start"
                               className="min-w-44"
                             >
+                              <FileActions name={item.name} path={`${cwd}/${item.name}`} />
                               <DropdownMenuItem
                                 onClick={() => onPreview(item.name, "text")}
                               >
@@ -565,10 +572,10 @@ export function FileTable({
                       </div>
                     )}
                   </TableCell>
-                  <TableCell className="text-right text-sm">
+                  <TableCell className="text-right text-xs tabular-nums">
                     {isFolder ? "-" : formatSize(item.size)}
                   </TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
+                  <TableCell className="text-xs text-muted-foreground">
                     {formatDate(item.created)}
                   </TableCell>
                   <TableCell>

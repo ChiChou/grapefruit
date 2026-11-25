@@ -190,7 +190,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   const handlePreview = useCallback(
     (fileName: string, type: string) => {
       const fullPath = `${fullCwd}/${fileName}`;
-      const panelId = `preview-${fileName}`;
+      const panelId = `preview-${type}-${fullPath}`;
 
       const componentMap: Record<string, string> = {
         hex: "hexPreview",
@@ -475,9 +475,9 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           <Tabs
             value={activeTab}
             onValueChange={(v) => setActiveTab(v as "bundle" | "home")}
-            className="h-full flex flex-col"
+            className="h-full flex flex-col gap-0"
           >
-            <TabsList variant="line" className="w-full">
+            <TabsList className="mx-2 my-1 h-7 shrink-0">
               <TabsTrigger value="home" className="flex-1">
                 {t("home")}
               </TabsTrigger>
@@ -538,15 +538,15 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
                 </span>
               </div>
             )}
-            <label className="flex items-center gap-2 px-3 py-2 border-b text-xs cursor-pointer shrink-0">
+            <div className="flex-1 min-h-0">
+              <FileTable
+                controls={<label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
               <Checkbox
                 checked={showHidden}
                 onCheckedChange={(checked) => setShowHidden(checked === true)}
               />
               {t("show_hidden_files")}
-            </label>
-            <div className="flex-1 min-h-0">
-              <FileTable
+            </label>}
                 items={visibleItems}
                 isLoading={isLoading}
                 cwd={fullCwd!}

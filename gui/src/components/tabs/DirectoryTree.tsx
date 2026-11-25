@@ -277,8 +277,8 @@ export function DirectoryTree({
         <button
           role="treeitem" tabIndex={-1} aria-level={depth + 1} aria-selected={isActive} aria-expanded={node.children?.length === 0 ? undefined : node.isExpanded}
           type="button"
-          className={`flex items-center w-full py-1 px-2 text-left focus-visible:outline-2 focus-visible:outline-ring ${
-            isActive ? "bg-amber-100 dark:bg-amber-900" : "hover:bg-accent"
+          className={`tree-row flex h-7 w-full items-center px-2 text-left ${
+            isActive ? "bg-accent text-foreground shadow-[inset_2px_0_var(--primary)]" : "text-foreground/80 hover:bg-accent/60"
           }`}
           style={{ paddingLeft: `${depth * 16 + 8}px` }}
           data-tree-toggle
@@ -288,17 +288,17 @@ export function DirectoryTree({
             {node.isLoading ? (
               <Spinner className="size-3" />
             ) : node.isExpanded ? (
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="w-3 h-3 text-muted-foreground" />
             ) : (
-              <ChevronRight className="w-3 h-3" />
+              <ChevronRight className="w-3 h-3 text-muted-foreground" />
             )}
           </span>
           {node.isExpanded ? (
-            <FolderOpen className="w-4 h-4 mr-2 shrink-0 text-yellow-500" />
+            <FolderOpen className="w-4 h-4 mr-2 shrink-0 text-muted-foreground" />
           ) : (
-            <Folder className="w-4 h-4 mr-2 shrink-0 text-yellow-500" />
+            <Folder className="w-4 h-4 mr-2 shrink-0 text-muted-foreground" />
           )}
-          <span className="text-sm truncate">{node.meta.name}</span>
+          <span className="text-[13px] truncate">{node.meta.name}</span>
         </button>
         {node.isExpanded && node.children && (
           <div>
@@ -312,7 +312,7 @@ export function DirectoryTree({
   };
 
   return (
-    <div className="overflow-auto h-full">
+    <div className="overflow-auto h-full py-1">
       <Tree label={root} shortcuts={false}>{nodes.map((node) => renderNode(node, [], 0))}</Tree>
     </div>
   );

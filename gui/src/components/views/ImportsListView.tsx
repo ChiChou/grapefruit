@@ -1,7 +1,8 @@
+import { useList } from "@/lib/use-list";
+import { control } from "@/lib/workspace";
 import { activate, fold } from "@/lib/keyboard";
 import { useMemo, useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import {
   ChevronRight,
@@ -14,7 +15,7 @@ import {
 import { useDock } from "@/context/DockContext";
 import { Spinner } from "@/components/ui/spinner";
 import { usePlatformQuery } from "@/lib/queries";
-import { useSession, Status, Mode, Platform } from "@/context/SessionContext";
+import { useSession, Status, Platform } from "@/context/SessionContext";
 import { useRepl } from "@/context/useRepl";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -37,22 +38,18 @@ const DEFAULT_WIDTHS = {
 export function ImportsListView({ path }: ImportsListViewProps) {
   const { openFilePanel } = useDock();
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const keys = useList(list, { selector: "tbody > tr[data-item]" });
   const {
     fruity,
     droid,
     status,
     platform,
-    mode,
-    device,
-    bundle,
-    pid,
     fridaMajor,
   } = useSession();
   const api = platform === Platform.Droid ? droid : fruity;
   const { appendCode } = useRepl();
-  const navigate = useNavigate();
 
-  const hooksPath = `/workspace/${platform}/${device}/${mode}/${mode === Mode.App ? bundle : pid}/hooks`;
   const [expandedModules, setExpandedModules] = useState<Set<string>>(
     new Set(),
   );
@@ -192,7 +189,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         hookDialogTarget.name,
         sig,
       );
-      navigate(hooksPath);
+      control("hooks");
       toast.success(t("hook_added"), {
         description: `${hookDialogTarget.module}!${hookDialogTarget.name}`,
       });
@@ -289,7 +286,8 @@ export function ImportsListView({ path }: ImportsListViewProps) {
   );
 
   return (
-    <div className="flex flex-col h-full" onKeyDown={e => {
+    <div ref={list} {...keys} className="flex flex-col h-full" onKeyDown={e => {
+      keys.onKeyDown(e);
       const open = fold(e);
       if (open === true) expandAll();
       if (open === false) collapseAll();
@@ -305,7 +303,8 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder={t("search")}
+            data-search
+              placeholder={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -334,25 +333,25 @@ export function ImportsListView({ path }: ImportsListViewProps) {
           <thead className="sticky top-0 bg-background z-10">
             <tr className="border-b">
               <th
-                className="relative text-left font-medium p-2"
+                className="relative text-left text-xs text-muted-foreground font-medium p-2"
                 style={{ width: columnWidths.icon }}
               />
               <th
-                className="relative text-left font-medium p-2"
+                className="relative text-left text-xs text-muted-foreground font-medium p-2"
                 style={{ width: columnWidths.name }}
               >
                 {t("name")}
                 <ResizeHandle column="name" />
               </th>
               <th
-                className="relative text-left font-medium p-2"
+                className="relative text-left text-xs text-muted-foreground font-medium p-2"
                 style={{ width: columnWidths.address }}
               >
                 {t("address")}
                 <ResizeHandle column="address" />
               </th>
               <th
-                className="relative text-left font-medium p-2"
+                className="relative text-left text-xs text-muted-foreground font-medium p-2"
                 style={{ width: columnWidths.demangled }}
               >
                 {t("demangled")}
@@ -366,8 +365,8 @@ export function ImportsListView({ path }: ImportsListViewProps) {
                 const { group, isExpanded } = row;
                 return (
                   <tr
-                    key={`group-${group.module}`}
-                    className="cursor-pointer bg-muted/30 hover:bg-muted/50 border-b focus-visible:outline-2 focus-visible:outline-ring"
+                    key={`group-${group.module}`} data-item
+                    className="cursor-pointer bg-muted/30 hover:bg-muted/50 border-b tree-row"
                     tabIndex={0} aria-expanded={isExpanded} onKeyDown={activate}
                     onClick={() => toggleModule(group.module)}
                   >
@@ -402,8 +401,8 @@ export function ImportsListView({ path }: ImportsListViewProps) {
                 const { import: imp, module } = row;
                 return (
                   <tr
-                    key={`import-${idx}`}
-                    className="border-b hover:bg-muted/50 group"
+                    key={`import-${idx}`} data-item
+                    className="tree-row border-b border-border/50 hover:bg-muted/50 group"
                   >
                     <td className="p-2" style={{ width: columnWidths.icon }}>
                       <div className="flex items-center gap-0.5">
@@ -412,7 +411,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                               onClick={() => handleHookFunction(module, imp)}
                               disabled={status !== Status.Ready}
                               title={t("hook_add")}
@@ -422,7 +421,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                              className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                               onClick={() => handleGenerateCode(module, imp)}
                               title={t("hook_generate_code")}
                             >

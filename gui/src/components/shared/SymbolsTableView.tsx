@@ -1,6 +1,7 @@
+import { useList } from "@/lib/use-list";
+import { control } from "@/lib/workspace";
 import { useMemo, useState, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Search, FileCode, Database, Anchor, Code } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
@@ -18,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useDock } from "@/context/DockContext";
-import { useSession, Status, Mode, Platform } from "@/context/SessionContext";
+import { useSession, Status, Platform } from "@/context/SessionContext";
 import { useRepl } from "@/context/useRepl";
 import { native, type NativeHookTarget } from "@/lib/codegen/hookjs";
 import { NativeHookDialog } from "@/components/shared/NativeHookDialog";
@@ -56,17 +57,11 @@ export function SymbolsTableView({
     droid,
     status,
     platform,
-    mode,
-    device,
-    bundle,
-    pid,
     fridaMajor,
   } = useSession();
   const api = platform === Platform.Droid ? droid : fruity;
   const { appendCode } = useRepl();
-  const navigate = useNavigate();
 
-  const hooksPath = `/workspace/${platform}/${device}/${mode}/${mode === Mode.App ? bundle : pid}/hooks`;
   const [globalFilter, setGlobalFilter] = useState("");
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [hookDialogOpen, setHookDialogOpen] = useState(false);
@@ -159,7 +154,7 @@ export function SymbolsTableView({
       if (!api || !hookDialogTarget) return;
       try {
         await api.native.hook(modulePath ?? null, hookDialogTarget.name, sig);
-        navigate(hooksPath);
+        control("hooks");
         toast.success(t("hook_added"), {
           description: modulePath
             ? `${modulePath}!${hookDialogTarget.name}`
@@ -171,7 +166,7 @@ export function SymbolsTableView({
         toast.error(t("hook_failed"));
       }
     },
-    [api, hookDialogTarget, modulePath, navigate, hooksPath, t],
+    [api, hookDialogTarget, modulePath, t],
   );
 
   const handleGenerateCode = useCallback(
@@ -226,13 +221,13 @@ export function SymbolsTableView({
               <Checkbox
                 checked={row.getIsSelected()}
                 onCheckedChange={(value) => row.toggleSelected(!!value)}
-                aria-label="Select row"
+                data-row-select aria-label="Select row"
                 className="shrink-0"
               />
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                 onClick={() => handleHookFunction(item)}
                 disabled={status !== Status.Ready}
                 title={t("hook_add")}
@@ -242,7 +237,7 @@ export function SymbolsTableView({
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                 onClick={() => handleGenerateCode(item)}
                 title={t("hook_generate_code")}
               >
@@ -349,6 +344,7 @@ export function SymbolsTableView({
     overscan: 20,
   });
 
+  const keys = useList(tableContainerRef, { count: rows.length, scroll: (index) => rowVirtualizer.scrollToIndex(index) });
   const virtualRows = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
 
@@ -386,7 +382,8 @@ export function SymbolsTableView({
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder={t("search")}
+            data-search
+              placeholder={t("search")}
             value={globalFilter}
             onChange={(e) => setGlobalFilter(e.target.value)}
             className="pl-9"
@@ -427,7 +424,7 @@ export function SymbolsTableView({
         {rows.length.toLocaleString()} / {data.length.toLocaleString()}{" "}
         {t("items")}
       </div>
-      <div ref={tableContainerRef} className="overflow-auto flex-1">
+      <div ref={tableContainerRef} {...keys} className="overflow-auto flex-1">
         <table
           className="w-full text-sm border-collapse"
           style={{ width: table.getCenterTotalSize() }}
@@ -438,7 +435,7 @@ export function SymbolsTableView({
                 {headerGroup.headers.map((header) => (
                   <th
                     key={header.id}
-                    className="relative text-left font-medium p-2 select-none"
+                    className="relative text-left text-xs text-muted-foreground font-medium p-2 select-none"
                     style={{ width: header.getSize() }}
                   >
                     {header.isPlaceholder
@@ -475,8 +472,8 @@ export function SymbolsTableView({
               const row = rows[virtualRow.index];
               return (
                 <tr
-                  key={virtualRow.index}
-                  className="border-b hover:bg-muted/50 group"
+                  key={virtualRow.index} data-nav-index={virtualRow.index}
+                  className="tree-row border-b border-border/50 hover:bg-muted/50 group"
                   style={{ height: virtualRow.size }}
                 >
                   {row.getVisibleCells().map((cell) => (

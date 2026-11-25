@@ -1,3 +1,5 @@
+import { FileActions } from "../files/FileActions";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Download, Trash2, RefreshCw, FileSearch } from "lucide-react";
@@ -220,24 +222,10 @@ export function HermesTab() {
                     : "-"}
                 </TableCell>
                 <TableCell className="flex gap-0.5">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 w-6 p-0"
-                    onClick={() => {
-                      const params = new URLSearchParams({
-                        source: "download",
-                        device: device!,
-                        identifier: identifier!,
-                        id: String(entry.id),
-                        name: filenameFromUrl(entry.url),
-                      });
-                      window.open(`/decompiler/hermes?${params}`, "_blank");
-                    }}
-                    title="Analyze"
-                  >
-                    <FileSearch className="w-3.5 h-3.5" />
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button size="sm" variant="ghost" className="h-6 w-6 p-0" title="Analyze" />}><FileSearch className="h-3.5 w-3.5" /></DropdownMenuTrigger>
+                    <DropdownMenuContent><FileActions name={filenameFromUrl(entry.url)} capture={entry.id} /></DropdownMenuContent>
+                  </DropdownMenu>
                   <Button
                     size="sm"
                     variant="ghost"

@@ -7,6 +7,7 @@ import {
   FolderOpen,
   File,
   Download,
+  ExternalLink,
   Loader2,
   Package,
   RefreshCw,
@@ -26,7 +27,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Status, useSession } from "@/context/SessionContext";
-import { useDock } from "@/context/DockContext";
+import { useFileOpen } from "../files/FileActions";
 import { useDroidQuery } from "@/lib/queries";
 import { formatSize } from "@/lib/explorer";
 
@@ -214,7 +215,7 @@ function ZipFileTable({
   currentPath: string;
   onNavigate: (name: string) => void;
   onDownload: (name: string) => void;
-  onOpen?: (name: string) => void;
+  onOpen?: (name: string, windowed?: boolean) => void;
   onRefresh?: () => void;
 }) {
   const { t } = useTranslation();
@@ -305,7 +306,7 @@ function ZipFileTable({
                     >
                       {entry.name}
                     </button>
-                  ) : onOpen && entry.name.endsWith(".dex") ? (
+                  ) : onOpen ? (
                     <button
                       type="button"
                       onClick={() => onOpen(entry.name)}
@@ -318,11 +319,12 @@ function ZipFileTable({
                   )}
                 </TableCell>
                 <TableCell>
+                  {!entry.dir && onOpen && <Button variant="ghost" size="icon" className="h-7 w-7" title={t("file_new_window")} aria-label={`${t("file_new_window")}: ${entry.name}`} onClick={() => onOpen(entry.name, true)}><ExternalLink className="h-4 w-4" /></Button>}
                   {!entry.dir && (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                       onClick={() => onDownload(entry.name)}
                       title={t("download")}
                     >
@@ -444,21 +446,12 @@ export function ApkBrowserTab() {
     [pid, device, effectiveApk, currentPath],
   );
 
-  const { openSingletonPanel } = useDock();
-
-  const handleOpen = useCallback(
-    (fileName: string) => {
-      if (!effectiveApk) return;
-      const entryPath = currentPath ? `${currentPath}/${fileName}` : fileName;
-      openSingletonPanel({
-        id: `dex-${entryPath}`,
-        component: "dexViewer",
-        title: fileName,
-        params: { apk: effectiveApk, entry: entryPath },
-      });
-    },
-    [effectiveApk, currentPath, openSingletonPanel],
-  );
+  const { open } = useFileOpen();
+  const handleOpen = (fileName: string, windowed = false) => {
+    if (!effectiveApk) return;
+    const entry = currentPath ? `${currentPath}/${fileName}` : fileName;
+    void open(fileName, { path: effectiveApk, entry }, windowed);
+  };
 
   const hasMultipleApks = apks && apks.length > 1;
 
