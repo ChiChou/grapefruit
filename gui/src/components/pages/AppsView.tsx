@@ -4,6 +4,7 @@ import { useParams, Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertCircleIcon, Grid2X2, List, Image } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -65,12 +66,14 @@ export function AppsView() {
           {loading ? Array.from({ length: 20 }, (_, i) => <div key={i} className="flex items-center gap-3 p-3"><Skeleton style={{ width: prefs.size, height: prefs.size }} className="shrink-0 rounded-xl" /><div className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-40" /></div></div>) : filteredApps.map((app, index) =>
             <div role="listitem" key={app.identifier} className="min-w-0">
               <Link data-nav-index={index} to={`/workspace/${platform}/${udid}/app/${app.identifier}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${grid ? "h-full" : ""}`}>
-                <img src={`/api/device/${udid}/icon/${app.identifier}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="shrink-0 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
+                <div className="relative shrink-0">
+                  <img src={`/api/device/${udid}/icon/${app.identifier}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
+                  {app.pid !== 0 && <Badge title={`PID ${app.pid}`} aria-label={`PID ${app.pid}`} className="absolute -right-1 -top-1 bg-green-500 px-1 py-0 font-mono text-[11px] tabular-nums text-black">{app.pid}</Badge>}
+                </div>
                 <div className={`min-w-0 flex-1 ${grid ? "space-y-1" : "grid items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-6"}`}>
                   <span className="block truncate text-sm font-medium">{app.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{app.identifier}</span>
                 </div>
-                {app.pid !== 0 && <span title={`PID ${app.pid}`} className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground"><span className="size-1.5 rounded-full bg-emerald-500" />{app.pid}</span>}
               </Link>
             </div>)}
         </div>}
