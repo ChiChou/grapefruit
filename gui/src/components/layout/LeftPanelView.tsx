@@ -54,16 +54,16 @@ function InspectPanel({ document }: { document?: string }) {
     { id: "home", component: "home", label: "home", icon: Info, params: undefined },
     ...getPanelFeatures(platform, mode, runtimes).filter((item) => item.component !== "files"),
   ];
-  return <div ref={ref} {...keys} className="h-full overflow-auto py-1">
+  return <div ref={ref} {...keys} className="h-full overflow-auto px-2 py-1">
     {["target", "runtime", "storage", "instrumentation"].map((group) => {
       const items = features.filter((item) => groupFor(item.component) === group);
       if (!items.length) return null;
-      return <section key={group} aria-label={t(`nav_${group}`)} className="pb-2">
-        <h3 className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t(`nav_${group}`)}</h3>
+      return <section key={group} aria-label={t(`nav_${group}`)} className="mt-2 border-t border-border/40 pt-1 first:mt-0 first:border-0 first:pt-0">
+        <h3 className="px-2 py-1.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{t(`nav_${group}`)}</h3>
         {items.map((item) => <button key={item.id} type="button" aria-pressed={document === item.component}
           onClick={() => openSingletonPanel({ id: item.id, component: item.component, title: t(item.label), params: item.params })}
-          className="flex min-h-8 w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted/60 aria-pressed:text-foreground"
-        ><item.icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{t(item.label)}</span></button>)}
+          className="flex min-h-7 w-full items-center gap-2 rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted/60 aria-pressed:text-foreground"
+        ><item.icon aria-hidden="true" className="size-4 shrink-0" /><span className="min-w-0 truncate">{t(item.label)}</span></button>)}
       </section>;
     })}
   </div>;
