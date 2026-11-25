@@ -1,4 +1,4 @@
-import type { HBCFunction, HBCString } from "./use-hbc";
+import type { HBCFunction, HBCString } from "./analysis/hermes";
 
 export interface Line {
   type: "instruction" | "comment" | "blank" | "separator";

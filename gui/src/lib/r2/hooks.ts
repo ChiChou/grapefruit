@@ -50,7 +50,7 @@ export interface StringXref {
   fcnName: string;
 }
 
-function parseIc(text: string): DexClass[] {
+export function parseIc(text: string): DexClass[] {
   const classes: DexClass[] = [];
   let current: DexClass | null = null;
 

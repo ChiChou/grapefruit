@@ -153,8 +153,8 @@ function suffix(opts: FlutterOptions) {
   return ` -l ${limit}`;
 }
 
-async function json<T>(action: string, fallback: T, opts: FlutterOptions) {
-  const out = await r2.cmd(`r2flutter -q -j${action}${suffix(opts)}`);
+async function json<T>(action: string, fallback: T, opts: FlutterOptions, cmd: typeof r2.cmd) {
+  const out = await cmd(`r2flutter -q -j${action}${suffix(opts)}`);
   return parse(out, fallback);
 }
 
@@ -162,17 +162,18 @@ export async function analyze(
   name: string,
   data: ArrayBuffer,
   opts: FlutterOptions = {},
+  runtime: Pick<typeof r2, "init" | "loadFile" | "cmd"> = r2,
 ): Promise<FlutterAnalysis> {
-  await r2.init();
-  await r2.loadFile(name, data.slice(0), { analyze: false });
-  await r2.cmd(`e r2flutter.namepool=${opts.namePool ? "true" : "false"}`);
+  await runtime.init();
+  await runtime.loadFile(name, data.slice(0), { analyze: false });
+  await runtime.cmd(`e r2flutter.namepool=${opts.namePool ? "true" : "false"}`);
 
-  const header = await json<FlutterHeader>("H", {}, opts);
-  const functions = await json<FlutterFunction[]>("f", [], opts);
-  const classes = await json<FlutterClass[]>("c", [], opts);
-  const strings = await json<FlutterString[]>(opts.fuzzyStrings ? "zz" : "z", [], opts);
-  const xrefs = await json<FlutterXref[]>("x", [], opts);
-  const sbom = await json<FlutterSbom>("S", { format: "", complete: false }, opts);
+  const header = await json<FlutterHeader>("H", {}, opts, runtime.cmd);
+  const functions = await json<FlutterFunction[]>("f", [], opts, runtime.cmd);
+  const classes = await json<FlutterClass[]>("c", [], opts, runtime.cmd);
+  const strings = await json<FlutterString[]>(opts.fuzzyStrings ? "zz" : "z", [], opts, runtime.cmd);
+  const xrefs = await json<FlutterXref[]>("x", [], opts, runtime.cmd);
+  const sbom = await json<FlutterSbom>("S", { format: "", complete: false }, opts, runtime.cmd);
 
   return { header, functions, classes, strings, xrefs, sbom };
 }

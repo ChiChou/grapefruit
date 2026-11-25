@@ -1,3 +1,5 @@
+import { WASI, File, OpenFile, ConsoleStdout } from "@bjorn3/browser_wasi_shim";
+
 let wasmUrl = "";
 
 const decoder = new TextDecoder();
@@ -10,12 +12,6 @@ function utf8(memory: WebAssembly.Memory, ptr: number): string {
 
 let inst: WebAssembly.Instance | null = null;
 let loading: Promise<WebAssembly.Instance> | null = null;
-
-function zeroOut(memory: WebAssembly.Memory, ...ptrs: number[]): number {
-  const view = new DataView(memory.buffer);
-  for (const p of ptrs) view.setUint32(p, 0, true);
-  return 0;
-}
 
 function postStatus(status: string, progress?: number) {
   self.postMessage({ id: -1, ok: true, result: { status, progress } });
@@ -43,37 +39,15 @@ async function load(): Promise<WebAssembly.Instance> {
     let offset = 0;
     for (const chunk of chunks) { wasmBytes.set(chunk, offset); offset += chunk.byteLength; }
     postStatus("compiling");
-    let mem: WebAssembly.Memory;
-    const wasi: Record<string, Function> = {
-      fd_write: (_fd: number, iovs: number, iovsLen: number, nwritten: number) => {
-        // Sum iov lengths and report all bytes "written" to prevent stdio retry loops
-        const view = new DataView(mem.buffer);
-        let total = 0;
-        for (let i = 0; i < iovsLen; i++) {
-          total += view.getUint32(iovs + i * 8 + 4, true);
-        }
-        view.setUint32(nwritten, total, true);
-        return 0;
-      },
-      fd_read: () => 0,
-      fd_close: () => 0,
-      fd_seek: () => 0,
-      fd_fdstat_get: () => 0,
-      fd_prestat_get: () => 8,
-      fd_prestat_dir_name: () => 8,
-      proc_exit: (code: number) => {
-        throw new Error(`proc_exit(${code})`);
-      },
-      environ_get: () => 0,
-      environ_sizes_get: (a: number, b: number) => zeroOut(mem, a, b),
-      args_get: () => 0,
-      args_sizes_get: (a: number, b: number) => zeroOut(mem, a, b),
-      clock_time_get: () => 0,
-    };
+    const wasi = new WASI(["hermes"], [], [
+      new OpenFile(new File([])),
+      ConsoleStdout.lineBuffered(() => {}),
+      ConsoleStdout.lineBuffered(() => {}),
+    ]);
     const { instance: i } = await WebAssembly.instantiate(wasmBytes.buffer, {
-      wasi_snapshot_preview1: wasi,
+      wasi_snapshot_preview1: wasi.wasiImport,
     });
-    mem = i.exports.memory as WebAssembly.Memory;
+    wasi.initialize(i as Parameters<typeof wasi.initialize>[0]);
     inst = i;
     postStatus("ready");
     return i;

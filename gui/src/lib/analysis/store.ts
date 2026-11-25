@@ -1,0 +1,117 @@
+import { detect, initial } from "./model.ts";
+import type { File, Metadata, Source, State } from "./types.ts";
+
+let database: Promise<IDBDatabase> | undefined;
+const events = new EventTarget();
+const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("igf-files");
+channel?.addEventListener("message", (event) => events.dispatchEvent(new CustomEvent("change", { detail: event.data })));
+
+export function subscribe(listener: (change: { name: string; id?: string }) => void) {
+  const handler = (event: Event) => listener((event as CustomEvent).detail);
+  events.addEventListener("change", handler);
+  return () => events.removeEventListener("change", handler);
+}
+
+function changed(name: string, id?: string) {
+  const change = { name, id };
+  events.dispatchEvent(new CustomEvent("change", { detail: change }));
+  channel?.postMessage(change);
+}
+
+function open() {
+  return database ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open("igf-files", 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("files", { keyPath: "id" });
+      request.result.createObjectStore("state");
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => { database = undefined; reject(request.error); };
+  });
+}
+
+async function read<T>(name: string, key: string): Promise<T | undefined> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction(name).objectStore(name).get(key);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function write(name: string, value: unknown, key?: string) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(name, "readwrite");
+    tx.objectStore(name).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error("Could not save file"));
+    tx.onerror = () => reject(tx.error);
+  });
+  changed(name, key);
+}
+
+export async function save(name: string, data: ArrayBuffer, source: Source): Promise<File> {
+  const file: File = { id: crypto.randomUUID(), name, data, kind: detect(name, data), source, addedAt: Date.now() };
+  await write("files", file);
+  return file;
+}
+
+export const file = (id: string) => read<File>("files", id);
+export const state = async (id: string): Promise<State> => (await read<State>("state", id)) ?? initial();
+export const saveState = (id: string, value: State) => write("state", value, id);
+
+export async function list(): Promise<Metadata[]> {
+  await migrate();
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("files").objectStore("files").getAll();
+    request.onsuccess = () => resolve((request.result as File[])
+      .map(({ data, ...file }) => ({ ...file, size: data.byteLength }))
+      .sort((a, b) => b.addedAt - a.addedAt));
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function remove(id: string) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["files", "state"], "readwrite");
+    tx.objectStore("files").delete(id);
+    tx.objectStore("state").delete(id);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.onerror = () => reject(tx.error);
+  });
+  changed("files", id);
+}
+
+let migration: Promise<void> | undefined;
+function migrate() {
+  return migration ??= (async () => {
+    if (await read<boolean>("state", "migrated")) return;
+    for (const name of ["hermes-decompiler", "r2-decompiler"]) {
+      const old = await new Promise<IDBDatabase | null>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onupgradeneeded = () => { request.transaction?.abort(); resolve(null); };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => request.error?.name === "AbortError" ? resolve(null) : reject(request.error);
+      });
+      if (!old) continue;
+      try {
+        if (!old.objectStoreNames.contains("files")) continue;
+        const entries = await new Promise<Array<{ id: string; name: string; data: ArrayBuffer; addedAt: number }>>((resolve, reject) => {
+          const request = old.transaction("files").objectStore("files").getAll();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        for (const entry of entries) {
+          const id = `${name}:${entry.id}`;
+          if (await file(id)) continue;
+          await write("files", { ...entry, id, kind: name === "hermes-decompiler" ? "hermes" : detect(entry.name, entry.data), source: { type: "local" } } satisfies File);
+        }
+      } finally { old.close(); }
+    }
+    await write("state", true, "migrated");
+  })().catch((error) => { migration = undefined; throw error; });
+}

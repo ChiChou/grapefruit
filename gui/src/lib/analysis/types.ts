@@ -1,0 +1,71 @@
+export type Kind = "native" | "hermes" | "flutter" | "archive";
+export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes";
+export type Mode = "disassembly" | "decompiled" | "graph";
+
+export interface Session {
+  device: string;
+  pid: number;
+  identifier?: string;
+  platform: "fruity" | "droid";
+  mode: "app" | "daemon";
+  target: string;
+  label: string;
+}
+
+export interface Source {
+  type: "local" | "session" | "archive";
+  path?: string;
+  session?: Session;
+  capture?: number;
+  entry?: string;
+  parent?: string;
+}
+
+export interface File {
+  id: string;
+  name: string;
+  data: ArrayBuffer;
+  kind: Kind;
+  addedAt: number;
+  source: Source;
+}
+
+export type Metadata = Omit<File, "data"> & { size: number };
+
+export interface Item {
+  id: string;
+  name: string;
+  address?: number;
+  detail?: string;
+  members?: Item[];
+}
+
+export interface Location {
+  section: Section;
+  item?: string;
+  mode?: Mode;
+}
+
+export interface State {
+  kind?: Kind;
+  history: Location[];
+  cursor: number;
+  bookmarks: Location[];
+}
+
+export interface Graph {
+  nodes: { id: string; label: string; lines: string[] }[];
+  edges: { from: string; to: string; type?: "true" | "false" | "unconditional" }[];
+}
+
+export interface Analysis {
+  language?: "c" | "java" | "javascript";
+  info: Record<string, unknown>;
+  lists: Partial<Record<Section, Item[]>>;
+  disassemble(item: Item): Promise<string>;
+  decompile?: (item: Item, signal: AbortSignal) => Promise<string>;
+  graph?: (item: Item) => Promise<Graph | null>;
+  references(item: Item, section: Section): Promise<Item[]>;
+  extract?: (item: Item) => Promise<ArrayBuffer>;
+  dispose(): void;
+}

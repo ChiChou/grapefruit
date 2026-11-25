@@ -1,0 +1,120 @@
+import hbcUrl from "r2hermes-wasm/dist/hbc.wasm?url";
+import { client } from "./worker.ts";
+import { address } from "./model.ts";
+import type { Analysis, File, Item, Kind } from "./types.ts";
+import type { AnalysisData, HBCXrefs } from "./hermes";
+import { parseIc } from "../r2/hooks";
+import * as flutter from "../flutter-aot";
+import * as decompiler from "../decompiler";
+import { parse, buildCfg } from "../hermes-asm";
+import { archive } from "./archive.ts";
+
+function hex(item: Item) {
+  if (item.address === undefined || !Number.isSafeInteger(item.address) || item.address < 0) throw new Error("Invalid address");
+  return address(item.address);
+}
+
+export async function open(file: File, kind: Kind, signal: AbortSignal): Promise<Analysis> {
+  signal.throwIfAborted();
+  if (kind === "archive") return archive(file.data);
+  const worker = kind === "hermes"
+    ? new Worker(new URL("../hbc.worker.ts", import.meta.url), { type: "module" })
+    : new Worker(new URL("../r2/worker.ts", import.meta.url), { type: "module" });
+  const rpc = client(worker);
+  const dispose = () => rpc.dispose();
+  signal.addEventListener("abort", dispose, { once: true });
+  try {
+    if (kind === "hermes") {
+      worker.postMessage({ type: "init-url", url: hbcUrl });
+      const buffer = file.data.slice(0);
+      await rpc.call({ type: "open", buffer }, [buffer]);
+      const data = await rpc.call<AnalysisData & { xrefs: HBCXrefs }>({ type: "analyze" });
+      const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
+      const disassemble = (item: Item) => rpc.call<string>({ type: "disassemble", funcId: Number(item.id) });
+      return {
+        language: "javascript",
+        info: { format: "Hermes", ...data.info },
+        lists: { functions, strings: data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind })) },
+        disassemble,
+        decompile: (item) => rpc.call<string>({ type: "decompile", funcId: Number(item.id) }),
+        graph: async (item) => buildCfg(parse(await disassemble(item))),
+        references: async (item, section) => (data.xrefs[section === "strings" ? "strings" : "functions"][item.id] ?? [])
+          .map((id) => functions.find((fn) => fn.id === String(id))).filter((fn): fn is Item => !!fn),
+        dispose,
+      };
+    }
+    const cmd = (command: string) => rpc.call<string>({ type: "cmd", command });
+    const runtime = {
+      init: () => rpc.call<void>({ type: "init" }),
+      loadFile: (name: string, data: ArrayBuffer, opts?: { analyze?: boolean }) => rpc.call<void>({ type: "loadFile", name, data, analyze: opts?.analyze }, [data]),
+      cmd,
+    };
+    if (kind === "flutter") {
+      const data = await flutter.analyze(file.name, file.data, {}, runtime);
+      const functions = data.functions.map((f): Item => ({ id: address(f.addr), name: f.name, address: f.addr, detail: f.signature }));
+      const strings = data.strings.map((s, i): Item => ({ id: String(s.ref ?? i), name: s.value ?? "", address: s.addr ?? s.ref, detail: s.category }));
+      return {
+        info: { format: "Flutter AOT", ...data.header, components: data.sbom.components },
+        lists: {
+          functions, strings,
+          types: data.classes.map((c) => ({ id: String(c.ref), name: c.name ?? `class ${c.class_id}`, address: c.ref, detail: JSON.stringify(c, null, 2), members: c.methods?.filter((m) => m.entry !== undefined).map((m) => ({ id: address(m.entry!), name: m.name ?? m.signature ?? "method", address: m.entry })) })),
+        },
+        disassemble: (item) => cmd(`pd 64 @ ${hex(item)}`),
+        references: async (item) => data.xrefs.filter((ref) => ref.dst.addr === item.address || ref.dst.ref === item.address).map((ref, i) => ({ id: ref.src.addr !== undefined ? address(ref.src.addr) : String(i), name: ref.src.name ?? ref.src.type, address: ref.src.addr, detail: ref.kind })),
+        dispose,
+      };
+    }
+    await runtime.init();
+    await runtime.loadFile(file.name, file.data.slice(0));
+    const json = async (command: string) => JSON.parse(await cmd(command));
+    const info = await json("ij");
+    const functions: Item[] = (await json("aflj") ?? []).map((f: { offset?: number; addr?: number; name?: string; size?: number }) => {
+      const addr = f.offset ?? f.addr ?? 0;
+      return { id: address(addr), name: f.name ?? address(addr), address: addr, detail: `${f.size ?? 0} B` };
+    });
+    const classes = parseIc(await cmd("ic"));
+    const types = classes.map((cls): Item => ({ id: cls.addr, name: cls.name, detail: `${cls.superclass}\n${cls.fields.map((f) => f.signature).join("\n")}`, members: cls.methods.map((m) => ({ id: m.addr, name: m.name, address: Number(m.addr), detail: m.signature })) }));
+    for (const cls of types) for (const method of cls.members ?? []) if (!functions.some((fn) => fn.id === method.id)) functions.push({ ...method, name: `${cls.name}.${method.name}` });
+    const strings: Item[] = (await json("izj") ?? []).map((s: { vaddr: number; string: string }, i: number) => ({ id: String(i), name: s.string, address: s.vaddr }));
+    const entries = async (command: string): Promise<Item[]> => (await json(command) ?? []).map((item: { name?: string; vaddr?: number; plt?: number; size?: number; type?: string }, i: number) => ({ id: String(i), name: item.name ?? String(i), address: item.vaddr ?? item.plt, detail: JSON.stringify(item, null, 2) }));
+    const sections = await entries("iSj");
+    const imports = await entries("iij");
+    const exports = await entries("iEj");
+    const arch = info?.bin?.arch ?? "";
+    const bits = info?.bin?.bits ?? 0;
+    const isDex = arch === "dalvik" || /dex/i.test(info?.bin?.type ?? "");
+    const target = isDex ? "dex" : decompiler.target(arch, bits);
+    return {
+      language: isDex ? "java" : "c",
+      info: {
+        format: info.bin?.bclass ?? info.core?.format,
+        arch, bits, cpu: info.bin?.cpu, machine: info.bin?.machine,
+        os: info.bin?.os, language: info.bin?.lang, endian: info.bin?.endian,
+        type: info.bin?.type, stripped: info.bin?.stripped,
+        pic: info.bin?.pic, canary: info.bin?.canary, nx: info.bin?.nx,
+        crypto: info.bin?.crypto, signed: info.bin?.signed,
+      },
+      lists: { functions, strings, ...(types.length ? { types } : {}), sections, imports, exports },
+      disassemble: (item) => cmd(`s ${hex(item)}; af; pdf`),
+      decompile: target ? (item, signal) => decompiler.decompile({ data: file.data, target, address: hex(item) }, signal) : undefined,
+      graph: async (item) => {
+        const [fn] = await json(`s ${hex(item)}; af; agfj`);
+        if (!fn?.blocks) return null;
+        type Block = { addr: number; jump?: number; fail?: number; ops?: { disasm?: string }[] };
+        return {
+          nodes: fn.blocks.map((b: Block) => ({ id: address(b.addr), label: address(b.addr), lines: b.ops?.map((op) => op.disasm ?? "") ?? [] })),
+          edges: (fn.blocks as Block[]).flatMap((b) => [
+            ...(b.jump === undefined ? [] : [{ from: address(b.addr), to: address(b.jump), type: b.fail === undefined ? "unconditional" as const : "true" as const }]),
+            ...(b.fail === undefined ? [] : [{ from: address(b.addr), to: address(b.fail), type: "false" as const }]),
+          ]),
+        };
+      },
+      references: async (item) => (await json(`axtj @ ${hex(item)}`) ?? []).map((ref: { from: number; fcn_addr?: number; fcn_name?: string }) => ({ id: address(ref.fcn_addr ?? ref.from), name: ref.fcn_name ?? address(ref.from), address: ref.fcn_addr ?? ref.from, detail: address(ref.from) })),
+      dispose,
+    };
+  } catch (error) {
+    signal.removeEventListener("abort", dispose);
+    dispose();
+    throw error;
+  }
+}

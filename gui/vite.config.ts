@@ -29,6 +29,7 @@ export default defineConfig({
     },
   },
   plugins: [react(), tailwindcss()],
+  optimizeDeps: { include: ["@bjorn3/browser_wasi_shim"] },
   assetsInclude: "**/*.wasm",
   resolve: {
     alias: {
