@@ -11,34 +11,59 @@ visible Info.plist or manifest insights, and grouped inspection tools. React
 Native, Flutter, and IL2CPP tools appear when their runtime is detected, including
 runtimes loaded after attachment.
 
-The tool outline groups target metadata, runtime inspection, storage, and
-instrumentation. Each tool has a URL; visited views stay mounted for the session.
-Filters, scroll positions, selected items, editors, and captures survive switching
-tools. Modules and Classes return to the last inspected item. Refresh explicitly
-reloads data. Changing targets ends the old session and releases its retained views.
+The workbench has three columns: an activity rail with direct feature icons, a resizable
+tool panel, and one shared dockable document stage. Modules, Classes,
+URL Schemes, Extensions, and the file tree stay in the tool panel. Opening an item
+creates or focuses a document without replacing other open documents. Files,
+memory, disassembly, class details, and capture tools use the same stage. Every rail entry has a large icon with a hover/focus tooltip and selects the middle panel.
+Document-only features, including Home, are collected in the Inspect panel;
+selecting an inspector there opens its document in the shared stage. The rail scrolls on shorter screens and supports
+arrow keys and Home/End navigation.
+
+Drag document tabs to split or rearrange groups. The status bar has split,
+maximize/restore, sidebar, and output controls. Tool filters and open document
+state survive switching tools. Refresh explicitly reloads data. Legacy
+view URLs open the corresponding tool or document, then return to the session URL.
+Changing targets ends the old session. Document tabs, split groups, selected tool,
+panel sizes, and panel visibility persist per device and app bundle across reloads.
+Tabs bound to a process address retain their position after a restart but require
+reopening the address from the new process before reading it.
 
 **Targets** in the session header opens a device and Apps/Processes picker. Browsing
 or dismissing it leaves the session attached. Choosing a different target switches
 the session. Clicking the Grapefruit logo returns home and detaches. Standalone
 Files navigation is available outside the live session.
 
-Files has a pinned **Browser** tab and closable document tabs. The browser cannot
-be closed with its tab, middle-click, or the close-file shortcut. File documents can
-still be split and rearranged. Leaving Files preserves the entire document area.
+The Files icon opens the file tree. Selecting a folder opens the pinned
+**Browser** document; previews open beside other inspection documents. Home and
+Browser cannot be closed with their tabs, middle-click, or the close-tab shortcut.
+Home centers its summary when space permits, showing the app label, version,
+build, and available languages. App Home and Bundle (Android package directory)
+links open in Browser. The inaccessible iOS bundle container is not listed.
+
+URL Schemes opens a separate Monaco document for each scheme. URL mode completes
+registered protocols. JavaScript mode receives the draft as `url` and must return
+a string; `btoa`, `encodeURIComponent`, and other JavaScript helpers can build a
+payload. Generate previews the result; Send dispatches it to the target. Generation
+runs in a worker with a two-second timeout, and drafts and request history remain
+with their document.
 
 Location, Hooks, and Threads are session controls in the header. Location accepts
 coordinates, place search, map clicks, and marker dragging. Hooks manages built-in
 pins and user hooks. Threads provides stack snapshots and bounded Stalker call
 summaries for a selected thread. Traces run for 1–30 seconds, stop automatically,
 and retain at most 4,096 targets / 1,000,000 calls. Explicit Stop and JSON export are
-available; the active trace indicator remains visible across routes. Stalker results
+available; the active trace indicator remains visible while switching documents. Stalker results
 are aggregate call counts, not an ordered instruction trace.
 
 Keyboard navigation supports arrows, Home/End, Page Up/Down, Enter to open, and
 Space to select table rows. Trees use Left/Right to collapse/expand. Use Ctrl/⌘ F or
 `/` for search, F5 for the current view's refresh, Ctrl/⌘ K for commands, Ctrl/⌘ B for
-the outline, and Ctrl/⌘ J for output. Ctrl/⌘ Alt H opens Hooks, Ctrl/⌘ Alt L opens
-Location, and Ctrl/⌘ Alt W closes the active file. `?` opens the shortcut reference.
+the tool panel, and Ctrl/⌘ J for output. Ctrl/⌘ Alt H opens Hooks, Ctrl/⌘ Alt L opens
+Location, and Ctrl/⌘ Alt W closes the active document. Ctrl/⌘ Alt Page Up/Down switches tabs in its group. `?` opens the shortcut reference.
+
+Device Info is a status-bar popover. Viewports below 768 pixels show a desktop/tablet
+message while retaining the mounted session.
 
 ## Runtime inspectors
 
@@ -58,7 +83,7 @@ capture is shared with the global Hooks control. Inventories are snapshots of li
 native objects, not a complete registry of Dart handlers or Dart heap objects.
 
 Both inspectors support explicit refresh and JSON export, retain their selection
-across route changes, and report unavailable runtime metadata. Runtime internals
+while switching documents, and report unavailable runtime metadata. Runtime internals
 vary by framework version and obfuscation; unavailable fields are not proof that
 a module, plugin, or channel does not exist.
 
@@ -194,3 +219,25 @@ workflow. Live Decantra validation remains incomplete: CoreSimulator timed out
 installing on the existing device and booting the isolated test device. These
 checks must be rerun with `test:unity -- --device UDID --inspect` before claiming
 Unity runtime compatibility for the new inspection APIs.
+
+## Byte editing
+
+Saved-file Bytes views, writable target files, KeyChain password data, and top-level
+UserDefaults NSData values support fixed-length hex replacements. Select bytes,
+choose Edit, enter hexadecimal pairs, and Replace selection to stage a draft.
+Commit writes the draft; Discard restores the view. Ctrl/⌘ S commits an active editor.
+Modified bytes are underlined. Closing a dirty document is blocked until the draft
+is committed or discarded, and page reload prompts before losing edits.
+
+Replacements are limited to 64 KiB at a time and drafts to 1 MiB. Commits compare
+original bytes and sizes before writing; conflicts and failed writes keep the draft.
+Target files use bounded patches without downloading or rewriting the whole file.
+If a target-file write fails partway, the agent attempts to restore the original
+bytes and reports rollback failures. A running target can still race a write;
+these operations do not lock out the app. Saved-file edits affect the browser's
+stored snapshot, not the original uploaded file or captured evidence. KeyChain
+certificates and keys, live memory, captures, and analysis-engine views remain read-only.
+
+App languages come from [NSBundle localizations](https://developer.apple.com/documentation/foundation/bundle/localizations)
+and Android's [non-system asset locales](https://android.googlesource.com/platform/frameworks/base/+/309ebd6/core/java/android/content/res/AssetManager.java).
+Unavailable metadata is omitted rather than inferred from the device's language list.
