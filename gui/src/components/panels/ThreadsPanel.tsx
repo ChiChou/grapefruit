@@ -1,125 +1,63 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search, RefreshCw } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Download, Play, RefreshCw, Square } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useSession, Status } from "@/context/SessionContext";
 import { usePlatformQuery } from "@/lib/queries";
+import { useList } from "@/lib/use-list";
+import type { Frame, Trace } from "@agent/common/threads";
 
-const ITEM_HEIGHT = 52;
-
-const STATE_COLORS: Record<string, string> = {
-  waiting: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-  suspended: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
-  running: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
-  stopped: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-  halted: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-};
-
-export function ThreadsPanel() {
+export function ThreadsPanel({ open = true, trace, refresh }: { open?: boolean; trace?: Trace | null; refresh?: () => Promise<unknown> }) {
   const { t } = useTranslation();
+  const { fruity, droid, platform, status } = useSession();
+  const api = platform === "droid" ? droid : fruity;
   const [search, setSearch] = useState("");
-  const scrollRef = useRef<HTMLDivElement>(null);
-
-  const { data: threads = [], isLoading, refetch, isFetching } = usePlatformQuery(
-    ["threads"],
-    (api) => api.threads.list(),
-    { refetchInterval: 1000 },
-  );
-
-  const filtered = useMemo(() => {
-    if (!search.trim()) return threads;
-    const q = search.toLowerCase();
-    return threads.filter(
-      (t) =>
-        String(t.id).includes(q) ||
-        (t.name?.toLowerCase().includes(q) ?? false) ||
-        (t.symbol?.toLowerCase().includes(q) ?? false) ||
-        (t.moduleName?.toLowerCase().includes(q) ?? false),
-    );
-  }, [threads, search]);
-
-  const virtualizer = useVirtualizer({
-    count: filtered.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ITEM_HEIGHT,
-  });
-
-  return (
-    <div className="h-full flex flex-col">
-      <div className="p-4 space-y-4">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t("search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-          </Button>
+  const [selected, setSelected] = useState<number | null>(null);
+  const [frames, setFrames] = useState<{ id: number; rows: Frame[] } | null>(null);
+  const [tab, setTab] = useState("stack");
+  const [duration, setDuration] = useState(5000);
+  const scroll = useRef<HTMLDivElement>(null);
+  const query = usePlatformQuery(["threads"], (api) => api.threads.list(), { enabled: open, refetchInterval: open ? 2000 : false });
+  const threads = useMemo(() => (query.data ?? []).filter((thread) => `${thread.id} ${thread.name} ${thread.symbol} ${thread.moduleName}`.toLowerCase().includes(search.toLowerCase())), [query.data, search]);
+  const rows = useVirtualizer({ count: threads.length, getScrollElement: () => scroll.current, estimateSize: () => 48, overscan: 8 });
+  const keys = useList(scroll, { count: threads.length, scroll: (index) => rows.scrollToIndex(index) });
+  const action = useMutation({ mutationFn: async (fn: () => Promise<unknown>) => { await fn(); await refresh?.(); } });
+  const ready = !!api && status === Status.Ready;
+  const stack = (id: number, fuzzy = false) => action.mutate(async () => { const rows = await api!.threads.stack(id, fuzzy); setFrames({ id, rows }); setTab("stack"); });
+  const download = () => {
+    const value = tab === "trace" ? trace : frames;
+    if (!value) return;
+    const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `thread-${tab === "trace" ? trace?.threadId : frames?.id}-${tab}.json`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const calls = trace?.calls ?? [];
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3"><Input data-search aria-label={t("search_threads")} placeholder={t("search_threads")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 flex-1" /><span className="text-xs tabular-nums text-muted-foreground">{threads.length}</span><Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={!ready || query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="size-3.5" /></Button></div>
+    {(query.error || action.error) && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{(query.error || action.error)?.message}</p>}
+    <div className="flex min-h-0 flex-1">
+      <div ref={scroll} {...keys} className="w-[45%] min-w-52 shrink-0 overflow-auto border-r"><div style={{ height: rows.getTotalSize(), position: "relative" }}>{rows.getVirtualItems().map((row) => { const item = threads[row.index]; return <button type="button" data-nav-index={row.index} key={item.id} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); action.reset(); }} style={{ position: "absolute", top: row.start, height: row.size }} className={`tree-row w-full border-b border-border/40 px-3 py-1 text-left ${selected === item.id ? "bg-accent" : "hover:bg-accent/50"}`}><div className="flex items-center gap-2 text-xs"><span className="font-mono">{item.id}</span><span className="min-w-0 flex-1 truncate">{item.name}</span><span className={`text-[11px] ${item.state === "running" ? "text-emerald-500" : "text-muted-foreground"}`}>{t(`thread_state_${item.state}`, item.state)}</span></div><div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={item.symbol ?? item.pc}>{item.symbol ?? item.pc}</div></button>; })}</div></div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
+          <Button size="sm" variant="ghost" disabled={!selected || !ready || action.isPending} onClick={() => selected && stack(selected)}>{t("thread_stack")}</Button>
+          <select aria-label={t("trace_duration")} className="h-7 bg-transparent text-xs" value={duration} onChange={(event) => setDuration(Number(event.target.value))}>{[1000, 5000, 10000, 30000].map((value) => <option key={value} value={value}>{value / 1000}s</option>)}</select>
+          {trace?.active ? <Button size="sm" variant="ghost" disabled={!ready || action.isPending} onClick={() => action.mutate(() => api!.threads.stop(trace.id))}><Square className="size-3" />{t("stop")}</Button> : <Button size="sm" variant="ghost" disabled={!selected || !ready || action.isPending} onClick={() => action.mutate(async () => { await api!.threads.start(selected!, duration); setTab("trace"); })}><Play className="size-3" />Stalker</Button>}
         </div>
-        <div className="text-xs text-muted-foreground">
-          {filtered.length} / {threads.length}
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3"><Tabs value={tab} onValueChange={(value) => setTab(String(value))}><TabsList><TabsTrigger value="stack">{t("thread_stack")}</TabsTrigger><TabsTrigger value="trace">{t("thread_calls")}</TabsTrigger></TabsList></Tabs><Button size="icon-xs" variant="ghost" className="ml-auto" aria-label={t("export")} title={t("export")} disabled={tab === "trace" ? !trace : !frames} onClick={download}><Download className="size-3.5" /></Button></div>
+        {tab === "trace" && trace && <div className="border-b px-3 py-2 text-[11px] text-muted-foreground">TID {trace.threadId} · {trace.total.toLocaleString()} {t("thread_calls")} · {t(`trace_${trace.reason}`)}{trace.truncated && ` · ${t("trace_limited")}`}</div>}
+        <div className="min-h-0 flex-1 overflow-auto px-3 py-1">
+          {tab === "stack" ? frames ? <><div className="py-1 text-[11px] text-muted-foreground">TID {frames.id}</div>{!frames.rows.length && <Button size="sm" variant="ghost" disabled={action.isPending} onClick={() => stack(frames.id, true)}>{t("thread_fuzzy")}</Button>}{frames.rows.map((frame, index) => <div key={`${frame.address}:${index}`} className="border-b border-border/40 py-2"><div className="truncate font-mono text-xs" title={frame.name ?? frame.address}>{index} · {frame.name ?? frame.address}</div><div className="truncate font-mono text-[11px] text-muted-foreground">{frame.address} {frame.module}</div></div>)}</> : <p className="py-3 text-xs text-muted-foreground">{t("select_item")}</p> : calls.map((call) => <div key={call.address} className="flex items-start gap-3 border-b border-border/40 py-2"><span className="w-12 shrink-0 text-right font-mono text-xs tabular-nums">{call.count}</span><div className="min-w-0"><div className="truncate font-mono text-xs" title={call.name ?? call.address}>{call.name ?? call.address}</div><div className="truncate font-mono text-[11px] text-muted-foreground">{call.address} {call.module}</div></div></div>)}
         </div>
-      </div>
-      <div ref={scrollRef} className="flex-1 min-h-0 h-full overflow-auto">
-        {isLoading ? (
-          <div className="px-4 space-y-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="space-y-1.5">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-64" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((vItem) => {
-              const thread = filtered[vItem.index];
-              const stateClass = STATE_COLORS[thread.state] ?? "bg-muted text-muted-foreground";
-              return (
-                <div
-                  key={vItem.key}
-                  className="absolute left-0 right-0 px-4 py-2.5 border-b border-border hover:bg-accent"
-                  style={{ height: vItem.size, transform: `translateY(${vItem.start}px)` }}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-sm font-mono font-medium shrink-0">
-                      {thread.id}
-                    </span>
-                    {thread.name && (
-                      <span className="text-sm truncate text-muted-foreground">
-                        {thread.name}
-                      </span>
-                    )}
-                    <span
-                      className={`ml-auto inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0 ${stateClass}`}
-                    >
-                      {t(`thread_state_${thread.state}`, thread.state)}
-                    </span>
-                  </div>
-                  <div className="text-xs text-muted-foreground font-mono truncate mt-0.5">
-                    {thread.symbol
-                      ? `${thread.symbol}${thread.moduleName ? ` (${thread.moduleName})` : ""}`
-                      : thread.pc}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
-  );
+  </div>;
 }
