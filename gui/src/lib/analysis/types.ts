@@ -1,5 +1,5 @@
 export type Kind = "native" | "hermes" | "flutter" | "archive";
-export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes";
+export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings";
 export type Mode = "disassembly" | "decompiled" | "graph";
 
 export interface Session {
@@ -67,6 +67,7 @@ export interface Analysis {
   decompile?: (item: Item, signal: AbortSignal) => Promise<string>;
   graph?: (item: Item) => Promise<Graph | null>;
   references(item: Item, section: Section): Promise<Item[]>;
+  uses?: (item: Item) => { section: Section; item: Item }[];
   extract?: (item: Item) => Promise<ArrayBuffer>;
   dispose(): void;
 }

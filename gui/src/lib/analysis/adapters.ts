@@ -1,3 +1,4 @@
+import { index } from "./references.ts";
 import hbcUrl from "r2hermes-wasm/dist/hbc.wasm?url";
 import { client } from "./worker.ts";
 import { address } from "./model.ts";
@@ -29,17 +30,19 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
       const buffer = file.data.slice(0);
       await rpc.call({ type: "open", buffer }, [buffer]);
       const data = await rpc.call<AnalysisData & { xrefs: HBCXrefs }>({ type: "analyze" });
-      const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
+      const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name || `function ${f.id}`, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
+      const strings = data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind }));
+      const refs = index(functions, strings, data.xrefs);
       const disassemble = (item: Item) => rpc.call<string>({ type: "disassemble", funcId: Number(item.id) });
       return {
         language: "javascript",
         info: { format: "Hermes", ...data.info },
-        lists: { functions, strings: data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind })) },
+        lists: { functions, strings },
         disassemble,
         decompile: (item) => rpc.call<string>({ type: "decompile", funcId: Number(item.id) }),
         graph: async (item) => buildCfg(parse(await disassemble(item))),
-        references: async (item, section) => (data.xrefs[section === "strings" ? "strings" : "functions"][item.id] ?? [])
-          .map((id) => functions.find((fn) => fn.id === String(id))).filter((fn): fn is Item => !!fn),
+        uses: refs.uses,
+        references: async (item, section) => refs.references(item, section),
         dispose,
       };
     }
