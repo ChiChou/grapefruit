@@ -1,3 +1,4 @@
+import { usePin } from "@/lib/use-pin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import {
@@ -342,7 +343,7 @@ export function DroidHttpTab() {
   const pendingRef = useRef<HttpEvent[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [hookEnabled, setHookEnabled] = useState<boolean | null>(null);
+  const [hookEnabled, setHookEnabled] = usePin(TAP_ID);
   const [hookLoading, setHookLoading] = useState(false);
 
   const { data: initialActive } = useDroidQuery<boolean>(
@@ -354,7 +355,7 @@ export function DroidHttpTab() {
     if (initialActive !== undefined && hookEnabled === null) {
       setHookEnabled(initialActive);
     }
-  }, [initialActive, hookEnabled]);
+  }, [initialActive, hookEnabled, setHookEnabled]);
 
   const handleToggleHook = async (enabled: boolean) => {
     if (!droid) return;
@@ -461,7 +462,7 @@ export function DroidHttpTab() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 p-2 border-b">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
         {hookEnabled ? (
           <Button
             variant="outline"

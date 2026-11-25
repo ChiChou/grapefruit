@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Search, Loader2, Code2 } from "lucide-react";
 
 import { useDock } from "@/context/DockContext";
@@ -33,7 +33,7 @@ export interface JavaClassDetailParams {
 
 export function DroidClassDetailTab({
   params,
-}: IDockviewPanelProps<JavaClassDetailParams>) {
+}: ViewProps<JavaClassDetailParams>) {
   const { openFilePanel } = useDock();
   const { t } = useTranslation();
   const { appendCode } = useRepl();
@@ -201,7 +201,8 @@ export function DroidClassDetailTab({
                 <div className="relative flex-1">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <Input
-                    placeholder={t("search")}
+                    data-search
+              placeholder={t("search")}
                     value={methodSearch}
                     onChange={(e) => setMethodSearch(e.target.value)}
                     className="pl-9 h-8 text-sm"
@@ -298,7 +299,8 @@ export function DroidClassDetailTab({
               <div className="relative mb-2">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder={t("search")}
+                  data-search
+              placeholder={t("search")}
                   value={fieldSearch}
                   onChange={(e) => setFieldSearch(e.target.value)}
                   className="pl-9 h-8 text-sm"
@@ -351,7 +353,8 @@ export function DroidClassDetailTab({
               <div className="relative mb-2">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder={t("search")}
+                  data-search
+              placeholder={t("search")}
                   value={constantsSearch}
                   onChange={(e) => setConstantsSearch(e.target.value)}
                   className="pl-9 h-8 text-sm"

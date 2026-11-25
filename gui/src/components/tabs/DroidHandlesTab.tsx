@@ -182,14 +182,13 @@ export function DroidHandlesTab() {
               <SelectItem value="60">{t("1min")}</SelectItem>
             </SelectContent>
           </Select>
-          <Button
-            variant="outline"
+          <Button variant="ghost"
             size="sm"
-            onClick={() => refetch()}
+            data-action="refresh" onClick={() => refetch()}
             disabled={isLoading}
           >
             <RefreshCw
-              className={`h-4 w-4 mr-2 ${isLoading ? "animate-spin" : ""}`}
+              className={`h-4 w-4  ${isLoading ? "animate-spin" : ""}`}
             />
             {t("reload")}
           </Button>
