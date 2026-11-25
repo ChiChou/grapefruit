@@ -76,7 +76,7 @@ export function Il2CppClassDetailTab(
   return (
     <div className="h-full flex flex-col overflow-hidden">
       <div className="p-3 border-b border-border/50 space-y-1">
-        <div className="text-base font-semibold font-mono">{info.fullName}</div>
+        <div className="text-[13px] font-semibold font-mono break-all">{info.fullName}</div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>Assembly: {info.assemblyName}</span>
           <span>Kind: {kind}</span>
@@ -87,7 +87,7 @@ export function Il2CppClassDetailTab(
         </div>
         <div className="flex gap-2 pt-1">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             className="h-6 text-xs"
             onClick={() =>
@@ -105,10 +105,11 @@ export function Il2CppClassDetailTab(
       </div>
 
       <Tabs
+        className="shrink-0 overflow-x-auto"
         value={activeTab}
         onValueChange={(value) => setActiveTab(value as Tab)}
       >
-        <TabsList variant="line" className="w-full justify-start border-b px-3">
+        <TabsList variant="line" className="min-w-full w-max justify-start border-b px-1">
           {tabs.map((tab) => (
             <TabsTrigger key={tab.key} value={tab.key}>
               {tab.label}
