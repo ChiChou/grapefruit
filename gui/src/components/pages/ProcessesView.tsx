@@ -128,6 +128,7 @@ export function ProcessesView() {
       <button
         type="button"
         onClick={() => handleSort(field)}
+        disabled={loading}
         className="flex h-10 w-full items-center gap-1 px-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         {children}
@@ -135,14 +136,6 @@ export function ProcessesView() {
       </button>
     </TableHead>
   );
-
-  if (loading) {
-    return (
-      <div className="p-6">
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
 
   if (error) {
     return (
@@ -160,12 +153,13 @@ export function ProcessesView() {
 
   return (
     <div className="p-6">
-      {filteredAndSortedProcesses.length === 0 ? (
+      {!loading && filteredAndSortedProcesses.length === 0 ? (
         <p className="text-center text-muted-foreground">
           {searchQuery ? t("no_processes_matching_search") : t("no_processes_found")}
         </p>
       ) : (
-        <Table>
+        <Table className="table-fixed" aria-label={t("processes")} aria-busy={loading}>
+          <colgroup><col className="w-24" /><col className="w-1/4" /><col className="w-28" /><col /><col className="w-12" /></colgroup>
           <TableHeader>
             <TableRow className="border-border hover:bg-transparent">
               <SortableHead field="pid">PID</SortableHead>
@@ -176,8 +170,14 @@ export function ProcessesView() {
             </TableRow>
           </TableHeader>
           <TableBody className="[&_tr]:border-border/40">
-            {filteredAndSortedProcesses.map((process) => (
-              <TableRow key={process.pid}>
+            {loading ? Array.from({ length: 12 }, (_, index) => <TableRow key={index} aria-hidden="true" className="h-10 pointer-events-none">
+              <TableCell><Skeleton className="h-3 w-10" /></TableCell>
+              <TableCell><Skeleton className={`h-3 max-w-full ${index % 2 ? "w-24" : "w-36"}`} /></TableCell>
+              <TableCell><Skeleton className="h-3 w-14" /></TableCell>
+              <TableCell><Skeleton className={`h-3 max-w-full ${index % 2 ? "w-3/4" : "w-1/2"}`} /></TableCell>
+              <TableCell><Skeleton className="size-4 rounded-full" /></TableCell>
+            </TableRow>) : filteredAndSortedProcesses.map((process) => (
+              <TableRow key={process.pid} className="h-10">
                 <TableCell>
                   <Link
                     to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
@@ -189,16 +189,17 @@ export function ProcessesView() {
                 <TableCell>
                   <Link
                     to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
-                    className="block"
+                    className="block truncate"
+                    title={process.name}
                   >
                     {process.name}
                   </Link>
                 </TableCell>
-                <TableCell className="text-muted-foreground">
+                <TableCell className="truncate text-muted-foreground" title={process.user}>
                   {process.user ?? "-"}
                 </TableCell>
                 <TableCell
-                  className="text-muted-foreground text-xs font-mono truncate max-w-xs"
+                  className="text-muted-foreground text-xs font-mono truncate"
                   title={process.path}
                 >
                   {process.path ?? "-"}

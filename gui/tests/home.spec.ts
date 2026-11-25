@@ -60,11 +60,13 @@ test("plist tree preserves empty dictionaries, arrays and nested values", async 
   await expect(page.getByRole("tree")).not.toContainText("[object Object]");
 });
 
-test("Apps and Processes share a persistent toolbar", async ({ page }) => {
+test("Apps and Processes share a persistent toolbar", async ({ page }, info) => {
   await page.route("**/api/devices", (route) => route.fulfill({ json: [{ id: "fixture", name: "Test device", type: "usb", removable: false }] }));
   await page.route("**/api/device/fixture/info", (route) => route.fulfill({ json: { name: "Test device", arch: "arm64", os: { name: "iOS", version: "16" } } }));
   await page.route("**/api/device/fixture/apps", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/device/fixture/processes", (route) => route.fulfill({ json: [] }));
+  let load!: () => void;
+  const pending = new Promise<void>((resolve) => { load = resolve; });
+  await page.route("**/api/device/fixture/processes", async (route) => { await pending; await route.fulfill({ json: [{ pid: 42, name: "Fixture", user: "mobile", path: "/app/Fixture" }] }); });
   await page.goto("/");
   await expect(page).toHaveURL(/\/list\/fixture\/apps$/);
   await page.getByRole("searchbox", { name: "Search apps..." }).fill("Mail");
@@ -76,6 +78,14 @@ test("Apps and Processes share a persistent toolbar", async ({ page }) => {
   await page.evaluate(() => { (window as any).deviceToolbar = document.querySelector('nav[aria-label="Device"]')!.parentElement; });
   await nav.getByRole("link", { name: "Processes" }).click();
   await expect(page.getByRole("searchbox", { name: "Search processes..." })).toHaveValue("");
+  const table = page.getByRole("table", { name: "Processes", exact: true });
+  await expect(table).toHaveAttribute("aria-busy", "true");
+  const headers = await table.locator("th").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
+  await page.screenshot({ path: info.outputPath("processes-loading.png") });
+  load();
+  await expect(table).toHaveAttribute("aria-busy", "false");
+  await expect(table.getByRole("link", { name: "Fixture", exact: true })).toBeVisible();
+  expect(await table.locator("th").evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width))).toEqual(headers);
   expect(await page.evaluate(() => (window as any).deviceToolbar === document.querySelector('nav[aria-label="Device"]')!.parentElement)).toBe(true);
   await nav.getByRole("link", { name: "Apps" }).click();
   await expect(page.getByRole("searchbox", { name: "Search apps..." })).toHaveValue("Mail");
