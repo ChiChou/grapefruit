@@ -770,6 +770,7 @@
   "file_export": "Export",
   "file_mode_disassembly": "Disassembly",
   "file_mode_decompiled": "Decompiled",
+  "file_mode_split": "Split",
   "file_mode_graph": "Graph",
   "home_inspect": "Inspect",
   "home_observe": "Observe",

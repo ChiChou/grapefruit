@@ -15,7 +15,7 @@ function hex(item: Item) {
   return address(item.address);
 }
 
-export async function open(file: File, kind: Kind, signal: AbortSignal): Promise<Analysis> {
+export async function open(file: File, kind: Kind, signal: AbortSignal, names: Record<string, string> = {}): Promise<Analysis> {
   signal.throwIfAborted();
   if (kind === "archive") return archive(file.data);
   const worker = kind === "hermes"
@@ -82,6 +82,11 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
     }
     await runtime.init();
     await runtime.loadFile(file.name, file.data.slice(0));
+    const rename = async (item: Item, name: string) => {
+      if (!/^[A-Za-z_$][\w.$:]*$/.test(name)) throw new Error("Use letters, digits, underscores, dots, colons or dollar signs for a symbol name.");
+      await cmd(`afn ${name} @ ${hex(item)}`);
+    };
+    for (const [id, name] of Object.entries(names)) if (/^0x[\da-f]+$/i.test(id)) await rename({ id, name, address: Number(id) }, name);
     const json = async (command: string) => JSON.parse(await cmd(command));
     const info = await json("ij");
     const functions: Item[] = (await json("aflj") ?? []).map((f: { offset?: number; addr?: number; name?: string; size?: number }) => {
@@ -102,6 +107,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
     const target = isDex ? "dex" : decompiler.target(arch, bits);
     return {
       language: isDex ? "java" : "c",
+      native: { cmd, rename },
       info: {
         format: info.bin?.bclass ?? info.core?.format,
         arch, bits, cpu: info.bin?.cpu, machine: info.bin?.machine,
@@ -111,7 +117,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
         crypto: info.bin?.crypto, signed: info.bin?.signed,
       },
       lists: { functions, strings, ...(types.length ? { types } : {}), sections, imports, exports },
-      disassemble: (item) => cmd(`s ${hex(item)}; af; pdf`),
+      disassemble: (item, options) => cmd(`e asm.bytes=${!!options?.bytes}; e asm.nbytes=8; s ${hex(item)}; af; pdf`),
       decompile: target ? (item, signal) => decompiler.decompile({ data: file.data, target, address: hex(item) }, signal) : undefined,
       graph: async (item) => {
         const [fn] = await json(`s ${hex(item)}; af; agfj`);

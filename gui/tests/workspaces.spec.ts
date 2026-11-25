@@ -235,3 +235,31 @@ test("exports the entire Hermes bundle as assembly and JavaScript", async ({ pag
     expect(text).toContain("7");
   }
 });
+
+test("native files retain renaming, opcode bytes, minimap and split graph controls", async ({ page }, info) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "native.elf", mimeType: "application/octet-stream", buffer: binary });
+  await page.getByRole("button", { name: /0x.* entry0$/ }).click();
+  await page.getByRole("button", { name: "Rename function", exact: true }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill("answer");
+  await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "answer", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Disassembly options", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Opcode bytes", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("pre:visible")).toContainText("b82a000000");
+  await page.getByRole("button", { name: "Disassembly options", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Minimap", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Function minimap").locator("canvas")).toBeVisible();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Split", exact: true }).click();
+  await expect(page.locator("pre:visible")).toContainText("answer");
+  await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("native-split.png") });
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "answer", exact: true })).toBeVisible();
+  await expect(page.locator("pre:visible")).toContainText("answer");
+  await expect(page.locator("pre:visible")).toContainText("b82a000000");
+  await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
+});

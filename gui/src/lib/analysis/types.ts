@@ -1,7 +1,7 @@
 import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
 export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings";
-export type Mode = "disassembly" | "decompiled" | "graph";
+export type Mode = "disassembly" | "decompiled" | "graph" | "split";
 
 export interface Session {
   device: string;
@@ -48,6 +48,9 @@ export interface Location {
 }
 
 export interface State {
+  bytes?: boolean;
+  minimap?: boolean;
+  names?: Record<string, string>;
   kind?: Kind;
   mode?: Mode;
   section?: Section;
@@ -63,11 +66,12 @@ export interface Graph {
 }
 
 export interface Analysis {
+  native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };
   hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
   info: Record<string, unknown>;
   lists: Partial<Record<Section, Item[]>>;
-  disassemble(item: Item): Promise<string>;
+  disassemble(item: Item, options?: { bytes?: boolean }): Promise<string>;
   decompile?: (item: Item, signal: AbortSignal) => Promise<string>;
   graph?: (item: Item) => Promise<Graph | null>;
   references(item: Item, section: Section): Promise<Item[]>;

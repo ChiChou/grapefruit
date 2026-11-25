@@ -1,3 +1,5 @@
+import { DisassemblyMinimap } from "../shared/DisassemblyMinimap";
+import { RenameDialog } from "../shared/RenameDialog";
 import { HermesDisasm } from "../shared/HermesDisasm";
 import { createPortal } from "react-dom";
 import { AnalysisTabs } from "./AnalysisTabs";
@@ -9,13 +11,13 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, Binary, Bookmark, Copy, Download, ExternalLink, Info as InfoIcon, List, Loader2, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Binary, Bookmark, ChevronDown, Pencil, Copy, Download, ExternalLink, Info as InfoIcon, List, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { IDockviewPanelProps } from "dockview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverTrigger, PopoverContent, PopoverTitle } from "@/components/ui/popover";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
 import { ResizablePanel, ResizablePanelGroup, ResizableHandle } from "@/components/ui/resizable";
 import { CFGView } from "@/components/shared/CFGView";
 import { useTitle } from "../layout/Shell";
@@ -53,7 +55,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   const { t } = useTranslation();
   const client = useQueryClient();
   const [raw, setAnalysis] = useState<Analysis>();
-  const analysis = useMemo(() => raw ? { ...raw, lists: { ...raw.lists, ...(raw.lists.strings ? { findings: findings(raw.lists.strings) } : {}) } } : undefined, [raw]);
+  const analysis = useMemo<Analysis | undefined>(() => raw ? { ...raw, lists: { ...Object.fromEntries(Object.entries(raw.lists).map(([section, items]) => [section, items?.map((item) => state.names?.[item.id] && section === "functions" ? { ...item, name: state.names[item.id] } : item)])), ...(raw.lists.strings ? { findings: findings(raw.lists.strings) } : {}) } } : undefined, [raw, state.names]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [searches, setSearches] = useState<Record<string, string>>({});
@@ -74,7 +76,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
     const controller = new AbortController();
     setAnalysis(undefined);
     setError("");
-    open(file, kind, controller.signal).then((value) => { if (!controller.signal.aborted) setAnalysis(value); })
+    store.state(file.id).then((saved) => open(file, kind, controller.signal, saved.names)).then((value) => { if (!controller.signal.aborted) setAnalysis(value); })
       .catch((error: unknown) => { if (!controller.signal.aborted) setError(String(error)); });
     return () => controller.abort();
   }, [file, kind, attempt]);
@@ -93,6 +95,13 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   const tabs = documents(state);
   const active = tabs.find((tab) => key(tab) === key(location)) ?? { section: "overview" as const };
 
+  async function rename(item: Item, name: string) {
+    try {
+      await analysis?.native?.rename(item, name);
+      update({ ...state, names: { ...state.names, [item.id]: name } });
+      await Promise.all([client.invalidateQueries({ queryKey: ["file-code", file.id] }), client.invalidateQueries({ queryKey: ["file-graph", file.id] })]);
+    } catch (error) { toast.error(String(error)); }
+  }
   async function exportFile(mode: "disassembly" | "decompiled") {
     if (!analysis?.export || exporting) return;
     setExporting(true);
@@ -155,7 +164,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
       <ResizablePanel minSize="30%">
         {error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button>{location.section === "bytes" && <Bytes file={file} />}</div> : !analysis ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : <AnalysisTabs tabs={tabs} active={active} label={(tab) => (tab.section === "findings" ? "Finding · " : "") + (itemAt(tab)?.name || (tab.item ? `${tab.section} #${tab.item}` : t(`file_section_${tab.section}`)))} select={navigate} close={(tab) => update(dismiss(state, tab))}>{(tab, toolbar) => {
           const item = itemAt(tab);
-          return tab.section === "overview" ? <div className="h-full overflow-auto"><Info info={analysis.info} navigate={navigate} /></div> : tab.section === "bytes" ? <Bytes file={file} /> : item ? <Detail toolbar={toolbar} file={file} analysis={analysis} item={item} location={tab} navigate={navigate} busy={busy} extract={extract} /> : <p className="p-3 text-xs text-muted-foreground">Item no longer available</p>;
+          return tab.section === "overview" ? <div className="h-full overflow-auto"><Info info={analysis.info} navigate={navigate} /></div> : tab.section === "bytes" ? <Bytes file={file} /> : item ? <Detail options={state} configure={(patch) => update({ ...state, ...patch })} rename={rename} toolbar={toolbar} file={file} analysis={analysis} item={item} location={tab} navigate={navigate} busy={busy} extract={extract} /> : <p className="p-3 text-xs text-muted-foreground">Item no longer available</p>;
         }}</AnalysisTabs>}
 
       </ResizablePanel>
@@ -169,34 +178,48 @@ function Info({ info, navigate }: { info: Record<string, unknown>; navigate(loca
   return <section className="p-4"><h2 className="mb-4 text-sm font-medium">Overview</h2><dl className="grid max-w-3xl grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2 text-xs">{Object.entries(info).filter(([, value]) => value !== undefined && value !== null && value !== "").map(([name, entry]) => <div key={name} className="contents"><dt className="text-muted-foreground">{labels[name] ?? name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())}</dt><dd className="whitespace-pre-wrap break-all font-mono">{name === "globalCodeIndex" && typeof entry === "number" ? <button type="button" className="underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary" onClick={() => navigate({ section: "functions", item: String(entry) })}>#{entry}</button> : value(name, entry)}</dd></div>)}</dl></section>;
 }
 
-function Detail({ file, analysis, item, location, navigate, extract, busy, toolbar }: { toolbar: HTMLElement | null; file: File; analysis: Analysis; item: Item; location: Location; navigate(location: Location): void; extract(item: Item): Promise<void>; busy: boolean }) {
+function Detail({ file, analysis, item, location, navigate, extract, busy, toolbar, options, configure, rename }: { options: State; configure(patch: Partial<State>): void; rename(item: Item, name: string): Promise<void>; toolbar: HTMLElement | null; file: File; analysis: Analysis; item: Item; location: Location; navigate(location: Location): void; extract(item: Item): Promise<void>; busy: boolean }) {
   const { t } = useTranslation();
+  const [renameOpen, setRenameOpen] = useState(false);
   const [addresses, setAddresses] = useState(true);
   const [runtime] = useState(() => crypto.randomUUID());
   const mode = location.mode ?? "disassembly";
   const finding = location.section === "findings" ? item as Finding : undefined;
   const referenceItem = finding ? analysis.lists.strings?.find((value) => value.id === finding.source.item) ?? item : item;
-  const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item), enabled: location.section === "functions" && mode !== "graph", gcTime: 0, staleTime: Infinity });
-  const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0, staleTime: Infinity });
+  const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode, options.bytes], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item, { bytes: options.bytes }), enabled: location.section === "functions" && mode !== "graph", gcTime: 0, staleTime: Infinity });
+  const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && (mode === "graph" || mode === "split") && !!analysis.graph, gcTime: 0, staleTime: Infinity });
   const edges = useMemo(() => graph.data?.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" })) ?? [], [graph.data]);
   const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(referenceItem, finding ? "strings" : location.section), enabled: ["functions", "strings", "findings"].includes(location.section), gcTime: 0, staleTime: Infinity });
   const codeText = useMemo(() => plain(code.data ?? ""), [code.data]);
   const text = location.section === "functions" ? codeText : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
   const references = <div className="flex max-h-64 shrink-0 flex-col border-t"><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} · {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}<div className="overflow-auto">{refs.data?.map((ref, i) => <button type="button" key={`${ref.id}:${i}`} className="block w-full truncate px-3 py-1.5 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: ref.id })}>{ref.address === undefined ? "" : `${address(ref.address)}  `}{ref.name || `function ${ref.id}`}</button>)}</div></div>;
+  const graphView = graph.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-xs text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={edges} fnName={item.name} /> : <p className="p-4 text-xs">{t("no_results")}</p>;
+  const codeView = code.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> : code.error ? <p role="alert" className="p-4 text-xs text-destructive">{code.error.message}</p> : mode === "disassembly" && analysis.hermes ? <HermesDisasm raw={text} strings={analysis.hermes.strings} functions={analysis.hermes.functions} showAddresses={addresses} onFuncClick={(id) => navigate({ section: "functions", item: String(id) })} /> : <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} />;
   return <div className="flex h-full min-h-0 flex-col">
+    {renameOpen && <RenameDialog open onOpenChange={setRenameOpen} currentName={item.name} address={address(item.address ?? 0)} onRename={(name) => void rename(item, name)} />}
     {toolbar && createPortal(<div className="flex items-center gap-1 text-xs">
-      {location.section === "functions" ? <DropdownMenu><DropdownMenuTrigger render={<Button size="sm" variant="ghost" aria-label="Code view" />}>{t(`file_mode_${mode}`)}</DropdownMenuTrigger><DropdownMenuContent>{(["disassembly", ...(analysis.decompile ? ["decompiled"] : []), ...(analysis.graph ? ["graph"] : [])] as Mode[]).map((value) => <DropdownMenuItem key={value} aria-current={mode === value ? "true" : undefined} onClick={() => navigate({ ...location, mode: value })}>{t(`file_mode_${value}`)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu> : <span className="font-mono text-muted-foreground">{location.section === "strings" ? `#${item.id}` : finding ? `#${finding.source.item}` : item.name}</span>}
+      {location.section === "functions" ? <DropdownMenu><DropdownMenuTrigger render={<Button size="sm" variant="ghost" aria-label="Code view" />}>{t(`file_mode_${mode}`)}<ChevronDown className="size-3" /></DropdownMenuTrigger><DropdownMenuContent>{(["disassembly", ...(analysis.decompile ? ["decompiled"] : []), ...(analysis.graph ? ["graph"] : []), ...(analysis.native && analysis.graph ? ["split"] : [])] as Mode[]).map((value) => <DropdownMenuItem key={value} aria-current={mode === value ? "true" : undefined} onClick={() => navigate({ ...location, mode: value })}>{t(`file_mode_${value}`)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu> : <span className="font-mono text-muted-foreground">{location.section === "strings" ? `#${item.id}` : finding ? `#${finding.source.item}` : item.name}</span>}
       {location.section === "strings" && item.detail && <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{item.detail}</span>}
       <span className="hidden font-mono text-[11px] text-muted-foreground @2xl:inline">{item.address === undefined ? "" : address(item.address)}</span>
+      {analysis.native && location.section === "functions" && <>
+        <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label="Disassembly options" title="Disassembly options" />}><List className="size-3.5" /></DropdownMenuTrigger><DropdownMenuContent>
+          <DropdownMenuCheckboxItem checked={!!options.bytes} onCheckedChange={(bytes) => configure({ bytes })}>Opcode bytes</DropdownMenuCheckboxItem>
+          <DropdownMenuCheckboxItem checked={!!options.minimap} onCheckedChange={(minimap) => configure({ minimap })}>Minimap</DropdownMenuCheckboxItem>
+        </DropdownMenuContent></DropdownMenu>
+        <Button size="icon-xs" variant="ghost" aria-label="Rename function" title="Rename function" onClick={() => setRenameOpen(true)}><Pencil className="size-3.5" /></Button>
+      </>}
       {analysis.hermes && location.section === "functions" && mode === "disassembly" && <Button variant="ghost" size="icon-xs" title="Instruction addresses" aria-label="Instruction addresses" aria-pressed={addresses} onClick={() => setAddresses((value) => !value)}><List className="size-3.5" /></Button>}
       <div className="ml-auto flex items-center gap-1">{!(mode === "graph" && location.section === "functions") && <><Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} onClick={() => void navigator.clipboard.writeText(text).catch((error) => toast.error(String(error)))}><Copy className="h-3.5 w-3.5" /></Button><Button variant="ghost" size="icon-xs" aria-label={t("file_export")} title={t("file_export")} onClick={() => download(text, `${file.name}-${item.id}.txt`)}><Download className="h-3.5 w-3.5" /></Button></>}
       </div>
     </div>, toolbar)}
-    <div className="min-h-0 flex-1 overflow-auto">
+    <div className="relative min-h-0 flex-1">
+    {analysis.native && options.minimap && location.section === "functions" && <div aria-label="Function minimap" className="absolute inset-y-0 right-0 z-10 w-10"><DisassemblyMinimap cmd={analysis.native.cmd} isReady currentAddr={address(item.address ?? 0)} onSeek={(addr) => navigate({ section: "functions", item: addr })} /></div>}
+    <div className={`h-full overflow-auto ${analysis.native && options.minimap && location.section === "functions" ? "pr-10" : ""}`}>
       {finding && <div className="space-y-2 border-b p-3 text-xs"><span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{finding.category} · candidate</span><p>{finding.reason}</p><Button size="sm" variant="ghost" onClick={() => navigate(finding.source)}>Source string #{finding.source.item}</Button></div>}
-      {location.section === "contents" ? <div className="flex items-center gap-4 p-4"><span className="text-xs text-muted-foreground">{item.detail}</span><Button disabled={busy} size="sm" variant="outline" onClick={() => void extract(item)}>{t("open")}</Button></div> : mode === "graph" && location.section === "functions" ? graph.isLoading ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-sm text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={edges} fnName={item.name} /> : <p className="p-4 text-xs">{t("no_results")}</p> : code.isLoading && location.section === "functions" ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : code.error && location.section === "functions" ? <p role="alert" className="p-4 text-sm text-destructive">{code.error.message}</p> : location.section === "functions" && mode === "disassembly" && analysis.hermes ? <HermesDisasm raw={text} strings={analysis.hermes.strings} functions={analysis.hermes.functions} showAddresses={addresses} onFuncClick={(id) => navigate({ section: "functions", item: String(id) })} /> : location.section === "functions" ? <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} /> : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
+      {location.section === "contents" ? <div className="flex items-center gap-4 p-4"><span className="text-xs text-muted-foreground">{item.detail}</span><Button disabled={busy} size="sm" variant="outline" onClick={() => void extract(item)}>{t("open")}</Button></div> : location.section === "functions" ? mode === "split" ? <ResizablePanelGroup orientation="horizontal"><ResizablePanel defaultSize="50%" minSize="20%"><div className="h-full overflow-auto">{codeView}</div></ResizablePanel><ResizableHandle /><ResizablePanel minSize="20%">{graphView}</ResizablePanel></ResizablePanelGroup> : mode === "graph" ? graphView : codeView : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
       {(location.section === "strings" || finding) && <>{references}<RuntimeEvidence file={file} value={text} location={location} /></>}
       {item.members?.map((member) => <button type="button" key={member.id} className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: member.id })}>{member.name}</button>)}
+    </div>
     </div>
     {location.section === "functions" && analysis.uses && <details className="shrink-0 border-t text-xs"><summary className="cursor-pointer px-3 py-2 text-muted-foreground">Uses · {analysis.uses(item).length}</summary><div className="max-h-48 overflow-auto">{analysis.uses(item).map((link) => <button key={`${link.section}:${link.item.id}`} type="button" className="flex w-full min-w-0 items-center gap-3 px-3 py-1 text-left hover:bg-accent" onClick={() => navigate({ section: link.section, item: link.item.id })}><span className="shrink-0 text-[10px] text-muted-foreground">{link.section === "strings" ? link.item.detail : "function"} #{link.item.id}</span><span className="truncate font-mono">{link.item.name}</span></button>)}</div></details>}
     {location.section === "functions" && references}
