@@ -21,13 +21,17 @@ import {
   type ByteSource,
   type Selection,
 } from "@/lib/hex"
+import { parse, type Draft } from "@/lib/hex-edit"
 
 const ROW_HEIGHT = 22
 const DEFAULT_VISIBLE_ROWS = 20
 
 type HexViewerProps = {
   source: ByteSource
-  modified?: ReadonlyMap<number, unknown>
+  modified?: Draft
+  onByteChange?: (offset: number, before: number, after: number) => void
+  onPasteBytes?: (offset: number, bytes: Uint8Array) => void
+  onEditError?: (message: string) => void
   stride: number
   base?: string
   selection: Selection | null
@@ -44,11 +48,15 @@ function rowIndices(firstRow: number, count: number, totalRows: number) {
 }
 
 export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
-  function HexViewer({ source, modified, selection, onSelectionChange, stride, base = "0" }, ref) {
+  function HexViewer({ source, modified, onByteChange, onPasteBytes, onEditError, selection, onSelectionChange, stride, base = "0" }, ref) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const wheelRemainderRef = useRef(0)
   const pendingFocusRef = useRef<number | null>(null)
+  const representationRef = useRef("hex")
+  const [nibble, setNibble] = useState<number | null>(null)
+  const editable = !!onByteChange
+  useEffect(() => { setNibble(null) }, [editable, selection?.focus])
   const scrollbarPointerRef = useRef<number | null>(null)
   const [firstRow, setFirstRow] = useState(0)
   const [visibleRows, setVisibleRows] = useState(DEFAULT_VISIBLE_ROWS)
@@ -162,9 +170,11 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
     () => ({
       jumpToOffset(offset) {
         if (source.size === 0) return
+        setNibble(null)
         const safeOffset = Math.min(source.size - 1, Math.max(0, offset))
         moveToRow(Math.floor(safeOffset / stride))
         onSelectionChange({ anchor: safeOffset, focus: safeOffset })
+        representationRef.current = "hex"
         pendingFocusRef.current = safeOffset
       },
     }),
@@ -175,13 +185,13 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
     const target = pendingFocusRef.current
     if (target === null || loading) return
     const button = gridRef.current?.querySelector<HTMLButtonElement>(
-      `[data-byte-index="${target}"]`,
+      `[data-byte-index="${target}"][data-representation="${representationRef.current}"]`,
     )
     if (button) {
       button.focus({ preventScroll: true })
       pendingFocusRef.current = null
     }
-  }, [loading, safeFirstRow, windowBytes, selection?.focus])
+  }, [loading, safeFirstRow, windowBytes, selection])
 
   useEffect(() => {
     if (!dragging) return
@@ -222,8 +232,30 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
   const handleByteKeyDown = (
     event: KeyboardEvent<HTMLButtonElement>,
     byteIndex: number,
+    byte: number,
+    representation: "hex" | "ascii",
   ) => {
     if (event.altKey || event.nativeEvent.isComposing) return
+    representationRef.current = representation
+    if (onByteChange && !event.ctrlKey && !event.metaKey) {
+      const hex = representation === "hex" && /^[0-9a-f]$/i.test(event.key)
+      const ascii = representation === "ascii" && event.key.length === 1 && event.key.charCodeAt(0) >= 32 && event.key.charCodeAt(0) <= 126
+      if (hex || ascii) {
+        event.preventDefault()
+        event.stopPropagation()
+        const low = nibble === byteIndex
+        const after = ascii ? event.key.charCodeAt(0) : low ? (byte & 0xf0) | parseInt(event.key, 16) : (parseInt(event.key, 16) << 4) | (byte & 0x0f)
+        onByteChange(byteIndex, byte, after)
+        setNibble(hex && !low ? byteIndex : null)
+        if (ascii || low) {
+          const next = Math.min(source.size - 1, byteIndex + 1)
+          selectByte(next, false)
+          pendingFocusRef.current = next
+          ensureVisible(next)
+        }
+        return
+      }
+    }
     let target: number | null = null
     const rowStart = Math.floor(byteIndex / stride) * stride
 
@@ -262,6 +294,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
     event.preventDefault()
     event.stopPropagation()
     target = Math.min(source.size - 1, Math.max(0, target))
+    setNibble(null)
     selectByte(target, event.shiftKey)
     pendingFocusRef.current = target
     ensureVisible(target)
@@ -350,6 +383,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
     byte: number,
     representation: 'hex' | 'ascii',
   ) => {
+    byte = modified?.get(byteIndex)?.after ?? byte
     const selected = isSelected(byteIndex)
     const edgeClassNames = selected
       ? [
@@ -369,12 +403,31 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
         aria-selected={selected}
         className={`byte${modified?.has(byteIndex) ? " is-modified" : ""} byte--${representation}${selected ? ` is-selected${edgeClassNames}` : ''}`}
         data-byte-index={byteIndex}
+        data-representation={representation}
+        data-editing={!!onByteChange && focusedByte === byteIndex ? (nibble === byteIndex ? "low" : "high") : undefined}
         key={`${representation}-${byteIndex}`}
 
         onClick={(event) => { if (event.detail === 0) selectByte(byteIndex, event.shiftKey) }}
-        onKeyDown={(event) => handleByteKeyDown(event, byteIndex)}
+        onKeyDown={(event) => handleByteKeyDown(event, byteIndex, byte, representation)}
+        onPaste={(event) => {
+          if (!onPasteBytes) return
+          event.preventDefault()
+          event.stopPropagation()
+          try {
+            const text = event.clipboardData.getData("text/plain")
+            if (text.length > 196608) throw new Error("Paste at most 64 KiB at a time.")
+            if (representation === "ascii" && !/^[\x20-\x7e\r\n\t]+$/.test(text)) throw new Error("Paste ASCII text or use hexadecimal bytes.")
+            const bytes = representation === "hex" ? parse(text) : Uint8Array.from(text, (char) => char.charCodeAt(0))
+            const range = normalizeSelection(selection)
+            const start = range?.length && range.length > 1 ? range.start : byteIndex
+            if (range && range.length > 1 && bytes.length !== range.length) throw new Error(`Paste exactly ${range.length} bytes for this selection.`)
+            setNibble(null)
+            onPasteBytes(start, bytes)
+          } catch (error) { onEditError?.(error instanceof Error ? error.message : String(error)) }
+        }}
         onPointerDown={(event: PointerEvent<HTMLButtonElement>) => {
           if (event.button !== 0) return
+          setNibble(null)
           setDragging(true)
           selectByte(byteIndex, event.shiftKey)
         }}
@@ -413,6 +466,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
           aria-rowcount={totalRows}
           aria-colcount={stride * 2 + 1}
           aria-multiselectable="true"
+          aria-readonly={!onByteChange}
         >
           <div className="hex-header" role="row">
             <div className="offset-cell offset-cell--header" role="columnheader">

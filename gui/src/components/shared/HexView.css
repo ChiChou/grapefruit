@@ -32,3 +32,7 @@
 .hex-viewer .viewer-error { position: absolute; z-index: 4; inset: 8px 8px auto; padding: 8px; background: var(--background); color: var(--destructive); border: 1px solid var(--border); }
 
 .byte.is-modified { color: var(--primary); box-shadow: inset 0 -2px var(--primary); font-weight: 600; }
+.hex-viewer [aria-readonly="false"] .byte { cursor: text; }
+.hex-viewer .byte[data-editing]:focus { background: var(--accent); box-shadow: inset 0 0 0 1px var(--primary); }
+.hex-viewer .byte--hex[data-editing="high"]:focus { background-image: linear-gradient(var(--primary), var(--primary)); background-size: 1ch 2px; background-repeat: no-repeat; background-position: calc(50% - .5ch) bottom; }
+.hex-viewer .byte--hex[data-editing="low"]:focus { background-image: linear-gradient(var(--primary), var(--primary)); background-size: 1ch 2px; background-repeat: no-repeat; background-position: calc(50% + .5ch) bottom; }

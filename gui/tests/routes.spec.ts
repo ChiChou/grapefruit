@@ -461,8 +461,7 @@ test("session hex reads bounded HTTP ranges at large offsets", async ({ page }) 
   expect(calls).not.toContain("fs.read");
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 80000000: 00", exact: true }).click();
-  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("FF");
-  await page.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.type("FF");
   expect(calls).not.toContain("fs.patch");
   await page.getByRole("button", { name: "Commit", exact: true }).click();
   expect(requests.find((request) => request.key === "fs.patch")?.args).toEqual(["/home/Music.plist", size, [{ offset: 2147483648, before: [0], after: [255] }]]);
@@ -624,8 +623,7 @@ test("KeyChain password and inline UserDefaults data commit through their own AP
   await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
   await page.getByRole("region", { name: "Keychain item", exact: true }).getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
-  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
-  await page.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.type("42");
   expect(calls).not.toContain("keychain.patch");
   await tab(page, "KeyChain").click({ button: "middle" });
   await expect(tab(page, "KeyChain")).toBeVisible();
@@ -636,8 +634,7 @@ test("KeyChain password and inline UserDefaults data commit through their own AP
   await page.getByRole("button", { name: "Bytes · BinaryPreference" }).click();
   await page.getByRole("row").filter({ has: page.getByRole("grid") }).getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
-  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("AB");
-  await page.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.type("AB");
   await page.getByRole("button", { name: "Commit", exact: true }).click();
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: AB", exact: true })).toBeVisible();
   expect(requests.find((request) => request.key === "userdefaults.patch")?.args).toEqual(["BinaryPreference", 4, [{ offset: 0, before: [0], after: [171] }]]);
@@ -776,8 +773,7 @@ test("KeyChain uses a separate inspector at desktop and tablet sizes and opens d
   await page.screenshot({ path: info.outputPath("keychain-desktop.png") });
   await inspector.getByRole("button", { name: "Edit", exact: true }).click();
   await inspector.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
-  await inspector.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
-  await inspector.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.type("42");
   await page.getByRole("row").filter({ hasText: "Invalid secret" }).click();
   await expect(row).toHaveAttribute("aria-selected", "true");
   await page.getByRole("tab", { name: "Certificates", exact: true }).click();
@@ -788,7 +784,7 @@ test("KeyChain uses a separate inspector at desktop and tablet sizes and opens d
   expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
   await expect(inspector.getByRole("button", { name: "Commit", exact: true })).toBeEnabled();
   await expect(inspector.getByRole("gridcell", { name: "Hex byte 00000000: 42", exact: true })).toBeVisible();
-  await inspector.getByRole("button", { name: "Discard", exact: true }).click();
+  await inspector.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.screenshot({ path: info.outputPath("keychain-ipad.png") });
   await row.dblclick();
   await expect(tab(page, "Fixture secret")).toBeVisible();
@@ -815,13 +811,12 @@ test("Alt W closes documents, preserves pinned tabs and guards unsaved edits", a
   const inspector = page.getByRole("region", { name: "Keychain item", exact: true });
   await inspector.getByRole("button", { name: "Edit", exact: true }).click();
   await inspector.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
-  await inspector.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
-  await inspector.getByRole("button", { name: "Replace selection" }).click();
+  await page.keyboard.type("42");
   await page.getByRole("button", { name: "Reset Workspace", exact: true }).click();
   await expect(tab(page, "Home")).toBeVisible();
   await page.keyboard.press("Alt+KeyW");
   await expect(tab(page, "KeyChain")).toBeVisible();
-  await inspector.getByRole("button", { name: "Discard", exact: true }).click();
+  await inspector.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.keyboard.press("Alt+KeyW");
   await expect(tab(page, "KeyChain")).toHaveCount(0);
   await expect(tab(page, "Home")).toBeVisible();

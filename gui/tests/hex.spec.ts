@@ -6,13 +6,12 @@ test("hex edits remain drafts until commit, survive failures, and can be discard
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const cell = page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true });
   await cell.click();
-  await cell.press("Shift+ArrowRight");
-  const input = page.getByRole("textbox", { name: "Replacement bytes (hex)" });
-  await input.fill("FF");
-  await page.getByRole("button", { name: "Replace selection" }).click();
-  await expect(page.getByRole("alert")).toContainText("exactly 2 bytes");
-  await input.fill("FF EE");
-  await input.press("Enter");
+  await page.keyboard.type("FFEE");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 02", exact: true })).toBeFocused();
+  const diff = page.getByRole("table", { name: "Byte changes" });
+  await expect(diff.getByRole("row")).toHaveCount(3);
+  await expect(diff.getByRole("cell", { name: "00", exact: true })).toBeVisible();
+  await expect(diff.getByRole("cell", { name: "FF", exact: true })).toBeVisible();
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).toHaveClass(/is-modified/);
   await expect(page.locator("output")).toHaveText("Writes: 0");
   await page.getByRole("button", { name: "Fail commits: false" }).click();
@@ -25,10 +24,54 @@ test("hex edits remain drafts until commit, survive failures, and can be discard
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).not.toHaveClass(/is-modified/);
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true }).click();
-  await input.fill("AA"); await input.press("Enter");
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.keyboard.type("AA");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).toBeVisible();
   await expect(page.locator("output")).toHaveText("Writes: 1");
+});
+
+test("hex supports ASCII, restoring original bytes, and bounded paste", async ({ page }, info) => {
+  await page.goto("/files");
+  await page.evaluate(async () => { const { editor } = await import("/tests/hex.tsx"); editor(); });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const hex = (offset: number) => page.locator(`[data-byte-index="${offset}"][data-representation="hex"]`);
+  await hex(0).click();
+  await page.keyboard.type("42");
+  await hex(0).click();
+  await page.keyboard.type("00");
+  await expect(page.getByRole("table", { name: "Byte changes" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Commit", exact: true })).toBeDisabled();
+  const ascii = page.locator('[data-byte-index="0"][data-representation="ascii"]');
+  await ascii.click();
+  await page.keyboard.type("Hi");
+  await expect(hex(0)).toHaveText("48");
+  await expect(hex(1)).toHaveText("69");
+  await expect(page.locator('[data-byte-index="2"][data-representation="ascii"]')).toBeFocused();
+  await hex(0).click();
+  await page.keyboard.press("Shift+ArrowRight");
+  const paste = (text: string) => hex(1).evaluate((el, text) => {
+    const data = new DataTransfer(); data.setData("text/plain", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+  await paste("FF");
+  await expect(page.getByRole("alert")).toContainText("exactly 2 bytes");
+  await paste("FF EE");
+  await expect(hex(0)).toHaveText("FF");
+  await expect(hex(1)).toHaveText("EE");
+  await hex(255).click();
+  await hex(255).evaluate((el) => {
+    const data = new DataTransfer(); data.setData("text/plain", "AA BB");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(hex(255)).not.toHaveClass(/is-modified/);
+  await page.screenshot({ path: info.outputPath("hex-edit-desktop.png") });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: info.outputPath("hex-edit-ipad.png") });
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(hex(0)).toHaveText("00");
+  await expect(hex(1)).toHaveText("01");
+  await expect(page.locator("output")).toHaveText("Writes: 0");
 });
 
 test("hex supports large offsets, byte ranges, endianness and bounded rendering", async ({ page }, info) => {

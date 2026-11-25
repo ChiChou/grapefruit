@@ -1,4 +1,7 @@
 {
+  "hex_changes": "字节更改",
+  "hex_original": "原始",
+  "hex_edited": "修改后",
   "hex_columns": "每行字节数",
   "export": "导出",
   "toggle_dark_mode": "切换夜间模式",

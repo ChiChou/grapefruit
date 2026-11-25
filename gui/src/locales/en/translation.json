@@ -1,4 +1,7 @@
 {
+  "hex_changes": "Byte changes",
+  "hex_original": "Original",
+  "hex_edited": "Edited",
   "hex_columns": "Bytes per row",
   "export": "Export",
   "toggle_dark_mode": "Toggle dark mode",
