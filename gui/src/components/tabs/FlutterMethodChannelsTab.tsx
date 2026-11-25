@@ -6,7 +6,6 @@ import { type ColumnDef } from "@tanstack/react-table";
 
 import { Trash2, Play, Square, Loader2, ChevronsDown } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -107,15 +106,12 @@ const columns: ColumnDef<FlutterEntry>[] = [
   },
   {
     id: "direction",
-    header: "Dir",
+    header: "Direction",
     size: 80,
     cell: ({ row }) => (
-      <Badge
-        variant={row.original.direction === "dart" ? "default" : "secondary"}
-        className="h-5 px-1.5 text-[10px]"
-      >
-        {row.original.direction === "dart" ? "\u2192 Native" : "\u2192 Dart"}
-      </Badge>
+      <span className="text-xs text-muted-foreground">
+        {row.original.direction === "dart" ? "To native" : "To Dart"}
+      </span>
     ),
   },
   {
@@ -319,12 +315,13 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
             />
             <label className="flex items-center gap-1.5 text-xs shrink-0">
               <Checkbox checked={showDart} onCheckedChange={setShowDart} />
-              {"\u2192 Native"}
+              {"To native"}
             </label>
             <label className="flex items-center gap-1.5 text-xs shrink-0">
               <Checkbox checked={showNative} onCheckedChange={setShowNative} />
-              {"\u2192 Dart"}
+              {"To Dart"}
             </label>
+            {scope && <><span className="min-w-0 max-w-40 truncate font-mono text-xs" title={scope}>{scope}</span><Button size="xs" variant="ghost" onClick={() => setScope("")}>All channels</Button></>}<SourceLink source={source} />
             <span className="text-xs text-muted-foreground ml-auto">
               {filteredEntries.length} event
               {filteredEntries.length !== 1 ? "s" : ""}
@@ -353,7 +350,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
             </Button>
           </div>
 
-          {(scope || source) && <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">{scope && <><span className="min-w-0 max-w-sm truncate font-mono" title={scope}>{scope}</span><Button size="sm" variant="ghost" onClick={() => setScope("")}>All channels</Button></>}<SourceLink source={source} /></div>}
+
           {/* Virtualized table */}
           <LogTable
             data={filteredEntries}
@@ -391,8 +388,8 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
                       {t("hook_direction")}:{" "}
                     </span>
                     {selectedEntry.direction === "dart"
-                      ? "\u2192 Native"
-                      : "\u2192 Dart"}
+                      ? "To native"
+                      : "To Dart"}
                   </div>
                 </div>
 
