@@ -1,3 +1,5 @@
+import { TrafficFilter, type TrafficParams } from "@/components/shared/TrafficFilter";
+import { matches } from "@/lib/analysis/findings";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { usePin } from "@/lib/use-pin";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -284,13 +286,17 @@ function CopyAsButtons({ request }: { request: RequestInfo }) {
   );
 }
 
-export function FruityNSURLTab() {
+export function FruityNSURLTab({ params = {} }: { params?: TrafficParams } = {}) {
+  const [scope, setScope] = useState(params.endpoint ?? "");
+  const [search, setSearch] = useState("");
+  useEffect(() => { setScope(params.endpoint ?? ""); setSearch(""); }, [params.endpoint]);
   const { socket, status, device, identifier, fruity } = useSession();
 
   const [requests, setRequests] = useState<Map<string, CapturedRequest>>(
     () => new Map(),
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(params.requestId ?? null);
+  useEffect(() => { setSelectedId(params.requestId ?? null); }, [params.requestId]);
   const tableEndRef = useRef<HTMLDivElement>(null);
   const pendingRef = useRef<NSURLEvent[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -386,11 +392,12 @@ export function FruityNSURLTab() {
 
   useEffect(() => {
     if (!nsurlHistory?.requests?.length) return;
-    setRequests(() => {
+    setRequests((current) => {
       const map = new Map<string, CapturedRequest>();
       for (const req of [...nsurlHistory.requests].reverse()) {
         map.set(req.id, { ...req, size: BigInt(req.size || 0) });
       }
+      for (const [id, request] of current) map.set(id, request);
       return map;
     });
   }, [nsurlHistory]);
@@ -412,8 +419,8 @@ export function FruityNSURLTab() {
     clearNsurlMutation.mutate();
   };
 
-  const requestList = Array.from(requests.values());
-  const selectedRequest = selectedId ? requests.get(selectedId) : null;
+  const requestList = Array.from(requests.values()).filter((request) => (!scope || matches(scope, request.url)) && `${request.method} ${request.url}`.toLowerCase().includes(search.toLowerCase()));
+  const selectedRequest = selectedId ? requestList.find((request) => request.id === selectedId) : null;
 
   return (
     <div className="flex flex-col h-full">
@@ -452,6 +459,7 @@ export function FruityNSURLTab() {
           <Trash2 className="w-4 h-4" />
         </Button>
       </CaptureToolbar>
+      <TrafficFilter source={params.source} scope={scope} clear={() => setScope("")} search={search} setSearch={setSearch} />
 
       <ResizablePanelGroup orientation="vertical" className="flex-1">
         {/* Request List */}

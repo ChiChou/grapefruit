@@ -1,3 +1,4 @@
+import type { EvidenceSource } from "../shared/EvidenceSource";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
@@ -81,7 +82,7 @@ export const views = {
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,
-    flutterChannels: ({ params }: { params: { channel?: string } }) => <RuntimeGate runtime="flutter"><FlutterMethodChannelsTab channel={params.channel} /></RuntimeGate>,
+    flutterChannels: ({ params }: { params: { channel?: string; source?: EvidenceSource } }) => <RuntimeGate runtime="flutter"><FlutterMethodChannelsTab channel={params.channel} source={params.source} /></RuntimeGate>,
     flutterEngine: (props: React.ComponentProps<typeof FlutterTab>) => <RuntimeGate runtime="flutter"><FlutterTab {...props} /></RuntimeGate>,
     jni: JNITab,
     droidHandles: DroidHandlesTab,

@@ -551,7 +551,8 @@ test("Flutter tools open engine documents and channel-filtered Traffic tabs", as
   await expect(panel).toContainText("FlutterStandardMethodCodec");
   await panel.getByRole("button", { name: "fixture/storage", exact: true }).click();
   await expect(tab(page, "Traffic · fixture/storage")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Search channel traffic", exact: true })).toHaveValue("fixture/storage");
+  await expect(page.getByRole("textbox", { name: "Search channel traffic", exact: true })).toHaveValue("");
+  await expect(page.getByRole("button", { name: "All channels", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("flutter-desktop.png") });
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
@@ -964,4 +965,42 @@ test("runtime tools and their documents remain separate across reload", async ({
   await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "React Native", exact: true })).toHaveAttribute("aria-pressed", "true");
   await tab(page, "FixtureStorage").click();
   await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
+});
+
+test("bundle findings connect to exact endpoint traffic and registered runtime modules", async ({ page }, info) => {
+  const { hermes } = await import("../scripts/fixtures/hermes");
+  const endpoint = "https://api.fixture.test/v1";
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: Buffer.from(hermes(["main", endpoint, "FixtureStorage", "fixture/storage"])) }));
+  await page.route("**/api/history/nsurl/**", (route) => route.fulfill({ json: { total: 2, requests: [
+    { id: "matched", method: "GET", url: `${endpoint}?id=2`, statusCode: 200, size: "12", startTime: 1000, requestHeaders: {} },
+    { id: "different", method: "GET", url: `${endpoint}0`, statusCode: 200, size: "12", startTime: 1001, requestHeaders: {} },
+  ] } }));
+  await tool(page, "React Native");
+  await page.getByRole("tab", { name: "Bundles · 0", exact: true }).click();
+  await page.getByRole("button", { name: "Analyze current bundle", exact: true }).click();
+  await page.getByRole("button", { name: "Findings1", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`0x.*${endpoint.replaceAll(".", "\\.")}$`) }).click();
+  await page.getByRole("button", { name: "Find matches", exact: true }).click();
+  await expect(page.getByText("1 endpoint matches", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open traffic", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Filter requests" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${endpoint}?id=2`, exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: `${endpoint}0`, exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: /^main.jsbundle · #/ }).click();
+  await expect(page.getByText("endpoint · candidate", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Strings4", exact: true }).click();
+  await page.getByRole("button", { name: /0x.* FixtureStorage$/ }).click();
+  await page.getByRole("button", { name: "Find matches", exact: true }).click();
+  await page.getByRole("region", { name: "Runtime evidence" }).getByRole("button", { name: "FixtureStorage", exact: true }).click();
+  await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^main.jsbundle · #/ }).click();
+  await page.getByRole("button", { name: /0x.* fixture\/storage$/ }).click();
+  await page.getByRole("button", { name: "Find matches", exact: true }).click();
+  await page.getByRole("region", { name: "Runtime evidence" }).getByRole("button", { name: "fixture/storage", exact: true }).click();
+  await expect(tab(page, "Traffic · fixture/storage")).toBeVisible();
+  await expect(page.getByRole("button", { name: "All channels", exact: true })).toBeVisible();
+  expect(calls).not.toContain("rn.inject");
+  expect(calls).not.toContain("pins.start");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: info.outputPath("static-runtime-ipad.png") });
 });

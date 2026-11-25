@@ -1,3 +1,5 @@
+import { RuntimeEvidence } from "./RuntimeEvidence";
+import { findings, type Finding } from "@/lib/analysis/findings";
 import { Code } from "../shared/Code";
 import { plain } from "@/lib/syntax/highlight";
 import { useEffect, useMemo, useState } from "react";
@@ -46,7 +48,8 @@ export function FileWorkspace({ id, embedded = false, onOpen }: { id: string; em
 function Content({ file, state, embedded, onOpen }: { file: File; state: State; embedded: boolean; onOpen(id: string, name: string): void }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const [analysis, setAnalysis] = useState<Analysis>();
+  const [raw, setAnalysis] = useState<Analysis>();
+  const analysis = useMemo(() => raw ? { ...raw, lists: { ...raw.lists, ...(raw.lists.strings ? { findings: findings(raw.lists.strings) } : {}) } } : undefined, [raw]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState("");
@@ -146,10 +149,12 @@ function Detail({ file, analysis, item, location, navigate, extract, busy }: { f
   const { t } = useTranslation();
   const [runtime] = useState(() => crypto.randomUUID());
   const mode = location.mode ?? "disassembly";
+  const finding = location.section === "findings" ? item as Finding : undefined;
+  const referenceItem = finding ? analysis.lists.strings?.find((value) => value.id === finding.source.item) ?? item : item;
   const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item), enabled: location.section === "functions" && mode !== "graph", gcTime: 0 });
   const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0 });
-  const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(item, location.section), enabled: ["functions", "strings"].includes(location.section), gcTime: 0 });
-  const text = location.section === "functions" ? plain(code.data ?? "") : location.section === "strings" ? item.name : item.detail ?? item.name;
+  const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(referenceItem, finding ? "strings" : location.section), enabled: ["functions", "strings", "findings"].includes(location.section), gcTime: 0 });
+  const text = location.section === "functions" ? plain(code.data ?? "") : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
   const references = <div className="flex max-h-64 shrink-0 flex-col border-t"><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} · {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}<div className="overflow-auto">{refs.data?.map((ref, i) => <button type="button" key={`${ref.id}:${i}`} className="block w-full truncate px-3 py-1.5 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: ref.id })}>{ref.address === undefined ? "" : `${address(ref.address)}  `}{ref.name || `function ${ref.id}`}</button>)}</div></div>;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 text-xs"><span className="truncate font-mono" title={item.name}>{item.name}</span><span className="text-muted-foreground">{item.address === undefined ? "" : address(item.address)}</span>
@@ -158,10 +163,12 @@ function Detail({ file, analysis, item, location, navigate, extract, busy }: { f
     </div>
     {location.section === "functions" && <div className="flex shrink-0 gap-1 border-b px-2 py-1">{(["disassembly", ...(analysis.decompile ? ["decompiled"] : []), ...(analysis.graph ? ["graph"] : [])] as Mode[]).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => navigate({ ...location, mode: value })} className={`rounded px-2 py-1 text-xs ${mode === value ? "bg-accent" : "text-muted-foreground hover:text-foreground"}`}>{t(`file_mode_${value}`)}</button>)}</div>}
     <div className="min-h-0 flex-1 overflow-auto">
+      {finding && <div className="space-y-2 border-b p-3 text-xs"><span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{finding.category} · candidate</span><p>{finding.reason}</p><Button size="sm" variant="ghost" onClick={() => navigate(finding.source)}>Source string #{finding.source.item}</Button></div>}
       {location.section === "contents" ? <div className="flex items-center gap-4 p-4"><span className="text-xs text-muted-foreground">{item.detail}</span><Button disabled={busy} size="sm" variant="outline" onClick={() => void extract(item)}>{t("open")}</Button></div> : mode === "graph" && location.section === "functions" ? graph.isLoading ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-sm text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={graph.data.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" }))} fnName={item.name} /> : <p className="p-4 text-xs">{t("no_results")}</p> : code.isLoading && location.section === "functions" ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : code.error && location.section === "functions" ? <p role="alert" className="p-4 text-sm text-destructive">{code.error.message}</p> : location.section === "functions" ? <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} /> : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
-      {location.section === "strings" && references}
+      {(location.section === "strings" || finding) && <>{references}<RuntimeEvidence file={file} value={text} location={location} /></>}
       {item.members?.map((member) => <button type="button" key={member.id} className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: member.id })}>{member.name}</button>)}
     </div>
+    {location.section === "functions" && analysis.uses && <details className="shrink-0 border-t text-xs"><summary className="cursor-pointer px-3 py-2 text-muted-foreground">Uses · {analysis.uses(item).length}</summary><div className="max-h-48 overflow-auto">{analysis.uses(item).map((link) => <button key={`${link.section}:${link.item.id}`} type="button" className="flex w-full min-w-0 items-center gap-3 px-3 py-1 text-left hover:bg-accent" onClick={() => navigate({ section: link.section, item: link.item.id })}><span className="shrink-0 text-[10px] text-muted-foreground">{link.section === "strings" ? link.item.detail : "function"} #{link.item.id}</span><span className="truncate font-mono">{link.item.name}</span></button>)}</div></details>}
     {location.section === "functions" && references}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { SourceLink, type EvidenceSource } from "@/components/shared/EvidenceSource";
 import type { RNInstance } from "@agent/common/hermes";
 import type { ViewProps } from "@/lib/workspace";
 import { useSession } from "@/context/SessionContext";
@@ -5,11 +6,11 @@ import { usePlatformQuery } from "@/lib/queries";
 import { ReactInspector } from "@/components/shared/RuntimeInspector";
 import ConsoleRepl from "@/components/shared/ConsoleRepl";
 
-type Params = Partial<RNInstance> & { module?: string };
+type Params = Partial<RNInstance> & { module?: string; source?: EvidenceSource };
 export function ReactNativeTab({ params }: ViewProps<Params>) {
   const fallback = usePlatformQuery(["rnList"], (api) => api.rn.list(), { enabled: !params.handle });
   const instance = params.handle && params.arch ? params as RNInstance : fallback.data?.[0];
-  return instance ? <ReactInspector instance={instance} module={params.module} /> : <p className="p-3 text-xs text-muted-foreground">{fallback.error?.message ?? "No runtime instance"}</p>;
+  return instance ? <div className="flex h-full min-h-0 flex-col">{params.source && <div className="shrink-0 border-b px-2"><SourceLink source={params.source} /></div>}<div className="min-h-0 flex-1"><ReactInspector instance={instance} module={params.module} /></div></div> : <p className="p-3 text-xs text-muted-foreground">{fallback.error?.message ?? "No runtime instance"}</p>;
 }
 export function ReactNativeConsoleTab({ params }: ViewProps<Params>) {
   const { platform, fruity, droid } = useSession();

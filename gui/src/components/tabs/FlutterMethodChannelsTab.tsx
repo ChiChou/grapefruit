@@ -1,3 +1,4 @@
+import { SourceLink, type EvidenceSource } from "@/components/shared/EvidenceSource";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -152,7 +153,7 @@ const columns: ColumnDef<FlutterEntry>[] = [
   },
 ];
 
-export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } = {}) {
+export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: string; source?: EvidenceSource } = {}) {
   const { t } = useTranslation();
   const { platform, status, device, identifier, socket, fruity, droid } = useSession();
 
@@ -160,7 +161,8 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
 
   const [isActive, setIsActive] = usePin(TAP_ID);
   const [searchFilter, setSearchFilter] = useState("");
-  useEffect(() => { setSearchFilter(channel); }, [channel]);
+  const [scope, setScope] = useState(channel);
+  useEffect(() => { setScope(channel); }, [channel]);
   const [showDart, setShowDart] = useState(true);
   const [showNative, setShowNative] = useState(true);
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -228,6 +230,7 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
   const filteredEntries = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
     return entries.filter((e) => {
+      if (scope && e.channel !== scope) return false;
       if (e.direction === "dart" && !showDart) return false;
       if (e.direction === "native" && !showNative) return false;
       if (
@@ -238,7 +241,7 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
         return false;
       return true;
     });
-  }, [entries, searchFilter, showDart, showNative]);
+  }, [entries, searchFilter, showDart, showNative, scope]);
 
   const selectedEntry = useMemo(
     () => filteredEntries.find((e) => e.id === selectedId) ?? null,
@@ -350,6 +353,7 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
             </Button>
           </div>
 
+          {(scope || source) && <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">{scope && <><span className="min-w-0 max-w-sm truncate font-mono" title={scope}>{scope}</span><Button size="sm" variant="ghost" onClick={() => setScope("")}>All channels</Button></>}<SourceLink source={source} /></div>}
           {/* Virtualized table */}
           <LogTable
             data={filteredEntries}
