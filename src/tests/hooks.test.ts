@@ -48,3 +48,47 @@ test("listener groups install once and retain failed detachments for retry", () 
   assert.equal(detached, 1);
   assert.throws(() => listeners(() => [], () => true).start(), /No supported methods/);
 });
+
+test("method discovery never installs hooks and individual selections survive refresh and snapshots", async () => {
+  const { methods } = await import("../../agent/src/common/hooks/targets.ts");
+  const installed: string[] = [], detached: string[] = [];
+  let names = ["sqlite3_open", "sqlite3_open_v2"];
+  const describe = () => names.map((name) => ({ id: name, label: name, install: () => { installed.push(name); return [{ detach: () => { detached.push(name); } }]; } }));
+  const hooks = catalog([methods("sqlite", describe)]);
+  assert.equal(hooks.tree()[0].children?.length, 2);
+  assert.deepEqual(installed, []);
+  hooks.start("sqlite/sqlite3_open_v2");
+  assert.deepEqual(installed, ["sqlite3_open_v2"]);
+  assert.equal(hooks.tree()[0].state, "mixed");
+  const rules = hooks.snapshot();
+  assert.deepEqual(rules, [{ type: "builtin", id: "sqlite/sqlite3_open_v2" }]);
+  names = ["sqlite3_open_v2", "sqlite3_prepare_v2"];
+  hooks.refresh();
+  assert.equal(hooks.active("sqlite/sqlite3_open_v2"), true);
+  assert.equal(hooks.available("sqlite/sqlite3_open"), false);
+  assert.deepEqual(installed, ["sqlite3_open_v2"]);
+  hooks.start("sqlite");
+  assert.deepEqual(installed, ["sqlite3_open_v2", "sqlite3_prepare_v2"]);
+  hooks.stop("sqlite/sqlite3_open_v2");
+  assert.deepEqual(detached, ["sqlite3_open_v2"]);
+  assert.equal(hooks.active("sqlite/sqlite3_prepare_v2"), true);
+  const next = catalog([methods("sqlite", describe)]);
+  rules.forEach((rule) => next.start(rule.id));
+  assert.deepEqual(next.snapshot(), rules);
+});
+
+test("overlapping method hooks can be removed independently without disabling siblings", async () => {
+  const { chain } = await import("../../agent/src/common/hooks/chain.ts");
+  const events: string[] = [];
+  const value = chain<[number], number>((input) => { events.push("original"); return input * 2; });
+  const removeA = value.add((next) => (input) => { events.push("a"); return next(input); });
+  const removeB = value.add((next) => (input) => { events.push("b"); return next(input + 1); });
+  assert.equal(value.call(2), 6);
+  assert.deepEqual(events, ["a", "b", "original"]);
+  events.length = 0;
+  removeA();
+  assert.equal(value.call(2), 6);
+  assert.deepEqual(events, ["b", "original"]);
+  removeB(); removeB();
+  assert.equal(value.call(2), 4);
+});

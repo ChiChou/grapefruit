@@ -6,36 +6,48 @@ export interface Entry {
   status(): boolean;
   available(): boolean;
 }
-export type Node = { id: string; entry: Entry } | { id: string; children: Node[] };
+export type Node = ({ id: string; label?: string; capture?: boolean } & ({ entry: Entry } | { children: Node[] | (() => Node[]); refresh?: () => void }));
 
 export function catalog(roots: Node[]) {
   const index = new Map<string, Node>();
   const register = (node: Node) => {
-    if (index.has(node.id)) throw new Error(`Duplicate hook: ${node.id}`);
+    if (index.has(node.id) && index.get(node.id) !== node) throw new Error(`Duplicate hook: ${node.id}`);
     index.set(node.id, node);
-    if ("children" in node) node.children.forEach(register);
+    if ("children" in node && Array.isArray(node.children)) node.children.forEach(register);
   };
   roots.forEach(register);
   const resolve = (id: string) => {
+    if (!index.has(id)) tree();
     const node = index.get(id);
     if (!node) throw new Error(`Unknown hook: ${id}`);
     return node;
   };
-  const leaves = (node: Node): Extract<Node, { entry: Entry }>[] => "entry" in node ? [node] : node.children.flatMap(leaves);
+  const children = (node: Extract<Node, { children: unknown }>) => {
+    const nodes = typeof node.children === "function" ? node.children() : node.children;
+    nodes.forEach(register);
+    return nodes;
+  };
+  const leaves = (node: Node): Extract<Node, { entry: Entry }>[] => "entry" in node ? [node] : children(node).flatMap(leaves);
   const inspect = (node: Node): PinNode => {
     if ("entry" in node) {
       const active = node.entry.status();
       let available = false;
       try { available = node.entry.available(); } catch { /* Runtime may be absent. */ }
-      return { id: node.id, active, available, state: active ? "on" : "off", count: Number(available || active), activeCount: Number(active) };
+      return { id: node.id, label: node.label, capture: node.capture, active, available, state: active ? "on" : "off", count: Number(available || active), activeCount: Number(active) };
     }
-    const children = node.children.map(inspect);
-    const count = children.reduce((sum, child) => sum + child.count, 0);
-    const activeCount = children.reduce((sum, child) => sum + child.activeCount, 0);
-    return { id: node.id, children, count, activeCount, active: activeCount > 0, available: children.some((child) => child.available), state: !activeCount ? "off" : activeCount === count ? "on" : "mixed" };
+    const nodes = children(node).map(inspect);
+    const count = nodes.reduce((sum, child) => sum + child.count, 0);
+    const activeCount = nodes.reduce((sum, child) => sum + child.activeCount, 0);
+    return { id: node.id, label: node.label, children: nodes, count, activeCount, active: activeCount > 0, available: nodes.some((child) => child.available), state: !activeCount ? "off" : activeCount === count ? "on" : "mixed" };
   };
   function tree() { return roots.map(inspect); }
+  function refresh() {
+    const visit = (node: Node) => { if ("children" in node) { node.refresh?.(); children(node).forEach(visit); } };
+    roots.forEach(visit);
+    return tree();
+  }
   function list(): PinInfo[] {
+    tree();
     return [...index.values()].filter((node) => !node.id.startsWith("group/")).map((node) => {
       const { id, active, available } = inspect(node);
       return { id, active, available };
@@ -64,7 +76,7 @@ export function catalog(roots: Node[]) {
     if (result.skipped.length && "entry" in resolve(id)) throw new Error(`Hook unavailable: ${id}`);
   }
   return {
-    tree, list, set,
+    tree, refresh, list, set,
     start: (id: string) => toggle(id, true),
     stop: (id: string) => toggle(id, false),
     active: (id: string) => inspect(resolve(id)).active,

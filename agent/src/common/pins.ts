@@ -15,6 +15,8 @@ export type PinRule =
     };
 
 export interface PinNode extends PinInfo {
+  label?: string;
+  capture?: boolean;
   state: "off" | "on" | "mixed";
   count: number;
   activeCount: number;
