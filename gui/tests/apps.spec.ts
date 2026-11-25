@@ -1,0 +1,37 @@
+import { test, expect } from "@playwright/test";
+
+test("Apps keeps labels beside icons and persists size and view at 2K", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.route("**/api/devices", (route) => route.fulfill({ json: [{ id: "fixture", name: "iPhone", type: "usb" }] }));
+  await page.route("**/api/device/fixture/info", (route) => route.fulfill({ json: { name: "iPhone", arch: "arm64", os: { name: "iOS" } } }));
+  await page.route("**/api/device/fixture/apps", (route) => route.fulfill({ json: Array.from({ length: 100 }, (_, i) => ({ name: i ? `App ${i}` : "Long app name with several words", identifier: `test.app.${i}`, pid: i === 3 ? 42 : 0 })) }));
+  await page.route("**/api/device/fixture/icon/*", (route) => route.fulfill({ status: 404 }));
+  await page.goto("/list/fixture/apps");
+  const row = page.getByRole("link", { name: "Long app name with several words test.app.0" });
+  await expect(row).toBeVisible();
+  const icon = await row.locator("img").boundingBox();
+  const label = await row.getByText("Long app name with several words", { exact: true }).boundingBox();
+  expect(label!.x).toBeGreaterThan(icon!.x + icon!.width);
+  await row.focus();
+  await row.press("ArrowRight");
+  await expect(page.getByRole("link", { name: "App 1 test.app.1", exact: true })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("link", { name: "App 99 test.app.99", exact: true })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(row).toBeFocused();
+  const slider = page.getByRole("slider", { name: "Icon size" });
+  await slider.focus(); await slider.press("End");
+  await expect(row.locator("img")).toHaveCSS("width", "96px");
+  await page.getByRole("button", { name: "List view", exact: true }).click();
+  await expect(page.getByRole("button", { name: "List view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "List view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(row.locator("img")).toHaveCSS("width", "96px");
+  await page.setViewportSize({ width: 800, height: 700 });
+  await page.getByRole("button", { name: "Grid view", exact: true }).click();
+  const footer = await page.getByRole("group", { name: "App view", exact: true }).boundingBox();
+  expect(footer!.y + footer!.height).toBeLessThan(700);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("searchbox").fill("test.app.3");
+  await expect(page.getByRole("list", { name: "Apps", exact: true })).toContainText("App 3");
+});
