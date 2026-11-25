@@ -13,6 +13,7 @@ let processId: number;
 let oldAgent: boolean;
 let branchDelay = 0;
 let branchError = false;
+let il2cppError = false;
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -27,7 +28,7 @@ async function text(editor: Locator, value: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false;
+  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   let preference = Buffer.from([0, 1, 2, 3]);
@@ -45,6 +46,7 @@ test.beforeEach(async ({ page }) => {
     sessions.push(socket);
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
       if (key === "native.enable") { custom.get(args[1])!.active = args[2]; ack(null, true); return; }
       if (key === "native.unhook") { custom.delete(args[1]); ack(null, true); return; }
@@ -98,6 +100,11 @@ test.beforeEach(async ({ page }) => {
         key === "rn.inspect" ? { bundle: "file:///app/main.jsbundle", engine: "hermes", issues: [], modules: [{ name: "FixtureStorage", className: "FixtureStorage", initialized: true }, { name: "Networking", className: "RCTNetworking", initialized: false }] } :
         key === "rn.methods" ? [{ name: "- read:resolve:reject:", signature: "v40@0:8@16@?24@?32" }] :
         key === "flutter.inspect" ? { engines: [{ id: "0x4567", className: "FlutterEngine", isolate: "isolates/42", running: true, view: "FlutterViewController", plugins: [{ name: "FixturePlugin", className: "FixturePlugin" }] }], channels: [{ id: "0x5678", name: "fixture/storage", type: "method", codec: "FlutterStandardMethodCodec", messenger: "0x4567" }], libraries: [{ name: "Flutter", path: "/app/Flutter", base: "0x1000", size: 4096 }], issues: [] } :
+        key === "rn.inject" ? "2" :
+        key === "il2cpp.assemblies" ? [{ name: "Assembly-CSharp", classCount: 1 }, { name: "mscorlib", classCount: 2000 }, { name: "Optional", classCount: 1 }] :
+        key === "il2cpp.classes" ? args[0] === "Assembly-CSharp" ? ["Fixture.GameState"] : args[0] === "Optional" ? ["Optional.GameState"] : Array.from({ length: 2000 }, (_, i) => `System.FixtureType${String(i).padStart(4, "0")}`) :
+        key === "il2cpp.info" ? { unityVersion: "2022.3", moduleName: "UnityFramework", moduleBase: "0x1000", appIdentifier: "test.fixture", appVersion: "1.0", appDataPath: "/app/Data", assemblyCount: 3, gc: { heapSize: "1048576", usedHeapSize: "4096", isEnabled: true, isIncremental: true } } :
+        key === "il2cpp.threads" ? [{ id: "7", managedId: "1", isFinalizer: false }] :
         key === "il2cpp.available" ? true :
         key === "il2cpp.classDetail" ? { info: { fullName: "Fixture.GameState", assemblyName: "Assembly-CSharp", instanceSize: 24 }, parent: "System.Object", interfaces: [], nestedClasses: [], fields: [], methods: [{ name: "Update", returnType: "System.Void", parameters: [], rva: "0x00001000", address: "0x1234000" }] } :
         key === "il2cpp.statics" ? [{ name: "Score", type: "System.Int64", value: "9223372036854775807" }] :
@@ -395,12 +402,13 @@ test("Threads popover inspects stacks and manages a trace across route changes",
 });
 
 test("React Native inspects native modules, exports a snapshot and retains selection", async ({ page }, info) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
   await tool(page, "React Native");
   await page.getByRole("button", { name: /bridgeless RCTInstance 0x1234/ }).click();
-  await expect(page.getByText("file:///app/main.jsbundle", { exact: true })).toBeVisible();
   const search = page.getByRole("textbox", { name: "Search native modules", exact: true });
   await search.fill("Storage");
   await page.getByRole("button", { name: "FixtureStorage", exact: true }).click();
+  await expect(page.getByText("file:///app/main.jsbundle", { exact: true })).toBeVisible();
   await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
   await expect(page.getByText("v40@0:8@16@?24@?32", { exact: true })).toBeVisible();
   const downloads = page.waitForEvent("download");
@@ -411,9 +419,14 @@ test("React Native inspects native modules, exports a snapshot and retains selec
   await tool(page, "Home");
   await tool(page, "React Native");
   await expect(search).toHaveValue("Storage");
+  await page.getByRole("complementary", { name: "React Native" }).getByRole("button", { name: "FixtureStorage", exact: true }).click();
   await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
   expect(calls.filter((key) => key === "rn.inspect").length).toBe(reads);
   expect(calls).not.toContain("rn.inject");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const panel = page.getByRole("complementary", { name: "React Native", exact: true });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("react-native-ipad.png") });
 });
 
 test("session hex reads bounded HTTP ranges at large offsets", async ({ page }) => {
@@ -524,25 +537,33 @@ test("device details stay global and unsupported small screens preserve the sess
   expect(sessions).toHaveLength(1);
 });
 
-test("Flutter inspects engines, links channels to traffic and shares hook controls", async ({ page }, info) => {
+test("Flutter tools open engine documents and channel-filtered Traffic tabs", async ({ page }, info) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
   await tool(page, "Flutter");
-  await expect(page.getByText("isolates/42", { exact: true })).toBeVisible();
+  const panel = page.getByRole("complementary", { name: "Flutter", exact: true });
+  await expect(panel.getByText("isolates/42", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "FlutterEngine 0x4567", exact: true }).click();
   await expect(page.getByRole("button", { name: "FixturePlugin", exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("flutter-engines.png") });
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await panel.getByRole("button", { name: "Export", exact: true }).click();
   expect((await download).suggestedFilename()).toBe("flutter.json");
-  await page.getByRole("tab", { name: "Channels", exact: true }).click();
-  await expect(page.getByText("FlutterStandardMethodCodec", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "fixture/storage", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Traffic", exact: true })).toHaveAttribute("aria-selected", "true");
+  await panel.getByRole("tab", { name: /Channels/ }).click();
+  await expect(panel).toContainText("FlutterStandardMethodCodec");
+  await panel.getByRole("button", { name: "fixture/storage", exact: true }).click();
+  await expect(tab(page, "Traffic · fixture/storage")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Search channel traffic", exact: true })).toHaveValue("fixture/storage");
+  await page.screenshot({ path: info.outputPath("flutter-desktop.png") });
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hooks · 1", exact: true }).click();
-  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("button", { name: "Remove Flutter Channels", exact: true }).click();
+  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("checkbox", { name: "Flutter Channels", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await panel.getByRole("button", { name: "fixture/storage", exact: true }).click();
+  await expect(tab(page, "Traffic · fixture/storage")).toHaveCount(1);
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("flutter-ipad.png") });
   expect(sessions).toHaveLength(1);
 });
 
@@ -680,7 +701,7 @@ test("Threads handles an incompatible agent without repeated trace errors", asyn
   await expect(popup.getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
   await page.waitForTimeout(1200);
   expect(calls.filter((call) => call === "threads.trace")).toHaveLength(1);
-  oldAgent = false; branchDelay = 0; branchError = false;
+  oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
   await popup.getByRole("button", { name: "Reload workspace", exact: true }).click();
   await page.getByRole("button", { name: "Threads", exact: true }).click();
   await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
@@ -888,4 +909,59 @@ test("module details keep compact navigation and virtualize a UIKitCore-sized cl
   expect(await header.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("module-classes-ipad.png") });
+});
+
+
+test("IL2CPP searches unopened assemblies, reports failed indexing and keeps docked class views", async ({ page }, info) => {
+  il2cppError = true;
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await tool(page, "IL2CPP");
+  const panel = page.getByRole("complementary", { name: "IL2CPP", exact: true });
+  const search = panel.getByRole("textbox", { name: "Search assemblies and classes" });
+  await search.fill("GameState");
+  await expect(panel.getByRole("treeitem", { name: "Fixture.GameState", exact: true })).toBeVisible();
+  await expect(panel.getByRole("alert")).toContainText("Assembly unavailable");
+  il2cppError = false;
+  await panel.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(panel.getByRole("treeitem", { name: "Optional.GameState", exact: true })).toBeVisible();
+  await panel.getByRole("treeitem", { name: "Fixture.GameState", exact: true }).click();
+  await expect(tab(page, "Fixture.GameState")).toBeVisible();
+  await page.getByRole("tab", { name: "Static values", exact: true }).click();
+  await expect(page.getByText("9223372036854775807", { exact: true })).toBeVisible();
+  await panel.getByRole("tab", { name: "Runtime", exact: true }).click();
+  await expect(panel.getByText("2022.3", { exact: true })).toBeVisible();
+  await panel.getByRole("tab", { name: "Assemblies", exact: true }).click();
+  await expect(search).toHaveValue("GameState");
+  await page.screenshot({ path: info.outputPath("il2cpp-ipad.png") });
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await search.fill("");
+  await panel.getByRole("treeitem", { name: "mscorlib · 2000", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("treeitem", { name: "System.FixtureType0000", exact: true })).toBeVisible();
+  expect(await panel.locator("[data-nav-index]").count()).toBeLessThan(100);
+  await search.fill("mscorlib");
+  await expect(panel.getByRole("treeitem", { name: "System.FixtureType0000", exact: true })).toBeVisible();
+  await panel.getByRole("treeitem", { name: "mscorlib", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("treeitem", { name: "System.FixtureType0000", exact: true })).toBeFocused();
+});
+
+test("runtime tools and their documents remain separate across reload", async ({ page }) => {
+  await tool(page, "React Native");
+  const panel = page.getByRole("complementary", { name: "React Native", exact: true });
+  await panel.getByRole("button", { name: "FixtureStorage", exact: true }).click();
+  await panel.getByRole("button", { name: "Console 0x1234", exact: true }).click();
+  await expect(tab(page, "FixtureStorage")).toBeVisible();
+  await expect(tab(page, "Console · 0x1234")).toBeVisible();
+  expect(calls).not.toContain("rn.inject");
+  const input = page.getByPlaceholder("JavaScript expression");
+  await input.fill("1 + 1");
+  await input.press("Enter");
+  await expect.poll(() => calls.filter((key) => key === "rn.inject").length).toBe(1);
+  await page.reload();
+  await expect(tab(page, "FixtureStorage")).toBeVisible();
+  await expect(tab(page, "Console · 0x1234")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "React Native", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tab(page, "FixtureStorage").click();
+  await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
 });

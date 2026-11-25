@@ -89,6 +89,8 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("urls", LinkIcon, "URL Schemes"),
     rf("extensions", Blocks, "Extensions"),
     rf("il2cpp", SiUnity, "IL2CPP"),
+    rf("flutter", SiFlutter, "Flutter"),
+    rf("react-native", SiReact, "React Native"),
   ],
   "fruity:daemon": [
     rf("home", Info, "home"),
@@ -96,6 +98,8 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("il2cpp", SiUnity, "IL2CPP"),
+    rf("flutter", SiFlutter, "Flutter"),
+    rf("react-native", SiReact, "React Native"),
   ],
   "droid:app": [
     rf("home", Info, "home"),
@@ -105,6 +109,8 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("il2cpp", SiUnity, "IL2CPP"),
+    rf("flutter", SiFlutter, "Flutter"),
+    rf("react-native", SiReact, "React Native"),
   ],
   "droid:daemon": [
     rf("home", Info, "home"),
@@ -112,6 +118,8 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("il2cpp", SiUnity, "IL2CPP"),
+    rf("flutter", SiFlutter, "Flutter"),
+    rf("react-native", SiReact, "React Native"),
   ],
 };
 
@@ -169,21 +177,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "home_memory_scan_desc",
     ),
     pf("nsurl_tab", "nsurl", Network, "NSURL", "home_nsurl_desc"),
-    pf(
-      "flutter_channels_tab",
-      "flutterChannels",
-      SiFlutter,
-      "Flutter",
-      "flutter_channels_desc",
-    ),
     pf("xpc_tab", "xpc", Cable, "XPC", "home_xpc_desc"),
-    pf(
-      "rn_tab",
-      "reactNative",
-      SiReact,
-      "React Native",
-      "RN bridge inspector, JS injection REPL",
-    ),
     pf(
       "privacy_tab",
       "privacy",
@@ -246,20 +240,6 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
     ),
     pf("jni_trace_tab", "jni", Cpu, "jni_trace", "home_jni_desc"),
     pf(
-      "flutter_channels_tab",
-      "flutterChannels",
-      SiFlutter,
-      "Flutter",
-      "flutter_channels_desc",
-    ),
-    pf(
-      "rn_tab",
-      "reactNative",
-      SiReact,
-      "React Native",
-      "RN bridge inspector, JS injection REPL",
-    ),
-    pf(
       "privacy_tab",
       "privacy",
       ShieldAlert,
@@ -312,14 +292,14 @@ export function getRouteFeatures(
   runtimes?: Runtimes,
 ): RouteFeature[] {
   if (!platform || !mode) return [];
-  return (routeFeatures[`${platform}:${mode}`] ?? []).filter((feature) => feature.route !== "il2cpp" || runtimes?.il2cpp);
+  return (routeFeatures[`${platform}:${mode}`] ?? []).filter((feature) => feature.route === "il2cpp" ? runtimes?.il2cpp : feature.route === "flutter" ? runtimes?.flutter : feature.route === "react-native" ? runtimes?.reactNative : true);
 }
 
 export function getPanelFeatures(
   platform: PlatformType | undefined,
   mode: ModeType | undefined,
-  runtimes?: Runtimes,
+  _runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return (panelFeatures[`${platform}:${mode}`] ?? []).filter((feature) => feature.component === "reactNative" ? runtimes?.reactNative : feature.component === "flutterChannels" ? runtimes?.flutter : true);
+  return panelFeatures[`${platform}:${mode}`] ?? [];
 }

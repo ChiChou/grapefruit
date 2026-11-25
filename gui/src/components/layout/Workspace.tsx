@@ -49,10 +49,10 @@ function WorkspaceContent() {
     setTool(name); setSidebarVisible(true);
   }, []);
   const open = useCallback((input: AddPanelOptions) => {
-    if (["memory", "disassembly", "xrefGraph"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
+    if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
     if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
-    if (["modules", "classes", "il2cpp", "urls", "extensions", "components", "hooks"].includes(options.component)) { selectTool(options.component); return; }
+    if (["modules", "classes", "il2cpp", "urls", "extensions", "components", "hooks", "flutter", "react-native"].includes(options.component)) { selectTool(options.component); return; }
     if (dock) {
       const existing = dock.getPanel(options.id);
       if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
@@ -73,7 +73,7 @@ function WorkspaceContent() {
     const save = () => {
       const layout = api.toJSON();
       for (const panel of Object.values(layout.panels)) {
-        if (["memory", "disassembly", "xrefGraph"].includes(panel.contentComponent ?? "")) {
+        if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(panel.contentComponent ?? "")) {
           panel.params = { workspacePid: lastPid.current, ...panel.params };
         }
       }
@@ -89,7 +89,7 @@ function WorkspaceContent() {
   }, [storageKey, device, mode, target, t]);
   useEffect(() => {
     if (!dock || !route) return;
-    if (["classes", "modules", "urls", "extensions", "components", "il2cpp", "hooks"].includes(route)) selectTool(route);
+    if (["classes", "modules", "urls", "extensions", "components", "il2cpp", "hooks", "flutter", "react-native"].includes(route)) selectTool(route);
     else {
       const component = route === "files" ? "files" : route === "general" || route === "device" || route === "threads" ? "home" : Object.entries(routes).find(([, path]) => path === route)?.[0];
       const values = Object.fromEntries(new URLSearchParams(search));

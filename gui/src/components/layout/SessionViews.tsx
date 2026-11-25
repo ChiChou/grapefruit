@@ -30,6 +30,7 @@ import { FruityUserDefaultsTab } from "../tabs/FruityUserDefaultsTab";
 import { HomeTab } from "../tabs/HomeTab";
 import { DisassemblyTab } from "../tabs/DisassemblyTab";
 import { FruityNSURLTab } from "../tabs/FruityNSURLTab";
+import { FlutterMethodChannelsTab } from "../tabs/FlutterMethodChannelsTab";
 import { FlutterTab } from "../tabs/FlutterTab";
 import { JNITab } from "../tabs/DroidJNITab";
 import { DroidHandlesTab } from "../tabs/DroidHandlesTab";
@@ -37,7 +38,7 @@ import { DroidKeystoreTab } from "../tabs/DroidKeystoreTab";
 import { DroidManifestTab } from "../tabs/DroidManifestTab";
 import { DroidProvidersTab } from "../tabs/DroidProvidersTab";
 import { FruityXPCTab } from "../tabs/FruityXPCTab";
-import { ReactNativeTab } from "../tabs/ReactNativeTab";
+import { ReactNativeTab, ReactNativeConsoleTab } from "../tabs/ReactNativeTab";
 import { PrivacyTab } from "../tabs/PrivacyTab";
 import { DroidHttpTab } from "../tabs/DroidHttpTab";
 import { DroidResourcesTab } from "../tabs/DroidResourcesTab";
@@ -80,14 +81,16 @@ export const views = {
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,
-    flutterChannels: () => <RuntimeGate runtime="flutter"><FlutterTab /></RuntimeGate>,
+    flutterChannels: ({ params }: { params: { channel?: string } }) => <RuntimeGate runtime="flutter"><FlutterMethodChannelsTab channel={params.channel} /></RuntimeGate>,
+    flutterEngine: (props: React.ComponentProps<typeof FlutterTab>) => <RuntimeGate runtime="flutter"><FlutterTab {...props} /></RuntimeGate>,
     jni: JNITab,
     droidHandles: DroidHandlesTab,
     keystore: DroidKeystoreTab,
     droidManifest: DroidManifestTab,
     droidProviders: DroidProvidersTab,
     xpc: FruityXPCTab,
-    reactNative: () => <RuntimeGate runtime="reactNative"><ReactNativeTab /></RuntimeGate>,
+    reactNative: (props: React.ComponentProps<typeof ReactNativeTab>) => <RuntimeGate runtime="reactNative"><ReactNativeTab {...props} /></RuntimeGate>,
+    reactNativeConsole: (props: React.ComponentProps<typeof ReactNativeConsoleTab>) => <RuntimeGate runtime="reactNative"><ReactNativeConsoleTab {...props} /></RuntimeGate>,
     privacy: PrivacyTab,
     droidHttp: DroidHttpTab,
     droidResources: DroidResourcesTab,

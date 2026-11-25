@@ -17,6 +17,9 @@ import { DroidURLSchemesPanel } from "../panels/DroidURLSchemesPanel";
 import { FruityPluginsPanel } from "../panels/FruityPluginsPanel";
 import { DroidComponentsPanel } from "../panels/DroidComponentsPanel";
 import { HooksPanel } from "../panels/HooksPanel";
+import { RuntimeGate } from "@/context/RuntimeContext";
+import { FlutterPanel } from "../panels/FlutterPanel";
+import { ReactNativePanel } from "../panels/ReactNativePanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
 const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels"]);
@@ -72,7 +75,7 @@ function InspectPanel({ document }: { document?: string }) {
 
 export function ToolPanel({ tool, filePath, document }: { tool: string; filePath?: string; document?: string }) {
   const { t } = useTranslation();
-  const { platform, mode } = useSession();
+  const { platform, mode, socket } = useSession();
   const runtimes = useRuntimes();
   const label = tool === "inspect" ? "home_inspect" : tool === "files" ? "files" : getRouteFeatures(platform, mode, runtimes).find((item) => item.route === tool)?.label;
   const active = label ? tool : "";
@@ -81,9 +84,11 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
   const panels: Record<string, React.ReactNode> = {
     inspect: <InspectPanel document={document} />,
     hooks: <HooksPanel />,
+    flutter: <RuntimeGate runtime="flutter"><FlutterPanel /></RuntimeGate>,
+    "react-native": <RuntimeGate runtime="reactNative"><ReactNativePanel /></RuntimeGate>,
     files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,
     urls: platform === "droid" ? <DroidURLSchemesPanel /> : <FruityURLSchemesPanel />,
-    extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel />,
+    extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel key={socket?.id} />,
   };
   return <aside aria-label={t(label ?? "tools")} className="flex h-full min-w-0 flex-col bg-sidebar/30">
     <header className="native-chrome flex h-9 shrink-0 items-center border-b px-3 text-xs font-medium">{t(label ?? "tools")}</header>

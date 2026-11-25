@@ -34,7 +34,7 @@ test("Home exposes findings and runtime tools only after detection", async ({ pa
   await expect(page.getByText("Flutter mounted", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Load runtimes" }).click();
   await expect(page.getByRole("button", { name: "React Native", exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "IL2CPP", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "IL2CPP", exact: true })).toBeVisible();
   await expect(page.getByText("Flutter mounted", { exact: true })).toBeVisible();
 });
 

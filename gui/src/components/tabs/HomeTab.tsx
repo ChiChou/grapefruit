@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useDock } from "@/context/DockContext";
 import { activity, Mode, Status, useSession } from "@/context/SessionContext";
 import { useDroidQuery, useFruityQuery, usePlatformQuery } from "@/lib/queries";
-import { getPanelFeatures, type PanelFeature } from "@/lib/features";
+import { getPanelFeatures, getRouteFeatures, type PanelFeature } from "@/lib/features";
 import { FruityInsights, DroidInsights } from "./HomeInsights";
 
 function LauncherItem({ feature }: { feature: PanelFeature }) {
@@ -70,14 +70,14 @@ function Directories() {
 }
 
 const observe = new Set(["handles", "droidHandles", "privacy", "crypto", "nsurl", "droidHttp", "xpc", "jni"]);
-const runtime = new Set(["reactNative", "flutterChannels"]);
+const runtime = new Set(["react-native", "flutter", "il2cpp"]);
 
 export function HomeTab() {
   const { t } = useTranslation();
   const { platform, mode, bundle, pid, status, lifecycle } = useSession();
   const current = activity(status, lifecycle);
   const runtimes = useRuntimes();
-  const features = getPanelFeatures(platform, mode, runtimes).filter((f) => f.component !== "infoPlistInsights");
+  const features = [...getPanelFeatures(platform, mode, runtimes), ...getRouteFeatures(platform, mode, runtimes).filter((feature) => runtime.has(feature.route)).map((feature): PanelFeature => ({ kind: "panel", id: feature.route, component: feature.route, label: feature.label, icon: feature.icon, desc: "" }))];
   const process = usePlatformQuery(["processInfo"], (api) => api.info.processInfo());
   const groups = [
     { label: "home_inspect", items: features.filter((f) => !observe.has(f.component) && !runtime.has(f.component)) },

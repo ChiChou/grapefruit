@@ -118,11 +118,11 @@ export function ClassLink({ name }: { name: string }) {
   );
 }
 
-export function ReactInspector({ instance }: { instance: RNInstance }) {
+export function ReactInspector({ instance, module }: { instance: RNInstance; module?: string }) {
   const { t } = useTranslation();
   const { platform } = useSession();
   const [search, setSearch] = useState("");
-  const [className, setClassName] = useState("");
+  const [className, setClassName] = useState(module ?? "");
   const query = usePlatformQuery(
     ["rnInspect", instance.handle, instance.arch],
     (api) => api.rn.inspect(instance.handle, instance.arch),
@@ -148,14 +148,14 @@ export function ReactInspector({ instance }: { instance: RNInstance }) {
           if (className) void methods.refetch();
         }}
       >
-        <Input
+        {!module && <Input
           data-search
           className="h-7 max-w-sm"
           aria-label={t("runtime_search_modules")}
           placeholder={t("runtime_search_modules")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-        />
+        />}
       </SnapshotActions>
       <Issues error={query.error} issues={query.data?.issues} />
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b px-3 py-2 text-xs">
@@ -167,7 +167,7 @@ export function ReactInspector({ instance }: { instance: RNInstance }) {
         </dd>
       </dl>
       <div className="flex min-h-0 flex-1">
-        <div className="w-[45%] min-w-56 overflow-auto border-r">
+        {!module && <div className="w-[45%] min-w-56 overflow-auto border-r">
           <Table>
             <TableHeader>
               <TableRow>
@@ -212,7 +212,7 @@ export function ReactInspector({ instance }: { instance: RNInstance }) {
               {t("runtime_no_modules")}
             </p>
           )}
-        </div>
+        </div>}
         <div className="min-w-0 flex-1 overflow-auto">
           <Issues error={methods.error} />
           {className ? (
@@ -255,9 +255,9 @@ export function ReactInspector({ instance }: { instance: RNInstance }) {
   );
 }
 
-export function FlutterEngines({ data }: { data: FlutterDetails | undefined }) {
+export function FlutterEngines({ data, initial = "" }: { data: FlutterDetails | undefined; initial?: string }) {
   const { t } = useTranslation();
-  const [id, setId] = useState("");
+  const [id, setId] = useState(initial);
   const selected =
     data?.engines.find((engine) => engine.id === id) ?? data?.engines[0];
   return (

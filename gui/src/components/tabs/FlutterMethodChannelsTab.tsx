@@ -274,12 +274,12 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
       <ResizablePanel defaultSize="65%" minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
-          <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
+          <div className="flex min-h-9 flex-wrap items-center gap-2 px-3 py-1 border-b shrink-0">
             {isActive ? (
               <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
+                variant="ghost"
+                size="xs"
+                className="text-destructive"
                 onClick={() => toggleMutation.mutate(false)}
                 disabled={notReady || toggleMutation.isPending || !api}
               >
@@ -292,9 +292,9 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
               </Button>
             ) : (
               <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-green-600 hover:text-green-700"
+                variant="ghost"
+                size="xs"
+                className="text-emerald-600"
                 onClick={() => toggleMutation.mutate(true)}
                 disabled={notReady || toggleMutation.isPending || !api}
               >
@@ -312,13 +312,13 @@ export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } 
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder={t("search")}
-              className="h-8 max-w-xs"
+              className="h-7 min-w-20 max-w-xs flex-1 text-xs"
             />
-            <label className="flex items-center gap-1.5 text-sm shrink-0">
+            <label className="flex items-center gap-1.5 text-xs shrink-0">
               <Checkbox checked={showDart} onCheckedChange={setShowDart} />
               {"\u2192 Native"}
             </label>
-            <label className="flex items-center gap-1.5 text-sm shrink-0">
+            <label className="flex items-center gap-1.5 text-xs shrink-0">
               <Checkbox checked={showNative} onCheckedChange={setShowNative} />
               {"\u2192 Dart"}
             </label>
