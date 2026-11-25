@@ -1,80 +1,24 @@
+import { useList } from "@/lib/use-list";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon } from "lucide-react";
+import { AlertCircleIcon, Grid2X2, List, Image } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-
-interface Application {
-  name: string;
-  identifier: string;
-  pid: number;
-}
-
 import { useDevice } from "./DeviceLayout";
 
-function AppCardSkeleton() {
-  return (
-    <div className="min-w-0 rounded-lg px-3 py-4">
-      <div className="mb-3 flex items-center justify-center">
-        <Skeleton className="h-16 w-16 rounded-2xl" />
-      </div>
-      <div className="space-y-1 text-center">
-        <Skeleton className="mx-auto h-5 w-24" />
-        <Skeleton className="mx-auto h-3 w-28" />
-      </div>
-    </div>
-  );
-}
-
-interface AppCardProps {
-  app: Application;
-  udid: string;
-  platform: "fruity" | "droid";
-}
-
-function AppCard({ app, udid, platform }: AppCardProps) {
-  return (
-    <Link
-      to={`/workspace/${platform}/${udid}/app/${app.identifier}`}
-      title={`${app.name}\n${app.identifier}`}
-      className="min-w-0 select-none rounded-lg px-3 py-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
-    >
-      <div className="relative mx-auto mb-3 h-16 w-16">
-        <img
-          src={`/api/device/${udid}/icon/${app.identifier}`}
-          alt=""
-          loading="lazy"
-          className="h-16 w-16 rounded-2xl object-contain"
-          onError={(e) => {
-            e.currentTarget.src =
-              "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' fill='%23ddd'/%3E%3C/svg%3E";
-          }}
-        />
-        {app.pid !== 0 && (
-          <Badge
-            className="absolute -right-1 -top-1 bg-green-500 px-1 py-0 text-xs"
-            variant="default"
-          >
-            {app.pid}
-          </Badge>
-        )}
-      </div>
-      <div className="space-y-1 text-center">
-        <p className="line-clamp-2 break-words text-sm font-medium leading-tight dark:text-foreground">
-          {app.name}
-        </p>
-        <p className="truncate text-xs text-muted-foreground">
-          {app.identifier}
-        </p>
-      </div>
-    </Link>
-  );
-}
+interface Application { name: string; identifier: string; pid: number }
 
 export function AppsView() {
+  const [prefs, setPrefs] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("apps-view") ?? "{}");
+      return { view: saved.view === "list" ? "list" : "grid", size: typeof saved.size === "number" ? Math.max(32, Math.min(96, saved.size)) : 48 };
+    } catch { return { view: "grid", size: 48 }; }
+  });
+  useEffect(() => { localStorage.setItem("apps-view", JSON.stringify(prefs)); }, [prefs]);
   const { udid } = useParams();
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
@@ -109,50 +53,35 @@ export function AppsView() {
     );
   });
 
-  if (loading) {
-    return (
-      <div className="p-6">
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <AppCardSkeleton key={i} />
-          ))}
-        </div>
-      </div>
-    );
-  }
 
-  if (error) {
-    return (
-      <div className="p-6 flex items-center justify-center h-full">
-        <Alert variant="destructive" className="max-w-md w-full">
-          <AlertCircleIcon />
-          <AlertTitle>{t("error")}</AlertTitle>
-          <AlertDescription>
-            <p>{error.message}</p>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  return (
-    <div className="p-6">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-4">
-        {filteredApps.map((app) => (
-          <AppCard
-            key={app.identifier}
-            app={app}
-            udid={udid!}
-            platform={platform}
-          />
-        ))}
-      </div>
-
-      {filteredApps.length === 0 && (
-        <p className="text-center text-muted-foreground py-8">
-          {searchQuery ? t("no_apps_matching_search") : t("no_apps_found")}
-        </p>
-      )}
+  const grid = prefs.view === "grid";
+  const root = useRef<HTMLDivElement>(null);
+  const keys = useList(root, { count: filteredApps.length, grid });
+  const layout = grid ? { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${prefs.size + 240}px), 1fr))` } : undefined;
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="min-h-0 flex-1 overflow-auto p-4">
+      {error ? <Alert variant="destructive" className="mx-auto max-w-md"><AlertCircleIcon /><AlertTitle>{t("error")}</AlertTitle><AlertDescription>{error.message}</AlertDescription></Alert> :
+        <div ref={root} {...keys} role="list" aria-label={t("apps")} className={grid ? "grid content-start gap-1" : "divide-y divide-border/40"} style={layout}>
+          {loading ? Array.from({ length: 20 }, (_, i) => <div key={i} className="flex items-center gap-3 p-3"><Skeleton style={{ width: prefs.size, height: prefs.size }} className="shrink-0 rounded-xl" /><div className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-40" /></div></div>) : filteredApps.map((app, index) =>
+            <div role="listitem" key={app.identifier} className="min-w-0">
+              <Link data-nav-index={index} to={`/workspace/${platform}/${udid}/app/${app.identifier}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${grid ? "h-full" : ""}`}>
+                <img src={`/api/device/${udid}/icon/${app.identifier}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="shrink-0 object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
+                <div className={`min-w-0 flex-1 ${grid ? "space-y-1" : "grid items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-6"}`}>
+                  <span className="block truncate text-sm font-medium">{app.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{app.identifier}</span>
+                </div>
+                {app.pid !== 0 && <span title={`PID ${app.pid}`} className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground"><span className="size-1.5 rounded-full bg-emerald-500" />{app.pid}</span>}
+              </Link>
+            </div>)}
+        </div>}
+      {!loading && !error && !filteredApps.length && <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t(searchQuery ? "no_apps_matching_search" : "no_apps_found")}</p>}
     </div>
-  );
+    <footer className="native-chrome flex h-11 shrink-0 items-center gap-4 border-t bg-sidebar/40 px-4 text-xs text-muted-foreground">
+      <span className="mr-auto tabular-nums">{loading ? t("loading") : `${filteredApps.length} / ${apps.length}`} {t("apps")}</span>
+      <div role="group" aria-label={t("apps_view")} className="flex gap-0.5 rounded-md bg-muted/50 p-0.5">
+        {([["grid", Grid2X2], ["list", List]] as const).map(([view, Icon]) => <button type="button" key={view} title={t(`apps_view_${view}`)} aria-label={t(`apps_view_${view}`)} aria-pressed={prefs.view === view} onClick={() => setPrefs((p) => ({ ...p, view }))} className={`flex size-7 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${prefs.view === view ? "bg-accent text-foreground shadow-sm" : "hover:text-foreground"}`}><Icon className="size-4" /></button>)}
+      </div>
+      <div className="flex w-36 items-center gap-3" title={t("apps_icon_size")}><Image aria-hidden className="size-3 shrink-0" /><Slider aria-label={t("apps_icon_size")} min={32} max={96} step={8} value={[prefs.size]} onValueChange={(value) => setPrefs((p) => ({ ...p, size: Array.isArray(value) ? value[0] : value }))} /><Image aria-hidden className="size-4 shrink-0" /></div>
+    </footer>
+  </div>;
 }

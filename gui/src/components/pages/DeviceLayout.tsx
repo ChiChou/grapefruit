@@ -49,7 +49,7 @@ function DeviceContent() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="native-chrome shrink-0 border-b border-border bg-background px-6">
-        <div className="grid items-center gap-4 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(10rem,2fr)_auto] items-center gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)]">
           <div className="min-w-0">
             <h1 className="truncate text-sm font-semibold">{info?.name || t("device")}</h1>
             <p className="min-h-4 truncate text-xs text-muted-foreground">
@@ -67,18 +67,18 @@ function DeviceContent() {
               className="pl-10"
             />
           </div>
-        </div>
-        <nav aria-label={t("device")} className="flex gap-6">
+          <nav aria-label={t("device")} className="flex justify-self-end rounded-md bg-muted/50 p-1">
           {(["apps", "processes"] as const).map((name) => (
             <NavLink
               key={name}
               to={{ pathname: `/list/${udid}/${name}`, search: params.toString() }}
-              className={({ isActive }) => `border-b-2 px-1 pb-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              className={({ isActive }) => `rounded px-3 py-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {t(name)}
             </NavLink>
           ))}
-        </nav>
+          </nav>
+        </div>
       </header>
       <div key={view} className="min-h-0 flex-1 overflow-auto">
         <Outlet context={{ searchQuery: queries[view], platform, loading: isLoading, error } satisfies DeviceContext} />

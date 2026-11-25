@@ -104,13 +104,12 @@ export function Devices() {
     <>
       <div className="mb-2 flex h-8 items-center gap-1 px-2">
         <h2 className="mr-auto text-xs font-medium text-muted-foreground">{t("devices")}</h2>
-        <Button
-          variant="ghost"
+        <Button variant="ghost"
           size="icon-sm"
           className="h-7 w-7"
           disabled={isFetching}
           aria-label={t("reload")}
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           title={t("reload")}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
