@@ -884,5 +884,7 @@
   "invalid_base64": "无效的 Base64 数据",
   "start": "开始",
   "apps_view_beside": "图标在文字左侧",
-  "apps_view_above": "图标在文字上方"
+  "apps_view_above": "图标在文字上方",
+  "threads_agent_outdated": "当前代理不支持线程检查。请更新后端及代理，然后重新加载工作区。",
+  "reload_workspace": "重新加载工作区"
 }

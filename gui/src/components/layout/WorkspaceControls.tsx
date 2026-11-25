@@ -24,7 +24,8 @@ export function WorkspaceControls() {
   const [threadsOpen, setThreadsOpen] = useState(false);
   const [threadsMounted, setThreadsMounted] = useState(false);
   useEffect(() => { if (threadsOpen) setThreadsMounted(true); }, [threadsOpen]);
-  const trace = useQuery({ queryKey: ["thread-trace", device, pid, socket?.id], queryFn: () => api!.threads.trace(), enabled: !!api && status === Status.Ready && threadsMounted, refetchInterval: 1000, retry: false });
+  const trace = useQuery({ queryKey: ["thread-trace", device, pid, socket?.id], queryFn: () => api!.threads.trace(), enabled: !!api && status === Status.Ready && threadsMounted, refetchInterval: (query) => query.state.error ? false : 1000, retry: false });
+  const oldAgent = !!trace.error?.message.includes("threads.trace not found");
   const [hooksOpen, setHooksOpen] = useState(false);
   useEffect(() => {
     const open = (event: Event) => {
@@ -66,7 +67,7 @@ export function WorkspaceControls() {
   return createPortal(<>
     <Popover open={threadsOpen} onOpenChange={setThreadsOpen}>
       <PopoverTrigger className={trigger} aria-label={t("Threads")} title={t("Threads")}><Cpu className="size-3.5" />{t("Threads")}{trace.data?.active && <span className="size-1.5 rounded-full bg-emerald-500" />}</PopoverTrigger>
-      <PopoverContent keepMounted align="end" className="h-[min(620px,80vh)] w-[min(900px,94vw)] gap-0 overflow-hidden p-0"><PopoverTitle className="sr-only">{t("Threads")}</PopoverTitle>{trace.error && <p role="alert" className="p-3 text-xs text-destructive">{trace.error.message}</p>}{threadsMounted && <ThreadsPanel open={threadsOpen} trace={trace.data} refresh={trace.refetch} />}</PopoverContent>
+      <PopoverContent keepMounted align="end" className="h-[min(620px,80vh)] w-[min(900px,94vw)] gap-0 overflow-hidden p-0"><PopoverTitle className="sr-only">{t("Threads")}</PopoverTitle>{trace.error && <div role="alert" className="flex shrink-0 items-center gap-2 border-b p-3 text-xs"><span className="min-w-0 flex-1 text-muted-foreground">{oldAgent ? t("threads_agent_outdated") : trace.error.message}</span>{oldAgent && <Button size="xs" variant="secondary" onClick={() => window.location.reload()}>{t("reload_workspace")}</Button>}</div>}{threadsMounted && <ThreadsPanel open={threadsOpen} available={!oldAgent} trace={trace.data} refresh={trace.refetch} />}</PopoverContent>
     </Popover>
     {platform === "fruity" && <Popover open={locationOpen} onOpenChange={setLocationOpen}>
       <PopoverTrigger className={trigger} aria-label={t("simulated_location")} title={t("simulated_location")}><MapPin className={`size-3.5 ${point ? "text-emerald-500" : ""}`} /><span>{t("location")}</span>{point && <span className="size-1.5 rounded-full bg-emerald-500" />}</PopoverTrigger>

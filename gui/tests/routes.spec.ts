@@ -8,6 +8,7 @@ let calls: string[];
 let modules: { name: string; path: string; base: string; size: number }[];
 let requests: { key: string; args: unknown[] }[];
 let processId: number;
+let oldAgent: boolean;
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -22,7 +23,7 @@ async function text(editor: Locator, value: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  sessions = []; calls = []; requests = []; processId = 42;
+  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false;
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   let preference = Buffer.from([0, 1, 2, 3]);
@@ -35,6 +36,7 @@ test.beforeEach(async ({ page }) => {
     sessions.push(socket);
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "threads.trace" && oldAgent) { ack("RPC method threads.trace failed: threads.trace not found"); return; }
       if (key === "userdefaults.update") {
         const previous = values[args[0]];
         if (previous.type === "number" && !/^[+-]?\d+$/.test(args[1])) { ack("Enter a finite decimal number"); return; }
@@ -638,4 +640,23 @@ test("UserDefaults edits numbers and strings inline without losing focus or larg
   const text = greeting.getByRole("textbox", { name: "Value · Greeting" });
   await text.fill("updated"); await text.press("Enter");
   await expect(greeting.locator("pre")).toHaveText("updated");
+});
+
+
+test("Threads handles an incompatible agent without repeated trace errors", async ({ page }) => {
+  oldAgent = true;
+  await page.getByRole("button", { name: "Threads", exact: true }).click();
+  const popup = page.getByRole("dialog", { name: "Threads", exact: true });
+  await expect(popup.getByRole("alert")).toContainText("Update the backend and agent");
+  await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
+  await expect(popup.getByRole("button", { name: "Stalker", exact: true })).toBeDisabled();
+  await expect(popup.getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
+  await page.waitForTimeout(1200);
+  expect(calls.filter((call) => call === "threads.trace")).toHaveLength(1);
+  oldAgent = false;
+  await popup.getByRole("button", { name: "Reload workspace", exact: true }).click();
+  await page.getByRole("button", { name: "Threads", exact: true }).click();
+  await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
+  await expect(popup.getByRole("alert")).toHaveCount(0);
+  await expect(popup.getByRole("button", { name: "Stalker", exact: true })).toBeEnabled();
 });

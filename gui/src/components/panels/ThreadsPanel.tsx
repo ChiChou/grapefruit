@@ -11,7 +11,7 @@ import { usePlatformQuery } from "@/lib/queries";
 import { useList } from "@/lib/use-list";
 import type { Frame, Trace } from "@agent/common/threads";
 
-export function ThreadsPanel({ open = true, trace, refresh }: { open?: boolean; trace?: Trace | null; refresh?: () => Promise<unknown> }) {
+export function ThreadsPanel({ open = true, available = true, trace, refresh }: { open?: boolean; available?: boolean; trace?: Trace | null; refresh?: () => Promise<unknown> }) {
   const { t } = useTranslation();
   const { fruity, droid, platform, status } = useSession();
   const api = platform === "droid" ? droid : fruity;
@@ -26,7 +26,8 @@ export function ThreadsPanel({ open = true, trace, refresh }: { open?: boolean; 
   const rows = useVirtualizer({ count: threads.length, getScrollElement: () => scroll.current, estimateSize: () => 48, overscan: 8 });
   const keys = useList(scroll, { count: threads.length, scroll: (index) => rows.scrollToIndex(index) });
   const action = useMutation({ mutationFn: async (fn: () => Promise<unknown>) => { await fn(); await refresh?.(); } });
-  const ready = !!api && status === Status.Ready;
+  const connected = !!api && status === Status.Ready;
+  const ready = connected && available;
   const stack = (id: number, fuzzy = false) => action.mutate(async () => { const rows = await api!.threads.stack(id, fuzzy); setFrames({ id, rows }); setTab("stack"); });
   const download = () => {
     const value = tab === "trace" ? trace : frames;
@@ -41,8 +42,8 @@ export function ThreadsPanel({ open = true, trace, refresh }: { open?: boolean; 
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   const calls = trace?.calls ?? [];
-  return <div className="flex h-full min-h-0 flex-col">
-    <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3"><Input data-search aria-label={t("search_threads")} placeholder={t("search_threads")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 flex-1" /><span className="text-xs tabular-nums text-muted-foreground">{threads.length}</span><Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={!ready || query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="size-3.5" /></Button></div>
+  return <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3"><Input data-search aria-label={t("search_threads")} placeholder={t("search_threads")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 flex-1" /><span className="text-xs tabular-nums text-muted-foreground">{threads.length}</span><Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={!connected || query.isFetching} onClick={() => void query.refetch()}><RefreshCw className="size-3.5" /></Button></div>
     {(query.error || action.error) && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{(query.error || action.error)?.message}</p>}
     <div className="flex min-h-0 flex-1">
       <div ref={scroll} {...keys} className="w-[45%] min-w-52 shrink-0 overflow-auto border-r"><div style={{ height: rows.getTotalSize(), position: "relative" }}>{rows.getVirtualItems().map((row) => { const item = threads[row.index]; return <button type="button" data-nav-index={row.index} key={item.id} aria-pressed={selected === item.id} onClick={() => { setSelected(item.id); action.reset(); }} style={{ position: "absolute", top: row.start, height: row.size }} className={`tree-row w-full border-b border-border/40 px-3 py-1 text-left ${selected === item.id ? "bg-accent" : "hover:bg-accent/50"}`}><div className="flex items-center gap-2 text-xs"><span className="font-mono">{item.id}</span><span className="min-w-0 flex-1 truncate">{item.name}</span><span className={`text-[11px] ${item.state === "running" ? "text-emerald-500" : "text-muted-foreground"}`}>{t(`thread_state_${item.state}`, item.state)}</span></div><div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={item.symbol ?? item.pc}>{item.symbol ?? item.pc}</div></button>; })}</div></div>

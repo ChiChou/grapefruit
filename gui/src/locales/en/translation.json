@@ -892,5 +892,7 @@
   "invalid_base64": "Invalid Base64 data",
   "start": "Start",
   "apps_view_beside": "Icons beside labels",
-  "apps_view_above": "Icons above labels"
+  "apps_view_above": "Icons above labels",
+  "threads_agent_outdated": "The attached agent does not support thread inspection. Update the backend and agent, then reload the workspace.",
+  "reload_workspace": "Reload workspace"
 }
