@@ -19,6 +19,7 @@ import { WorkspaceActionsContext } from "./WorkspaceActions";
 import { WorkspaceControls } from "./WorkspaceControls";
 import { CommandPalette } from "./CommandPalette";
 import { Shortcuts } from "./Shortcuts";
+import { canLeave } from "@/lib/close-document";
 import { Documents } from "./Documents";
 
 function WorkspaceContent() {
@@ -129,10 +130,22 @@ function WorkspaceContent() {
     return () => window.removeEventListener("keydown", keydown);
   }, []);
   const reset = useCallback(() => {
-    setSidebarVisible(true); setBottomPanelVisible(false);
+    if (!dock) return;
+    for (const panel of dock.panels) {
+      if (!canLeave(panel.view.content.element)) { panel.api.setActive(); return; }
+    }
+    dock.clear();
+    pending.current = [];
+    localStorage.removeItem(storageKey);
+    localStorage.removeItem(`${storageKey}:folder`);
+    setFilePath(undefined);
+    setTool("inspect");
+    setSidebarVisible(true);
+    setBottomPanelVisible(false);
     sidebar.current?.resize("300px");
-    open({ id: "home", component: "home", title: t("home") });
-  }, [open, t]);
+    bottom.current?.collapse();
+    dock.addPanel({ id: "home", component: "home", title: t("home") });
+  }, [dock, storageKey, t]);
   const split = (position: "right" | "bottom") => {
     const panel = dock?.activePanel;
     if (panel && panel.api.group.panels.length > 1) panel.api.moveTo({ group: panel.api.group, position });

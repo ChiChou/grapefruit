@@ -814,6 +814,8 @@ test("Alt W closes documents, preserves pinned tabs and guards unsaved edits", a
   await inspector.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
   await inspector.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
   await inspector.getByRole("button", { name: "Replace selection" }).click();
+  await page.getByRole("button", { name: "Reset Workspace", exact: true }).click();
+  await expect(tab(page, "Home")).toBeVisible();
   await page.keyboard.press("Alt+KeyW");
   await expect(tab(page, "KeyChain")).toBeVisible();
   await inspector.getByRole("button", { name: "Discard", exact: true }).click();
@@ -1013,4 +1015,17 @@ test("bundle findings connect to exact endpoint traffic and registered runtime m
   await expect(page.getByRole("region", { name: "Declared permissions" })).toContainText("NSCameraUsageDescription");
   await expect(page.getByRole("region", { name: "Declared permissions" })).toContainText("Scan a test code");
   await expect(tab(page, "Info.plist")).toHaveCount(0);
+});
+
+test("reset restores a single pinned Home group and persists the default workspace", async ({ page }) => {
+  await tool(page, "Info.plist");
+  await page.getByRole("button", { name: "Split right", exact: true }).click();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(2);
+  await page.getByRole("button", { name: "Reset Workspace", exact: true }).click();
+  await expect(page.locator(".dv-tab")).toHaveCount(1);
+  await expect(tab(page, "Home")).toBeVisible();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator(".dv-tab")).toHaveCount(1);
+  await expect(tab(page, "Home")).toBeVisible();
 });
