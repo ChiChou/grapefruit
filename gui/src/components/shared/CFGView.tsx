@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dagre from "@dagrejs/dagre";
 import { highlight, plain } from "@/lib/syntax/highlight";
@@ -141,31 +143,53 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
     return { nodes: laidOutNodes, edges: laidOutEdges, width: totalW, height: totalH };
   }, [nodes, edges]);
 
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const scaleX = rect.width / layout.width;
-    const scaleY = rect.height / layout.height;
-    const fit = Math.min(scaleX, scaleY) * 0.95;
-    setZoom(fit);
-    setPan({
-      x: (rect.width - layout.width * fit) / 2,
-      y: (rect.height - layout.height * fit) / 2,
+  const position = useCallback((fit = false) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect?.width || !rect.height) return;
+    const scale = fit ? Math.max(0.05, Math.min(1, rect.width / layout.width * 0.95, rect.height / layout.height * 0.95)) : 1;
+    const entry = layout.nodes[0];
+    setZoom(scale);
+    setPan(fit || !entry ? {
+      x: (rect.width - layout.width * scale) / 2,
+      y: (rect.height - layout.height * scale) / 2,
+    } : {
+      x: Math.max(20, (rect.width - entry.w) / 2) - entry.x,
+      y: 20 - entry.y,
     });
   }, [layout]);
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    let initialized = false;
+    const observer = new ResizeObserver(() => {
+      if (!initialized && element.clientWidth && element.clientHeight) {
+        initialized = true;
+        position();
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [position]);
+
+  const scale = useCallback((factor: number, anchor?: { x: number; y: number }) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const point = anchor ?? { x: rect.width / 2, y: rect.height / 2 };
+    const next = Math.max(0.05, Math.min(5, zoom * factor));
+    setPan({ x: point.x - (point.x - pan.x) * next / zoom, y: point.y - (point.y - pan.y) * next / zoom });
+    setZoom(next);
+  }, [zoom, pan]);
 
   const handleWheel = useCallback((e: WheelEvent) => {
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
-      const delta = e.deltaY > 0 ? 0.92 : 1.08;
-      setZoom((prev) => Math.max(0.05, Math.min(5, prev * delta)));
+      const rect = containerRef.current!.getBoundingClientRect();
+      scale(e.deltaY > 0 ? 0.92 : 1.08, { x: e.clientX - rect.left, y: e.clientY - rect.top });
     } else {
-      setPan((prev) => ({
-        x: prev.x - e.deltaX,
-        y: prev.y - e.deltaY,
-      }));
+      setPan((prev) => ({ x: prev.x - e.deltaX, y: prev.y - e.deltaY }));
     }
-  }, []);
+  }, [scale]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -208,56 +232,28 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b text-xs text-muted-foreground">
-        <button
-          type="button"
-          className="px-2 py-0.5 rounded bg-muted hover:bg-accent"
-          onClick={() => setZoom((prev) => Math.min(5, prev * 1.2))}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className="px-2 py-0.5 rounded bg-muted hover:bg-accent"
-          onClick={() => setZoom((prev) => Math.max(0.05, prev * 0.8))}
-        >
-          -
-        </button>
-        <button
-          type="button"
-          className="px-2 py-0.5 rounded bg-muted hover:bg-accent"
-          onClick={() => {
-            if (!containerRef.current) return;
-            const rect = containerRef.current.getBoundingClientRect();
-            const scaleX = rect.width / layout.width;
-            const scaleY = rect.height / layout.height;
-            const fit = Math.min(scaleX, scaleY) * 0.95;
-            setZoom(fit);
-            setPan({
-              x: (rect.width - layout.width * fit) / 2,
-              y: (rect.height - layout.height * fit) / 2,
-            });
-          }}
-        >
-          Fit
-        </button>
-        <span className="ml-auto">{Math.round(zoom * 100)}%</span>
-        <button
-          type="button"
-          className="px-2 py-0.5 rounded bg-muted hover:bg-accent"
-          onClick={() => {
-            if (svgRef.current) downloadSvg(svgRef.current, fnName ?? "cfg");
-          }}
-        >
-          SVG
-        </button>
-        <span className="text-muted-foreground/60">
-          Drag to pan · Ctrl+scroll to zoom
-        </span>
+      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs text-muted-foreground">
+        <Button size="icon-xs" variant="ghost" aria-label="Zoom in" onClick={() => scale(1.2)}><Plus /></Button>
+        <Button size="icon-xs" variant="ghost" aria-label="Zoom out" onClick={() => scale(1 / 1.2)}><Minus /></Button>
+        <Button size="sm" variant="ghost" aria-label="Actual size (100%)" onClick={() => position()}>100%</Button>
+        <Button size="sm" variant="ghost" onClick={() => position(true)}>Fit</Button>
+        <output className="ml-auto tabular-nums" aria-label="Graph zoom">{Math.round(zoom * 100)}%</output>
+        <Button size="sm" variant="ghost" onClick={() => { if (svgRef.current) downloadSvg(svgRef.current, fnName ?? "cfg"); }}>SVG</Button>
       </div>
       <div
         ref={containerRef}
-        className="flex-1 overflow-hidden relative"
+        className="min-h-0 flex-1 overflow-hidden relative outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        tabIndex={0}
+        aria-label="Control flow graph"
+        onKeyDown={(event) => {
+          if (event.key === "0") { event.preventDefault(); position(); }
+          else if (event.key.toLowerCase() === "f") { event.preventDefault(); position(true); }
+          else if (["+", "=", "-"].includes(event.key)) { event.preventDefault(); scale(event.key === "-" ? 1 / 1.2 : 1.2); }
+          else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+            event.preventDefault();
+            setPan((value) => ({ x: value.x + (event.key === "ArrowLeft" ? 40 : event.key === "ArrowRight" ? -40 : 0), y: value.y + (event.key === "ArrowUp" ? 40 : event.key === "ArrowDown" ? -40 : 0) }));
+          }
+        }}
         style={{ cursor: isDragging ? "grabbing" : "grab", background: "var(--r2-cfg-canvas)" }}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
