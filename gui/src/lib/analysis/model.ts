@@ -19,9 +19,10 @@ export function same(a: Location, b: Location) {
 }
 
 export function visit(state: State, location: Location): State {
+  if (location.section === "functions") location = { ...location, mode: location.mode ?? state.mode ?? "disassembly" };
   if (same(state.history[state.cursor], location)) return state;
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
-  return { ...state, history, cursor: history.length - 1 };
+  return { ...state, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
 }
 
 export function bookmark(state: State, location: Location): State {

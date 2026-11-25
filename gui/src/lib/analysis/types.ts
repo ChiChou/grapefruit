@@ -48,6 +48,7 @@ export interface Location {
 
 export interface State {
   kind?: Kind;
+  mode?: Mode;
   history: Location[];
   cursor: number;
   bookmarks: Location[];

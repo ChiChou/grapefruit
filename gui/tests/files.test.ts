@@ -57,6 +57,16 @@ it("keeps navigation branches and bookmarks independent", () => {
   state = bookmark(state, state.history[1]);
   assert.equal(state.bookmarks.length, 0);
 });
+it("retains the code view when navigating functions, references and reloaded state", () => {
+  let state = visit(initial(), { section: "functions", item: "1", mode: "decompiled" });
+  state = visit(state, { section: "strings", item: "2" });
+  state = visit(JSON.parse(JSON.stringify(state)), { section: "functions", item: "3" });
+  assert.equal(state.history[state.cursor].mode, "decompiled");
+  state = visit(state, { section: "functions", item: "3", mode: "graph" });
+  state = visit(state, { section: "functions", item: "4" });
+  assert.equal(state.history[state.cursor].mode, "graph");
+  assert.equal(state.history[0].section, "overview");
+});
 it("migrates saved files without deleting the original, then persists independent snapshots", async () => {
   const old = await new Promise<IDBDatabase>((resolve) => {
     const request = indexedDB.open("hermes-decompiler", 1);
