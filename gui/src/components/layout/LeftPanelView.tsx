@@ -91,7 +91,6 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
     extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel key={socket?.id} />,
   };
   return <aside aria-label={t(label ?? "tools")} className="flex h-full min-w-0 flex-col bg-sidebar/30">
-    <header className="native-chrome flex h-9 shrink-0 items-center border-b px-3 text-xs font-medium">{t(label ?? "tools")}</header>
     {visited.map((name) => <div key={name} hidden={active !== name} className="min-h-0 flex-1 overflow-hidden"><ErrorBoundary>{panels[name]}</ErrorBoundary></div>)}
   </aside>;
 }
