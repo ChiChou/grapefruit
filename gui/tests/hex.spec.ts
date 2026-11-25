@@ -1,0 +1,36 @@
+import { test, expect } from "@playwright/test";
+
+test("hex supports large offsets, byte ranges, endianness and bounded rendering", async ({ page }, info) => {
+  await page.goto("/files");
+  await page.evaluate(async () => { const { mount } = await import("/tests/hex.tsx"); mount(); });
+  const first = page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true });
+  await expect(first).toBeVisible();
+  await first.click();
+  await first.press("Shift+ArrowRight");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000001: 01", exact: true })).toHaveAttribute("aria-selected", "true");
+  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  await expect(inspector.locator("div").filter({ has: page.locator("dt", { hasText: /^Uint16$/ }) }).last()).toContainText("256");
+  await page.getByRole("combobox", { name: "Bytes per row" }).selectOption("32");
+  await page.screenshot({ path: info.outputPath("hex-viewer.png") });
+  await page.getByRole("combobox", { name: "Byte order" }).selectOption("BE");
+  await expect(inspector.locator("div").filter({ has: page.locator("dt", { hasText: /^Uint16$/ }) }).last()).toContainText("1");
+  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0x80000000");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  const tail = page.getByRole("gridcell", { name: "Hex byte 80000000: 00", exact: true });
+  await expect(tail).toBeFocused();
+  await page.getByRole("combobox", { name: "Bytes per row" }).selectOption("16");
+  await expect(tail).toBeVisible();
+  await tail.press("ControlOrMeta+End");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 80000002: 02", exact: true })).toBeFocused();
+  expect(await page.locator(".hex-row").count()).toBeLessThan(60);
+  await page.getByRole("button", { name: "Switch view", exact: true }).click();
+  await expect(tail).toBeHidden();
+  await page.getByRole("button", { name: "Switch view", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 80000002: 02", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("scrollbar", { name: "First visible row" }).press("Home");
+  await expect(first).toBeVisible();
+  await expect(first).toHaveAttribute("tabindex", "0");
+  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0xNO");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Enter an offset" })).toBeVisible();
+});

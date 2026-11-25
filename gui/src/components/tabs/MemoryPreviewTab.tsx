@@ -1,4 +1,4 @@
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 import { t } from "i18next";
 
@@ -12,7 +12,7 @@ export interface MemoryPreviewTabParams {
 
 export function MemoryPreviewTab({
   params,
-}: IDockviewPanelProps<MemoryPreviewTabParams>) {
+}: ViewProps<MemoryPreviewTabParams>) {
   const address = params?.address;
   const size = params?.size;
 
@@ -51,5 +51,5 @@ export function MemoryPreviewTab({
     );
   }
 
-  return <HexView data={new Uint8Array(rawData)} stride={16} />;
+  return <HexView data={new Uint8Array(rawData)} stride={16} base={params.address} />;
 }

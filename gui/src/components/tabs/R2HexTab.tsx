@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 import { useR2 } from "@/context/R2Context";
@@ -8,7 +8,7 @@ import HexView from "@/components/shared/HexView";
 
 const DUMP_SIZE = 512;
 
-export function R2HexTab(_props: IDockviewPanelProps) {
+export function R2HexTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, isReady } = useR2Session();
   const { addr } = useR2();
@@ -67,7 +67,7 @@ export function R2HexTab(_props: IDockviewPanelProps) {
         {addr} ({data.length} bytes)
       </div>
       <div className="flex-1 min-h-0">
-        <HexView data={data} stride={16} />
+        <HexView data={data} stride={16} base={addr} />
       </div>
     </div>
   );

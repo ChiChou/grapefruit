@@ -42,6 +42,21 @@ export class PageCache {
     return page.data.subarray(start, end);
   }
 
+  async read(offset: number, length: number): Promise<Uint8Array> {
+    const start = Math.max(0, Math.min(this.fileSize, offset));
+    const size = Math.max(0, Math.min(length, this.fileSize - start));
+    const bytes = new Uint8Array(size);
+    let copied = 0;
+    while (copied < size) {
+      const position = start + copied;
+      await this.fetch(this.pageFor(position));
+      const chunk = this.get(position, size - copied);
+      if (!chunk?.length) throw new Error("Unable to read file bytes");
+      bytes.set(chunk, copied); copied += chunk.length;
+    }
+    return bytes;
+  }
+
   async fetch(pageIndex: number): Promise<void> {
     if (this.pages.has(pageIndex)) return;
     if (this.inflight.has(pageIndex)) return this.inflight.get(pageIndex);
@@ -49,8 +64,8 @@ export class PageCache {
     const p = (async () => {
       const offset = pageIndex * PAGE_SIZE;
       const length = Math.min(PAGE_SIZE, this.fileSize - offset);
-      const buf = await this.fetchFn(offset, length);
-      this.inflight.delete(pageIndex);
+      let buf: ArrayBuffer | null;
+      try { buf = await this.fetchFn(offset, length); } finally { this.inflight.delete(pageIndex); }
       if (!buf) return;
       this.evict();
       this.pages.set(pageIndex, {
@@ -66,7 +81,7 @@ export class PageCache {
 
   prefetch(indices: number[]) {
     for (const i of indices) {
-      if (i >= 0 && i < this.totalPages) this.fetch(i);
+      if (i >= 0 && i < this.totalPages) void this.fetch(i).catch(() => {});
     }
   }
 

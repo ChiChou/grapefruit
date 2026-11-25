@@ -1,0 +1,32 @@
+.hex-viewer { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.hex-viewer .viewer-status { display: flex; gap: 12px; padding: 4px 12px; color: var(--muted-foreground); font-size: 11px; border-bottom: 1px solid var(--border); }
+.hex-viewer .viewer-status span:last-child { margin-left: auto; }
+.hex-viewer .hex-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20px; min-height: 0; flex: 1; overflow: hidden; }
+.hex-viewer .hex-table-scroll { min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; user-select: none; }
+.hex-viewer .hex-header, .hex-viewer .hex-row { display: grid; width: max-content; min-width: 100%; grid-template-columns: var(--hex-address) calc(var(--hex-stride) * 3ch) calc(var(--hex-stride) * 1.2ch + 12px); align-items: center; padding: 0 8px; }
+.hex-viewer .hex-header { height: 28px; border-bottom: 1px solid var(--border); background: var(--background); color: var(--muted-foreground); }
+.hex-viewer .hex-header > * { font-size: 11px; }
+.hex-viewer .hex-columns, .hex-viewer .hex-bytes, .hex-viewer .ascii-bytes { display: grid; grid-template-columns: repeat(var(--hex-stride), 1fr); align-items: center; }
+.hex-viewer .hex-columns span { text-align: center; }
+.hex-viewer .offset-cell { color: var(--muted-foreground); padding-right: 12px; font-variant-numeric: tabular-nums; }
+.hex-viewer .ascii-title, .hex-viewer .ascii-bytes { padding-left: 12px; }
+.hex-viewer .hex-viewport { position: relative; height: calc(100% - 28px); }
+.hex-viewer .hex-row { height: 22px; }
+.hex-viewer .hex-row:hover { background: color-mix(in oklch, var(--muted) 35%, transparent); }
+.hex-viewer .byte { min-width: 0; height: 22px; padding: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; user-select: none; cursor: default; outline: none; }
+.hex-viewer .byte--ascii { color: var(--muted-foreground); }
+.hex-viewer .byte.is-selected { background: var(--accent); color: var(--foreground); }
+.hex-viewer .byte:focus-visible { box-shadow: inset 0 0 0 1px var(--primary); }
+.hex-viewer .byte:hover { background: var(--accent); }
+.hex-viewer .selection-edge-top { box-shadow: inset 0 1px var(--border); }
+.hex-viewer .selection-edge-bottom { border-bottom: 1px solid var(--border); }
+.hex-viewer .selection-edge-left { border-left: 1px solid var(--border); }
+.hex-viewer .selection-edge-right { border-right: 1px solid var(--border); }
+.hex-viewer .byte-placeholder { text-align: center; color: var(--muted-foreground); }
+.hex-viewer .row-scrollbar { display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--border); background: var(--sidebar); }
+.hex-viewer .row-scrollbar button { height: 24px; flex: 0 0 auto; color: var(--muted-foreground); font-size: 12px; }
+.hex-viewer .row-scroll-track { position: relative; min-height: 0; flex: 1; touch-action: none; }
+.hex-viewer .row-scroll-track:focus-visible { outline: 1px solid var(--ring); outline-offset: -2px; }
+.hex-viewer .row-scroll-thumb { position: absolute; left: 6px; width: 7px; min-height: 16px; border-radius: 4px; background: var(--muted-foreground); opacity: .6; pointer-events: none; }
+.hex-viewer .empty-buffer { padding: 16px; color: var(--muted-foreground); }
+.hex-viewer .viewer-error { position: absolute; z-index: 4; inset: 8px 8px auto; padding: 8px; background: var(--background); color: var(--destructive); border: 1px solid var(--border); }
