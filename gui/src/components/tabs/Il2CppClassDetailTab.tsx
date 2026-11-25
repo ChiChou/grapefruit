@@ -1,6 +1,8 @@
 import { useState } from "react";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 
+import { Il2CppLive } from "@/components/shared/Il2CppLive";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useDock } from "@/context/DockContext";
@@ -8,27 +10,47 @@ import { usePlatformQuery } from "@/lib/queries";
 
 import type { Il2CppClassDetail } from "@agent/common/il2cpp";
 
-type Tab = "fields" | "methods" | "hierarchy" | "interfaces" | "nested";
+type Tab =
+  | "values"
+  | "instances"
+  | "fields"
+  | "methods"
+  | "hierarchy"
+  | "interfaces"
+  | "nested";
 
 const tabs: { key: Tab; label: string }[] = [
   { key: "fields", label: "Fields" },
   { key: "methods", label: "Methods" },
+  { key: "values", label: "Static values" },
+  { key: "instances", label: "Instances" },
   { key: "hierarchy", label: "Hierarchy" },
   { key: "interfaces", label: "Interfaces" },
   { key: "nested", label: "Nested" },
 ];
 
 export function Il2CppClassDetailTab(
-  props: IDockviewPanelProps<{ assemblyName: string; fullName: string }>,
+  props: ViewProps<{ assemblyName: string; fullName: string }>,
 ) {
   const { assemblyName, fullName } = props.params;
   const { openFilePanel } = useDock();
   const [activeTab, setActiveTab] = useState<Tab>("fields");
 
-  const { data: detail, isLoading } = usePlatformQuery(
+  const {
+    data: detail,
+    isLoading,
+    error,
+  } = usePlatformQuery(
     ["il2cpp", "classDetail", assemblyName, fullName],
     (api) => api.il2cpp.classDetail(assemblyName, fullName),
   );
+
+  if (error)
+    return (
+      <p role="alert" className="p-3 text-xs text-destructive">
+        {error.message}
+      </p>
+    );
 
   if (isLoading || !detail) {
     return (
@@ -53,7 +75,6 @@ export function Il2CppClassDetailTab(
 
   return (
     <div className="h-full flex flex-col overflow-hidden">
-      {/* Header */}
       <div className="p-3 border-b border-border/50 space-y-1">
         <div className="text-base font-semibold font-mono">{info.fullName}</div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -83,30 +104,40 @@ export function Il2CppClassDetailTab(
         </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex border-b border-border/50">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            type="button"
-            className={`px-4 py-2 text-sm transition-colors ${
-              activeTab === tab.key
-                ? "border-b-2 border-primary text-primary font-medium"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-            onClick={() => setActiveTab(tab.key)}
-          >
-            {tab.label}
-            {tab.key === "fields" && ` (${detail.fields.length})`}
-            {tab.key === "methods" && ` (${detail.methods.length})`}
-            {tab.key === "interfaces" && ` (${detail.interfaces.length})`}
-            {tab.key === "nested" && ` (${detail.nestedClasses.length})`}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as Tab)}
+      >
+        <TabsList variant="line" className="w-full justify-start border-b px-3">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.key} value={tab.key}>
+              {tab.label}
+              {tab.key === "fields" && ` (${detail.fields.length})`}
+              {tab.key === "methods" && ` (${detail.methods.length})`}
+              {tab.key === "interfaces" && ` (${detail.interfaces.length})`}
+              {tab.key === "nested" && ` (${detail.nestedClasses.length})`}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
-      {/* Content */}
       <div className="flex-1 overflow-auto">
+        <div hidden={activeTab !== "values"} className="h-full">
+          <Il2CppLive
+            assemblyName={assemblyName}
+            fullName={fullName}
+            mode="values"
+            active={activeTab === "values"}
+          />
+        </div>
+        <div hidden={activeTab !== "instances"} className="h-full">
+          <Il2CppLive
+            assemblyName={assemblyName}
+            fullName={fullName}
+            mode="instances"
+            active={activeTab === "instances"}
+          />
+        </div>
         {activeTab === "fields" && <FieldsView fields={detail.fields} />}
         {activeTab === "methods" && <MethodsView methods={detail.methods} />}
         {activeTab === "hierarchy" && (
@@ -116,22 +147,18 @@ export function Il2CppClassDetailTab(
           <ListItems items={detail.interfaces} emptyText="No interfaces" />
         )}
         {activeTab === "nested" && (
-          <ListItems items={detail.nestedClasses} emptyText="No nested classes" />
+          <ListItems
+            items={detail.nestedClasses}
+            emptyText="No nested classes"
+          />
         )}
       </div>
     </div>
   );
 }
 
-// ── Sub-views ──
-
-function FieldsView({
-  fields,
-}: {
-  fields: Il2CppClassDetail["fields"];
-}) {
-  if (fields.length === 0)
-    return <Empty text="No fields" />;
+function FieldsView({ fields }: { fields: Il2CppClassDetail["fields"] }) {
+  if (fields.length === 0) return <Empty text="No fields" />;
 
   return (
     <div className="overflow-x-auto">
@@ -172,13 +199,9 @@ function FieldsView({
   );
 }
 
-function MethodsView({
-  methods,
-}: {
-  methods: Il2CppClassDetail["methods"];
-}) {
-  if (methods.length === 0)
-    return <Empty text="No methods" />;
+function MethodsView({ methods }: { methods: Il2CppClassDetail["methods"] }) {
+  const { openSingletonPanel } = useDock();
+  if (methods.length === 0) return <Empty text="No methods" />;
 
   return (
     <div className="overflow-x-auto">
@@ -213,7 +236,22 @@ function MethodsView({
                   : `(${m.parameters.map((p) => `${p.typeName} ${p.name}`).join(", ")})`}
               </td>
               <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground">
-                {m.rva || "—"}
+                <button
+                  type="button"
+                  disabled={!m.rva}
+                  className="hover:underline disabled:no-underline"
+                  title={m.address}
+                  onClick={() =>
+                    openSingletonPanel({
+                      id: `il2cpp-native-${m.address}`,
+                      component: "disassembly",
+                      title: m.name,
+                      params: { address: m.address },
+                    })
+                  }
+                >
+                  {m.rva || "—"}
+                </button>
               </td>
               <td className="px-3 py-1.5 text-xs text-muted-foreground">
                 {m.modifier}
@@ -245,10 +283,12 @@ function HierarchyView({
           className="font-mono text-sm"
           style={{ paddingLeft: `${i * 1.5}rem` }}
         >
-          {i > 0 && (
-            <span className="text-muted-foreground mr-1">└─</span>
-          )}
-          <span className={i === chain.length - 1 ? "font-semibold text-primary" : ""}>
+          {i > 0 && <span className="text-muted-foreground mr-1">└─</span>}
+          <span
+            className={
+              i === chain.length - 1 ? "font-semibold text-primary" : ""
+            }
+          >
             {name}
           </span>
         </div>
@@ -257,9 +297,14 @@ function HierarchyView({
   );
 }
 
-function ListItems({ items, emptyText }: { items: string[]; emptyText: string }) {
-  if (items.length === 0)
-    return <Empty text={emptyText} />;
+function ListItems({
+  items,
+  emptyText,
+}: {
+  items: string[];
+  emptyText: string;
+}) {
+  if (items.length === 0) return <Empty text={emptyText} />;
 
   return (
     <div className="p-2">
