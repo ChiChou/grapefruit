@@ -11,7 +11,16 @@ export function detect(name: string, data: ArrayBuffer): Kind {
 }
 
 export function initial(): State {
-  return { history: [{ section: "overview" }], cursor: 0, bookmarks: [] };
+  return { history: [{ section: "overview" }], cursor: 0, bookmarks: [], tabs: [] };
+}
+
+export const key = (location: Location) => `${location.section}:${location.item ?? ""}`;
+
+export function documents(state: State): Location[] {
+  const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map((item) => [key(item), item]));
+  const current = state.history[state.cursor];
+  if (current && (current.item !== undefined || current.section === "bytes")) tabs.set(key(current), current);
+  return [...tabs.values()];
 }
 
 export function same(a: Location, b: Location) {
@@ -20,9 +29,20 @@ export function same(a: Location, b: Location) {
 
 export function visit(state: State, location: Location): State {
   if (location.section === "functions") location = { ...location, mode: location.mode ?? state.mode ?? "disassembly" };
-  if (same(state.history[state.cursor], location)) return state;
+  if (same(state.history[state.cursor], location)) return { ...state, tabs: documents(state) };
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
-  return { ...state, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
+  const next = { ...state, tabs: documents(state), section: location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
+  return { ...next, tabs: documents(next) };
+}
+
+export function dismiss(state: State, location: Location): State {
+  if (location.section === "overview") return state;
+  const opened = documents(state);
+  const index = opened.findIndex((tab) => key(tab) === key(location));
+  const tabs = opened.filter((tab) => key(tab) !== key(location));
+  const active = state.history[state.cursor];
+  if (!active || key(active) !== key(location)) return { ...state, tabs };
+  return { ...visit({ ...state, tabs }, tabs[Math.max(0, index - 1)] ?? { section: "overview" }), tabs };
 }
 
 export function bookmark(state: State, location: Location): State {

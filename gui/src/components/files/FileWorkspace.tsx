@@ -1,3 +1,4 @@
+import { AnalysisTabs } from "./AnalysisTabs";
 import { RuntimeEvidence } from "./RuntimeEvidence";
 import { findings, type Finding } from "@/lib/analysis/findings";
 import { Code } from "../shared/Code";
@@ -6,18 +7,19 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, ArrowRight, Bookmark, Copy, Download, ExternalLink, Loader2, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bookmark, Copy, Download, ExternalLink, Info as InfoIcon, List, Loader2, RefreshCw, Search } from "lucide-react";
 import { toast } from "sonner";
 import type { IDockviewPanelProps } from "dockview";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverTrigger, PopoverContent, PopoverTitle } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ResizablePanel, ResizablePanelGroup, ResizableHandle } from "@/components/ui/resizable";
 import { CFGView } from "@/components/shared/CFGView";
 import { useTitle } from "../layout/Shell";
 import * as store from "@/lib/analysis/store";
 import { open } from "@/lib/analysis/adapters";
-import { bookmark, initial, visit, address, same } from "@/lib/analysis/model";
+import { bookmark, initial, visit, address, same, documents, dismiss, key } from "@/lib/analysis/model";
 import { fetchFile, sessionPath } from "@/lib/analysis/source";
 import type { Analysis, File, Item, Kind, Location, Mode, Section, State } from "@/lib/analysis/types";
 import { formatSize } from "@/lib/explorer";
@@ -52,12 +54,15 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   const analysis = useMemo(() => raw ? { ...raw, lists: { ...raw.lists, ...(raw.lists.strings ? { findings: findings(raw.lists.strings) } : {}) } } : undefined, [raw]);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [search, setSearch] = useState("");
+  const [searches, setSearches] = useState<Record<string, string>>({});
   const [go, setGo] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const kind = state.kind ?? file.kind;
   const location = state.history[state.cursor] ?? { section: "overview" };
+  const section = state.section ?? location.section;
+  const search = searches[section] ?? "";
+  const setSearch = (value: string) => setSearches((previous) => ({ ...previous, [section]: value }));
   const title = embedded ? undefined : file.name;
   useTitle(title);
   useEffect(() => {
@@ -75,8 +80,12 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   };
   const navigate = (next: Location) => update(visit(state, next));
   const allFunctions = useMemo(() => [...(analysis?.lists.functions ?? []), ...(analysis?.lists.types ?? []).flatMap((type) => type.members ?? [])], [analysis]);
-  const items = analysis?.lists[location.section] ?? [];
-  const item = items.find((item) => item.id === location.item) ?? (location.section === "functions" ? allFunctions.find((item) => item.id === location.item) ?? (/^0x[\da-f]+$/i.test(location.item ?? "") ? { id: location.item!, name: location.item!, address: Number(location.item) } : undefined) : undefined);
+  const items = analysis?.lists[section] ?? [];
+  const itemAt = (entry: Location) => analysis?.lists[entry.section]?.find((item) => item.id === entry.item)
+    ?? (entry.section === "functions" ? allFunctions.find((item) => item.id === entry.item)
+      ?? (/^0x[\da-f]+$/i.test(entry.item ?? "") ? { id: entry.item!, name: entry.item!, address: Number(entry.item) } : undefined) : undefined);
+  const tabs = documents(state);
+  const active = tabs.find((tab) => key(tab) === key(location)) ?? { section: "overview" as const };
   const sections: Section[] = ["overview", ...Object.keys(analysis?.lists ?? {}) as Section[], "bytes"];
   async function refetch() {
     setBusy(true);
@@ -102,40 +111,35 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
     else toast.error(t("no_results"));
   }
   return <div className="flex h-full min-h-0 flex-col">
-    <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2">
-      <span className="max-w-64 truncate text-sm font-medium" title={file.name}>{file.name}</span>
-      <span className="text-xs text-muted-foreground">{formatSize(file.data.byteLength)}</span>
-      <div className="ml-auto flex items-center gap-1">
+    <header role="toolbar" aria-label="Analysis controls" className="flex min-h-10 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1">
+      <Button variant="ghost" size="icon-sm" aria-label={t("file_back")} title={t("file_back")} disabled={state.cursor <= 0} onClick={() => update({ ...state, cursor: state.cursor - 1, section: state.history[state.cursor - 1].section })}><ArrowLeft className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="icon-sm" aria-label={t("file_forward")} title={t("file_forward")} disabled={state.cursor >= state.history.length - 1} onClick={() => update({ ...state, cursor: state.cursor + 1, section: state.history[state.cursor + 1].section })}><ArrowRight className="h-4 w-4" /></Button>
+      <Input className="mx-1 h-7 min-w-24 max-w-sm flex-1 font-mono text-xs" aria-label={t("file_go")} placeholder={t("file_go")} value={go} onChange={(e) => setGo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") jump(); }} />
+      <Button variant="ghost" size="icon-sm" aria-label={t("file_bookmark")} title={t("file_bookmark")} disabled={saving} aria-pressed={state.bookmarks.some((entry) => same(entry, location))} onClick={() => update(bookmark(state, location))}><Bookmark className={`h-4 w-4 ${state.bookmarks.some((entry) => same(entry, location)) ? "fill-primary text-primary" : ""}`} /></Button>
+      <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("file_bookmarks")} title={t("file_bookmarks")} disabled={!state.bookmarks.length} />}><List className="size-4" /></DropdownMenuTrigger><DropdownMenuContent>{state.bookmarks.map((entry, i) => <DropdownMenuItem key={i} onClick={() => navigate(entry)}>{analysis?.lists[entry.section]?.find((item) => item.id === entry.item)?.name ?? entry.item ?? t(`file_section_${entry.section}`)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <DropdownMenu><DropdownMenuTrigger render={<Button size="sm" variant="ghost" />}>{t(`file_kind_${kind}`)}</DropdownMenuTrigger><DropdownMenuContent>{(["native", "hermes", "flutter", "archive"] as Kind[]).map((kind) => <DropdownMenuItem key={kind} onClick={() => update({ ...initial(), kind })}>{t("file_open_as")} {t(`file_kind_${kind}`)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+        <Popover><PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="File info" title="File info" />}><InfoIcon className="size-4" /></PopoverTrigger><PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)] gap-3 text-xs"><PopoverTitle className="break-all">{file.name}</PopoverTitle><dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2"><dt className="text-muted-foreground">Size</dt><dd>{formatSize(file.data.byteLength)}</dd><dt className="text-muted-foreground">Saved</dt><dd><time>{new Date(file.addedAt).toLocaleString()}</time></dd><dt className="text-muted-foreground">Source</dt><dd>{file.source.session ? <Link className="hover:underline" to={sessionPath(file.source.session)}>{file.source.session.label}</Link> : t("file_local")}</dd>{file.source.path && <><dt className="text-muted-foreground">Path</dt><dd className="break-all font-mono">{file.source.path}</dd></>}{file.source.parent && <><dt className="text-muted-foreground">Container</dt><dd><Link target={embedded ? "_blank" : undefined} rel="noopener" className="underline" to={`/files/${file.source.parent}`}>{t("file_container")}</Link></dd></>}</dl></PopoverContent></Popover>
         {file.source.type === "session" && <Button size="icon-sm" variant="ghost" disabled={busy} title={t("file_fetch_again")} aria-label={t("file_fetch_again")} onClick={() => void refetch()}><RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /></Button>}
         <Button size="icon-sm" variant="ghost" title={t("download")} aria-label={t("download")} onClick={() => download(file.data, file.name)}><Download className="h-4 w-4" /></Button>
         {embedded && <Button size="icon-sm" variant="ghost" title={t("file_new_window")} aria-label={t("file_new_window")} onClick={() => window.open(`/files/${file.id}`, "_blank", "noopener")}><ExternalLink className="h-4 w-4" /></Button>}
       </div>
     </header>
-    <div className="flex shrink-0 items-center gap-2 border-b px-3 py-1 text-[11px] text-muted-foreground">
-      {file.source.session ? <Link className="shrink-0 hover:text-foreground" to={sessionPath(file.source.session)}>{file.source.session.label}</Link> : <span>{t("file_local")}</span>}
-      {file.source.parent && <Link target={embedded ? "_blank" : undefined} rel="noopener" className="shrink-0 hover:text-foreground" to={`/files/${file.source.parent}`}>{t("file_container")}</Link>}
-      {file.source.path && <span className="truncate" title={file.source.path}>{file.source.path}</span>}
-      <time className="ml-auto shrink-0">{new Date(file.addedAt).toLocaleString()}</time>
-    </div>
-    <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
-      <Button variant="ghost" size="icon-sm" aria-label={t("file_back")} disabled={state.cursor <= 0} onClick={() => update({ ...state, cursor: state.cursor - 1 })}><ArrowLeft className="h-4 w-4" /></Button>
-      <Button variant="ghost" size="icon-sm" aria-label={t("file_forward")} disabled={state.cursor >= state.history.length - 1} onClick={() => update({ ...state, cursor: state.cursor + 1 })}><ArrowRight className="h-4 w-4" /></Button>
-      <Input className="mx-2 h-7 max-w-sm font-mono text-xs" aria-label={t("file_go")} placeholder={t("file_go")} value={go} onChange={(e) => setGo(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") jump(); }} />
-      <Button variant="ghost" size="icon-sm" aria-label={t("file_bookmark")} disabled={saving} aria-pressed={state.bookmarks.some((entry) => same(entry, location))} onClick={() => update(bookmark(state, location))}><Bookmark className={`h-4 w-4 ${state.bookmarks.some((entry) => same(entry, location)) ? "fill-primary text-primary" : ""}`} /></Button>
-      <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="sm" disabled={!state.bookmarks.length} />}>{t("file_bookmarks")} {state.bookmarks.length || ""}</DropdownMenuTrigger><DropdownMenuContent>{state.bookmarks.map((entry, i) => <DropdownMenuItem key={i} onClick={() => navigate(entry)}>{analysis?.lists[entry.section]?.find((item) => item.id === entry.item)?.name ?? entry.item ?? t(`file_section_${entry.section}`)}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
-    </div>
     <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
       <ResizablePanel defaultSize="28%" minSize="180px" maxSize="50%">
         <div className="flex h-full flex-col bg-sidebar/30">
-          <nav className="flex shrink-0 flex-wrap gap-x-1 border-b p-1" aria-label={t("file_sections")}>{sections.map((section) => <button key={section} type="button" aria-current={location.section === section ? "page" : undefined} onClick={() => { setSearch(""); navigate({ section }); }} className={`rounded px-2 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${location.section === section ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{t(`file_section_${section}`)}{analysis?.lists[section] && <span className="ml-1 text-[10px] text-muted-foreground">{analysis.lists[section]!.length}</span>}</button>)}</nav>
-          {analysis?.lists[location.section] && <><div className="relative m-2"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" /><Input data-search
-              className="h-7 pl-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div><Listing items={items.filter((item) => `${item.name} ${item.address === undefined ? "" : address(item.address)}`.toLowerCase().includes(search.toLowerCase()))} selected={location.item} onSelect={(item) => navigate({ section: location.section, item: item.id })} /></>}
+          <nav className="flex shrink-0 flex-wrap gap-x-1 border-b p-1" aria-label={t("file_sections")}>{sections.map((entry) => <button key={entry} type="button" aria-current={section === entry ? "page" : undefined} onClick={() => { if (entry === "overview" || entry === "bytes") navigate({ section: entry }); else update({ ...state, section: entry }); }} className={`rounded px-2 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${section === entry ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{t(`file_section_${entry}`)}{analysis?.lists[entry] && <span className="ml-1 text-[10px] text-muted-foreground">{analysis.lists[entry]!.length}</span>}</button>)}</nav>
+          {analysis?.lists[section] && <><div className="relative m-2"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" /><Input data-search
+              className="h-7 pl-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div><Listing items={items.filter((item) => `${item.name} ${item.address === undefined ? "" : address(item.address)}`.toLowerCase().includes(search.toLowerCase()))} selected={location.section === section ? location.item : undefined} onSelect={(item) => navigate({ section, item: item.id })} /></>}
         </div>
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel minSize="30%">
-        {location.section === "bytes" ? <Bytes file={file} /> : error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button></div> : !analysis ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : location.section === "overview" ? <Info info={analysis.info} /> : item ? <Detail key={`${kind}:${location.section}:${item.id}`} file={file} analysis={analysis} item={item} location={location} navigate={navigate} busy={busy} extract={extract} /> : <div className="p-4 text-xs text-muted-foreground">{t(`file_section_${location.section}`)} · {items.length}</div>}
+        {error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button>{section === "bytes" && <Bytes file={file} />}</div> : !analysis ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : <AnalysisTabs tabs={tabs} active={active} label={(tab) => (tab.section === "findings" ? "Finding · " : "") + (itemAt(tab)?.name || (tab.item ? `${tab.section} #${tab.item}` : t(`file_section_${tab.section}`)))} select={navigate} close={(tab) => update(dismiss(state, tab))}>{(tab) => {
+          const item = itemAt(tab);
+          return tab.section === "overview" ? <div className="h-full overflow-auto"><Info info={analysis.info} /></div> : tab.section === "bytes" ? <Bytes file={file} /> : item ? <Detail file={file} analysis={analysis} item={item} location={tab} navigate={navigate} busy={busy} extract={extract} /> : <p className="p-3 text-xs text-muted-foreground">Item no longer available</p>;
+        }}</AnalysisTabs>}
+
       </ResizablePanel>
     </ResizablePanelGroup>
   </div>;
@@ -151,9 +155,10 @@ function Detail({ file, analysis, item, location, navigate, extract, busy }: { f
   const mode = location.mode ?? "disassembly";
   const finding = location.section === "findings" ? item as Finding : undefined;
   const referenceItem = finding ? analysis.lists.strings?.find((value) => value.id === finding.source.item) ?? item : item;
-  const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item), enabled: location.section === "functions" && mode !== "graph", gcTime: 0 });
-  const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0 });
-  const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(referenceItem, finding ? "strings" : location.section), enabled: ["functions", "strings", "findings"].includes(location.section), gcTime: 0 });
+  const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item), enabled: location.section === "functions" && mode !== "graph", gcTime: 0, staleTime: Infinity });
+  const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0, staleTime: Infinity });
+  const edges = useMemo(() => graph.data?.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" })) ?? [], [graph.data]);
+  const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(referenceItem, finding ? "strings" : location.section), enabled: ["functions", "strings", "findings"].includes(location.section), gcTime: 0, staleTime: Infinity });
   const text = location.section === "functions" ? plain(code.data ?? "") : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
   const references = <div className="flex max-h-64 shrink-0 flex-col border-t"><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} · {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}<div className="overflow-auto">{refs.data?.map((ref, i) => <button type="button" key={`${ref.id}:${i}`} className="block w-full truncate px-3 py-1.5 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: ref.id })}>{ref.address === undefined ? "" : `${address(ref.address)}  `}{ref.name || `function ${ref.id}`}</button>)}</div></div>;
   return <div className="flex h-full min-h-0 flex-col">
@@ -164,7 +169,7 @@ function Detail({ file, analysis, item, location, navigate, extract, busy }: { f
     {location.section === "functions" && <div className="flex shrink-0 gap-1 border-b px-2 py-1">{(["disassembly", ...(analysis.decompile ? ["decompiled"] : []), ...(analysis.graph ? ["graph"] : [])] as Mode[]).map((value) => <button key={value} type="button" aria-pressed={mode === value} onClick={() => navigate({ ...location, mode: value })} className={`rounded px-2 py-1 text-xs ${mode === value ? "bg-accent" : "text-muted-foreground hover:text-foreground"}`}>{t(`file_mode_${value}`)}</button>)}</div>}
     <div className="min-h-0 flex-1 overflow-auto">
       {finding && <div className="space-y-2 border-b p-3 text-xs"><span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{finding.category} · candidate</span><p>{finding.reason}</p><Button size="sm" variant="ghost" onClick={() => navigate(finding.source)}>Source string #{finding.source.item}</Button></div>}
-      {location.section === "contents" ? <div className="flex items-center gap-4 p-4"><span className="text-xs text-muted-foreground">{item.detail}</span><Button disabled={busy} size="sm" variant="outline" onClick={() => void extract(item)}>{t("open")}</Button></div> : mode === "graph" && location.section === "functions" ? graph.isLoading ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-sm text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={graph.data.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" }))} fnName={item.name} /> : <p className="p-4 text-xs">{t("no_results")}</p> : code.isLoading && location.section === "functions" ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : code.error && location.section === "functions" ? <p role="alert" className="p-4 text-sm text-destructive">{code.error.message}</p> : location.section === "functions" ? <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} /> : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
+      {location.section === "contents" ? <div className="flex items-center gap-4 p-4"><span className="text-xs text-muted-foreground">{item.detail}</span><Button disabled={busy} size="sm" variant="outline" onClick={() => void extract(item)}>{t("open")}</Button></div> : mode === "graph" && location.section === "functions" ? graph.isLoading ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-sm text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={edges} fnName={item.name} /> : <p className="p-4 text-xs">{t("no_results")}</p> : code.isLoading && location.section === "functions" ? <Loader2 className="m-4 h-4 w-4 animate-spin" /> : code.error && location.section === "functions" ? <p role="alert" className="p-4 text-sm text-destructive">{code.error.message}</p> : location.section === "functions" ? <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} /> : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
       {(location.section === "strings" || finding) && <>{references}<RuntimeEvidence file={file} value={text} location={location} /></>}
       {item.members?.map((member) => <button type="button" key={member.id} className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: member.id })}>{member.name}</button>)}
     </div>

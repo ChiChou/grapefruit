@@ -2,7 +2,7 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import "fake-indexeddb/auto";
-import { detect, initial, visit, bookmark } from "../src/lib/analysis/model.ts";
+import { detect, initial, visit, bookmark, documents, dismiss } from "../src/lib/analysis/model.ts";
 import { archive } from "../src/lib/analysis/archive.ts";
 import { client } from "../src/lib/analysis/worker.ts";
 import * as store from "../src/lib/analysis/store.ts";
@@ -155,4 +155,20 @@ it("isolates worker request state and rejects pending work on close or crash", a
   const failure = assert.rejects(crashing, /crash/);
   a.onerror!({ message: "crash" }); await failure;
   await assert.rejects(first.call({ type: "cmd" }), /closed/);
+});
+
+it("keeps distinct analysis tabs, reuses reference targets, and closes to a neighboring context", () => {
+  let state = visit(initial(), { section: "strings", item: "2" });
+  state = visit(state, { section: "functions", item: "0", mode: "decompiled" });
+  state = visit(state, { section: "functions", item: "1" });
+  state = visit(state, { section: "functions", item: "0" });
+  assert.equal(documents(state).length, 3);
+  assert.equal(documents(JSON.parse(JSON.stringify(state))).length, 3);
+  state = dismiss(state, { section: "functions", item: "0" });
+  assert.deepEqual(state.history[state.cursor], { section: "strings", item: "2" });
+  assert.equal(documents(state).length, 2);
+  assert.deepEqual(dismiss(state, { section: "overview" }), state);
+  const legacy = { history: [{ section: "functions" as const, item: "5" }], cursor: 0, bookmarks: [] };
+  assert.equal(documents(legacy).length, 1);
+  assert.equal(documents(visit(legacy, { section: "strings", item: "7" })).length, 2);
 });
