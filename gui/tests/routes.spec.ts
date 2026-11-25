@@ -30,7 +30,10 @@ test.beforeEach(async ({ page }) => {
   let preference = Buffer.from([0, 1, 2, 3]);
   const values: Record<string, { type: string; readable: string; value: string | number }> = { Rating: { type: "number", readable: "100", value: 100 }, Greeting: { type: "string", readable: "hello", value: "hello" } };
   const active = new Set<string>();
-  const catalogFixture = catalog([{ id: "group/network", children: ["nsurl", "flutter", "absent"].map((id) => ({ id, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => id !== "absent" } })) }]);
+  const catalogFixture = catalog([
+    { id: "sqlite", children: ["sqlite3_open", "sqlite3_open_v2", "sqlite3_prepare_v2", "absent"].map((name) => { const id = `sqlite/${name}`; return { id, label: name, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => name !== "absent" } }; }) },
+    ...["nsurl", "flutter"].map((id) => ({ id, capture: true, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => true } })),
+  ]);
   let trace: Record<string, unknown> | null = null;
   const http = createServer();
   io = new Server(http, { transports: ["polling"], pingInterval: 5000 });
@@ -66,7 +69,7 @@ test.beforeEach(async ({ page }) => {
         key === "symbol.modules" ? modules :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
         key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
-        key === "pins.tree" ? catalogFixture.tree() :
+        key === "pins.tree" || key === "pins.refresh" ? catalogFixture.tree() :
         key === "pins.list" ? ["nsurl", "flutter"].map((id) => ({ id, active: active.has(id), available: true })) :
         key === "pins.available" ? true :
         key === "pins.active" ? active.has(args[0]) :
@@ -335,7 +338,8 @@ test("capture events continue away from their route and global controls stay acc
   await expect(hooks.getByRole("switch")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await tool(page, "Hook Templates");
-  await page.getByRole("checkbox", { name: "NSURL", exact: true }).click();
+  await page.getByRole("button", { name: "Expand SQLite", exact: true }).click();
+  await page.getByRole("checkbox", { name: "sqlite3_open", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await tool(page, "Home");
@@ -676,22 +680,23 @@ for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls
   await tool(page, "Hook Templates");
   const panel = page.getByRole("complementary", { name: "Hook Templates", exact: true });
   await expect(panel.getByRole("textbox")).toHaveCount(0);
-  const group = panel.getByRole("checkbox", { name: "Network", exact: true });
-  await panel.getByRole("checkbox", { name: "NSURL", exact: true }).click();
+  const group = panel.getByRole("checkbox", { name: "SQLite", exact: true });
+  await panel.getByRole("button", { name: "Expand SQLite", exact: true }).click();
+  await panel.getByRole("checkbox", { name: "sqlite3_open", exact: true }).click();
   await expect(group).toHaveAttribute("aria-checked", "mixed");
   await group.click();
   await expect(group).toBeChecked();
   await expect(panel.getByRole("checkbox", { name: "absent", exact: true })).toBeDisabled();
-  await page.getByRole("button", { name: "Hooks · 2", exact: true }).click();
+  await page.getByRole("button", { name: "Hooks · 3", exact: true }).click();
   const popup = page.getByRole("dialog", { name: "Hooks", exact: true });
   await expect(popup.getByText("Network", { exact: true })).toHaveCount(0);
   await expect(popup.getByText("absent", { exact: true })).toHaveCount(0);
-  await popup.getByRole("button", { name: "Stop NSURL", exact: true }).click();
+  await popup.getByRole("button", { name: "Stop sqlite3_open", exact: true }).click();
   await expect(group).toHaveAttribute("aria-checked", "mixed");
   await page.screenshot({ path: info.outputPath("hooks-desktop.png") });
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1024, height: 768 });
-  const row = panel.getByRole("treeitem", { name: "Network", exact: true });
+  const row = panel.getByRole("treeitem", { name: "SQLite", exact: true });
   await row.focus(); await row.press("ArrowLeft");
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await row.press("ArrowRight"); await row.press("Space");

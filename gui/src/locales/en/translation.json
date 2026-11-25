@@ -908,12 +908,6 @@
   "hook_pendingintent": "Pending Intents",
   "hook_sslpinning": "TLS Pinning Bypass",
   "hook_webview": "WebView",
-  "hook_group/storage": "Storage",
-  "hook_group/network": "Network",
-  "hook_group/runtime": "Runtime",
-  "hook_group/security": "Cryptography",
-  "hook_group/overrides": "Overrides",
-  "hook_group/ipc": "IPC",
   "hook_privacy/microphone": "Microphone",
   "hook_privacy/camera": "Camera",
   "hook_privacy/photos": "Photos",
@@ -940,5 +934,8 @@
   "keychain_kind_cert": "Certificate",
   "keychain_kind_id": "Identity",
   "keychain_search": "Search name, account or access group",
-  "keychain_all_protection": "All protection levels"
+  "keychain_all_protection": "All protection levels",
+  "hook_firebase": "Firebase",
+  "expand": "Expand",
+  "collapse": "Collapse"
 }

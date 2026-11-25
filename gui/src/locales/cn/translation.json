@@ -900,12 +900,6 @@
   "hook_pendingintent": "PendingIntent",
   "hook_sslpinning": "TLS 证书锁定绕过",
   "hook_webview": "WebView",
-  "hook_group/storage": "存储",
-  "hook_group/network": "网络",
-  "hook_group/runtime": "运行时",
-  "hook_group/security": "密码学",
-  "hook_group/overrides": "行为替换",
-  "hook_group/ipc": "进程通信",
   "hook_privacy/microphone": "麦克风",
   "hook_privacy/camera": "相机",
   "hook_privacy/photos": "照片",
@@ -932,5 +926,8 @@
   "keychain_kind_cert": "证书",
   "keychain_kind_id": "身份",
   "keychain_search": "搜索名称、账户或访问组",
-  "keychain_all_protection": "全部保护级别"
+  "keychain_all_protection": "全部保护级别",
+  "hook_firebase": "Firebase",
+  "expand": "展开",
+  "collapse": "折叠"
 }
