@@ -266,7 +266,7 @@
   "hook_results": "Hook Results",
   "hook_no_results": "No hook results yet. Enable a hook group to start capturing.",
   "crypto_results": "Crypto",
-  "crypto_monitor": "Crypto Monitor",
+  "crypto_monitor": "Cryptography Monitor",
   "crypto_no_results": "No crypto logs yet.",
   "crypto_hash": "Hash",
   "crypto_detail_tab": "Detail",
