@@ -33,7 +33,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
       const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name || `function ${f.id}`, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
       const strings = data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind }));
       const refs = index(functions, strings, data.xrefs);
-      const disassemble = (item: Item) => rpc.call<string>({ type: "disassemble", funcId: Number(item.id) });
+      const disassemble = async (item: Item) => (await rpc.call<string>({ type: "disassemble", funcId: Number(item.id) })).split("\n").filter((line) => !/^\s*(?:@ offset |Bytecode listing|={3,})/.test(line)).join("\n").trim();
       return {
         language: "javascript",
         info: { format: "Hermes", ...data.info },

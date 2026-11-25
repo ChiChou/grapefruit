@@ -978,7 +978,7 @@ test("bundle findings connect to exact endpoint traffic and registered runtime m
   await tool(page, "React Native");
   await page.getByRole("tab", { name: "Bundles · 0", exact: true }).click();
   await page.getByRole("button", { name: "Analyze current bundle", exact: true }).click();
-  await page.getByRole("button", { name: "Findings1", exact: true }).click();
+  await page.getByRole("button", { name: "Findings 1", exact: true }).click();
   await page.getByRole("button", { name: new RegExp(`0x.*${endpoint.replaceAll(".", "\\.")}$`) }).click();
   await page.getByRole("button", { name: "Find matches", exact: true }).click();
   await expect(page.getByText("1 endpoint matches", { exact: true })).toBeVisible();
@@ -988,7 +988,7 @@ test("bundle findings connect to exact endpoint traffic and registered runtime m
   await expect(page.getByRole("cell", { name: `${endpoint}0`, exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^main.jsbundle · #/ }).click();
   await expect(page.getByText("endpoint · candidate", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Strings4", exact: true }).click();
+  await page.getByRole("button", { name: "Strings 4", exact: true }).click();
   await page.getByRole("button", { name: /0x.* FixtureStorage$/ }).click();
   await page.getByRole("button", { name: "Find matches", exact: true }).click();
   await page.getByRole("region", { name: "Runtime evidence" }).getByRole("button", { name: "FixtureStorage", exact: true }).click();
