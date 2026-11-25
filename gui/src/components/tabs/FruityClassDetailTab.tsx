@@ -197,17 +197,15 @@ export function FruityClassDetailTab({
       );
       const successCount = result.hooked.length;
       const errorCount = Object.keys(result.errors).length;
-      if (errorCount > 0) {
-        for (const [sel, msg] of Object.entries(result.errors)) {
-          console.error(`Failed to hook ${sel}:`, msg);
-        }
-      }
+      if (errorCount > 0) toast.error(t("hook_failed"), { description: Object.entries(result.errors).map(([sel, message]) => `${sel}: ${message}`).join("\n") });
       if (successCount > 0) {
         control("hooks");
         toast.success(t("hook_added_count", { count: successCount }));
         window.dispatchEvent(new CustomEvent("hooks:refresh"));
-        setSelectedMethods(new Set());
+        setSelectedMethods((previous) => new Set([...previous].filter((method) => !result.hooked.includes(method))));
       }
+    } catch (error) {
+      toast.error(t("hook_failed"), { description: String(error) });
     } finally {
       setIsHooking(false);
     }
@@ -261,7 +259,7 @@ export function FruityClassDetailTab({
       <div className="flex-1 flex gap-4 min-h-0">
         {/* Left: Methods */}
         <section className="flex-1 flex flex-col min-w-0">
-          <div className="flex items-center gap-2 mb-1 px-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 mb-1 px-2">
             <Checkbox
               checked={
                 displayedMethods.length > 0 &&
@@ -278,7 +276,7 @@ export function FruityClassDetailTab({
                 {selectedCount} {t("selected")}
               </span>
             )}
-            <div className="relative w-48 shrink-0">
+            <div className="relative min-w-32 flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 data-search
@@ -289,32 +287,6 @@ export function FruityClassDetailTab({
               />
             </div>
             <div className="flex-1" />
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleBatchHook}
-              disabled={
-                status !== Status.Ready || selectedCount === 0 || isHooking
-              }
-              className="h-7 w-7"
-              title={t("hook_add")}
-            >
-              {isHooking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Anchor className="h-3.5 w-3.5" />
-              )}
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={handleBatchGenerateCode}
-              disabled={selectedCount === 0}
-              className="h-7 w-7"
-              title={t("hook_generate_code")}
-            >
-              <Code className="h-3.5 w-3.5" />
-            </Button>
             <label className="flex items-center gap-1.5 text-xs cursor-pointer">
               <Switch
                 checked={showInherited}
@@ -389,6 +361,12 @@ export function FruityClassDetailTab({
               {t("no_results")}
             </div>
           )}
+          {selectedCount > 0 && <div role="toolbar" aria-label="Selected methods" className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/30 px-2 py-1.5">
+            <span className="mr-auto text-xs text-muted-foreground">{t("selected_count", { count: selectedCount })}</span>
+            <Button size="sm" variant="ghost" disabled={isHooking} onClick={() => setSelectedMethods(new Set())}>Clear selection</Button>
+            <Button size="sm" variant="ghost" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_generate_code")}</Button>
+            <Button size="sm" variant="secondary" disabled={status !== Status.Ready || isHooking} onClick={() => void handleBatchHook()}>{isHooking ? <Loader2 className="size-3.5 animate-spin" /> : <Anchor className="size-3.5" />}{t("hook_add")} ({selectedCount})</Button>
+          </div>}
           <div className="flex items-center gap-2 px-2 py-1.5 border-t">
             <Button
               variant="outline"
@@ -404,7 +382,7 @@ export function FruityClassDetailTab({
 
         {/* Right: Protocols & Ivars */}
         {(classInfo.protocols.length > 0 || ivarEntries.length > 0) && (
-          <aside className="w-64 shrink-0 flex flex-col gap-3 overflow-y-auto">
+          <aside className="w-48 max-w-[30%] shrink-0 flex flex-col gap-3 overflow-y-auto">
             {classInfo.protocols.length > 0 && (
               <section>
                 <h3 className="text-xs font-medium text-muted-foreground mb-1">

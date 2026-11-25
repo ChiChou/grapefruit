@@ -82,6 +82,8 @@ test.beforeEach(async ({ page }) => {
         key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true, NSCameraUsageDescription: "Scan a test code" } } :
         key === "symbol.modules" ? modules :
         key === "classdump.classesForModule" ? Array.from({ length: 12000 }, (_, i) => `UIFixtureClass${String(i).padStart(5, "0")}`) :
+        key === "classdump.inspect" ? { name: args[0], proto: [], module: "/app/Fixture", protocols: [], ivars: [], properties: {}, ownMethods: ["- first", "- second"], methods: ["- first", "- second"].map((name) => ({ name, types: "v16@0:8", impl: "0x1000" })) } :
+        key === "objc.batchSwizzle" ? { hooked: [args[1][0]], errors: Object.fromEntries(args[1].slice(1).map((name: string) => [name, "Fixture failure"])) } :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
         key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
         key === "pins.tree" || key === "pins.refresh" ? catalogFixture.tree() :
@@ -1039,4 +1041,22 @@ test("command palette reaches global popovers without adding documents", async (
     await expect(page.locator(".dv-tab")).toHaveCount(1);
     await page.keyboard.press("Escape");
   }
+});
+
+test("ObjC selections expose batch actions and preserve failed methods for retry", async ({ page }, info) => {
+  await page.goto(`${base}/classes/detail?className=Fixture`);
+  await page.getByRole("checkbox", { name: "Select - first", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Select - second", exact: true }).check();
+  const actions = page.getByRole("toolbar", { name: "Selected methods" });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(actions.getByRole("button", { name: "Generate Code", exact: true })).toBeInViewport();
+  await expect(actions.getByRole("button", { name: "Hook (2)", exact: true })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("objc-selection-ipad.png") });
+  await actions.getByRole("button", { name: "Hook (2)", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("checkbox", { name: "Select - first", exact: true })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Select - second", exact: true })).toBeChecked();
+  expect(requests.find((request) => request.key === "objc.batchSwizzle")?.args).toEqual(["Fixture", ["- first", "- second"]]);
+  await actions.getByRole("button", { name: "Clear selection", exact: true }).click();
+  await expect(actions).toHaveCount(0);
 });
