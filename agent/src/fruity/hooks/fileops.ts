@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "./target.js";
 import { bt } from "@/common/hooks/context.js";
 
 // Open flags
@@ -34,7 +36,7 @@ function q(s: string | null | undefined): string {
  * Excludes write and fcntl as they are too verbose
  */
 export function monitor() {
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
   const kernel = Process.findModuleByName("libsystem_kernel.dylib");
   if (!kernel) return [];
 
@@ -42,7 +44,7 @@ export function monitor() {
   const openPtr = kernel.findExportByName("open");
   if (openPtr) {
     hooks.push(
-      Interceptor.attach(openPtr, {
+      target("open", openPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
           this.flags = args[1].toInt32();
@@ -70,7 +72,7 @@ export function monitor() {
   const openatPtr = kernel.findExportByName("openat");
   if (openatPtr) {
     hooks.push(
-      Interceptor.attach(openatPtr, {
+      target("openat", openatPtr, {
         onEnter(args) {
           this.path = args[1].readUtf8String();
           this.flags = args[2].toInt32();
@@ -98,7 +100,7 @@ export function monitor() {
   const unlinkPtr = kernel.findExportByName("unlink");
   if (unlinkPtr) {
     hooks.push(
-      Interceptor.attach(unlinkPtr, {
+      target("unlink", unlinkPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -122,7 +124,7 @@ export function monitor() {
   const unlinkatPtr = kernel.findExportByName("unlinkat");
   if (unlinkatPtr) {
     hooks.push(
-      Interceptor.attach(unlinkatPtr, {
+      target("unlinkat", unlinkatPtr, {
         onEnter(args) {
           this.path = args[1].readUtf8String();
         },
@@ -146,7 +148,7 @@ export function monitor() {
   const rmdirPtr = kernel.findExportByName("rmdir");
   if (rmdirPtr) {
     hooks.push(
-      Interceptor.attach(rmdirPtr, {
+      target("rmdir", rmdirPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -170,7 +172,7 @@ export function monitor() {
   const statPtr = kernel.findExportByName("stat");
   if (statPtr) {
     hooks.push(
-      Interceptor.attach(statPtr, {
+      target("stat", statPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -194,7 +196,7 @@ export function monitor() {
   const stat64Ptr = kernel.findExportByName("stat64");
   if (stat64Ptr) {
     hooks.push(
-      Interceptor.attach(stat64Ptr, {
+      target("stat64", stat64Ptr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -218,7 +220,7 @@ export function monitor() {
   const lstatPtr = kernel.findExportByName("lstat");
   if (lstatPtr) {
     hooks.push(
-      Interceptor.attach(lstatPtr, {
+      target("lstat", lstatPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -242,7 +244,7 @@ export function monitor() {
   const lstat64Ptr = kernel.findExportByName("lstat64");
   if (lstat64Ptr) {
     hooks.push(
-      Interceptor.attach(lstat64Ptr, {
+      target("lstat64", lstat64Ptr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
         },
@@ -266,7 +268,7 @@ export function monitor() {
   const accessPtr = kernel.findExportByName("access");
   if (accessPtr) {
     hooks.push(
-      Interceptor.attach(accessPtr, {
+      target("access", accessPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
           this.mode = args[1].toInt32();
@@ -291,7 +293,7 @@ export function monitor() {
   const faccessatPtr = kernel.findExportByName("faccessat");
   if (faccessatPtr) {
     hooks.push(
-      Interceptor.attach(faccessatPtr, {
+      target("faccessat", faccessatPtr, {
         onEnter(args) {
           this.path = args[1].readUtf8String();
           this.mode = args[2].toInt32();
@@ -316,7 +318,7 @@ export function monitor() {
   const renamePtr = kernel.findExportByName("rename");
   if (renamePtr) {
     hooks.push(
-      Interceptor.attach(renamePtr, {
+      target("rename", renamePtr, {
         onEnter(args) {
           this.oldPath = args[0].readUtf8String();
           this.newPath = args[1].readUtf8String();
@@ -341,7 +343,7 @@ export function monitor() {
   const renameatPtr = kernel.findExportByName("renameat");
   if (renameatPtr) {
     hooks.push(
-      Interceptor.attach(renameatPtr, {
+      target("renameat", renameatPtr, {
         onEnter(args) {
           this.oldPath = args[1].readUtf8String();
           this.newPath = args[3].readUtf8String();
@@ -366,7 +368,7 @@ export function monitor() {
   const mkdirPtr = kernel.findExportByName("mkdir");
   if (mkdirPtr) {
     hooks.push(
-      Interceptor.attach(mkdirPtr, {
+      target("mkdir", mkdirPtr, {
         onEnter(args) {
           this.path = args[0].readUtf8String();
           this.mode = args[1].toInt32();
@@ -391,7 +393,7 @@ export function monitor() {
   const mkdiratPtr = kernel.findExportByName("mkdirat");
   if (mkdiratPtr) {
     hooks.push(
-      Interceptor.attach(mkdiratPtr, {
+      target("mkdirat", mkdiratPtr, {
         onEnter(args) {
           this.path = args[1].readUtf8String();
           this.mode = args[2].toInt32();
@@ -416,7 +418,7 @@ export function monitor() {
   const linkPtr = kernel.findExportByName("link");
   if (linkPtr) {
     hooks.push(
-      Interceptor.attach(linkPtr, {
+      target("link", linkPtr, {
         onEnter(args) {
           this.oldPath = args[0].readUtf8String();
           this.newPath = args[1].readUtf8String();
@@ -441,7 +443,7 @@ export function monitor() {
   const symlinkPtr = kernel.findExportByName("symlink");
   if (symlinkPtr) {
     hooks.push(
-      Interceptor.attach(symlinkPtr, {
+      target("symlink", symlinkPtr, {
         onEnter(args) {
           this.oldPath = args[0].readUtf8String();
           this.newPath = args[1].readUtf8String();

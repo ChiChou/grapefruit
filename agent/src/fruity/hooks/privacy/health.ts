@@ -1,9 +1,11 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg } from "./types.js";
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   if (!ObjC.available) return hooks;
 
@@ -15,7 +17,7 @@ export default function (): InvocationListener[] {
     const m = cls["- requestAuthorizationToShareTypes:readTypes:completion:"];
     if (m) {
       hooks.push(
-        Interceptor.attach(m.implementation, {
+        target(`-[${cls.$className} requestAuthorizationToShareTypes:readTypes:completion:]`, m.implementation, {
           onEnter() {
             send(privacyMsg("health",
               "-[HKHealthStore requestAuthorizationToShareTypes:readTypes:completion:]",
@@ -32,7 +34,7 @@ export default function (): InvocationListener[] {
     const m = cls["- executeQuery:"];
     if (m) {
       hooks.push(
-        Interceptor.attach(m.implementation, {
+        target(`-[${cls.$className} executeQuery:]`, m.implementation, {
           onEnter() {
             send(privacyMsg("health", "-[HKHealthStore executeQuery:]", "enter",
               "HKHealthStore.executeQuery()", bt(this.context)));
@@ -47,7 +49,7 @@ export default function (): InvocationListener[] {
     const m = cls["- saveObject:withCompletion:"];
     if (m) {
       hooks.push(
-        Interceptor.attach(m.implementation, {
+        target(`-[${cls.$className} saveObject:withCompletion:]`, m.implementation, {
           onEnter() {
             send(privacyMsg("health", "-[HKHealthStore saveObject:withCompletion:]", "enter",
               "HKHealthStore.saveObject()", bt(this.context)));

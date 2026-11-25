@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "./target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 
@@ -14,7 +16,7 @@ const LA_POLICIES: Record<number, string> = {
 export function bypass() {
   if (!ObjC.available) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
   const LAContext = ObjC.classes.LAContext;
   if (!LAContext) return [];
 
@@ -22,7 +24,7 @@ export function bypass() {
   const evaluatePolicy = LAContext["- evaluatePolicy:localizedReason:reply:"];
   if (evaluatePolicy) {
     hooks.push(
-      Interceptor.attach(evaluatePolicy.implementation, {
+      target("-[LAContext evaluatePolicy:localizedReason:reply:]", evaluatePolicy.implementation, {
         onEnter(args) {
           this.policy = args[2].toInt32();
           this.reason = new ObjC.Object(args[3]).toString();
@@ -60,7 +62,7 @@ export function bypass() {
   const canEvaluatePolicy = LAContext["- canEvaluatePolicy:error:"];
   if (canEvaluatePolicy) {
     hooks.push(
-      Interceptor.attach(canEvaluatePolicy.implementation, {
+      target("-[LAContext canEvaluatePolicy:error:]", canEvaluatePolicy.implementation, {
         onEnter(args) {
           this.policy = args[2].toInt32();
           // Clear the error pointer if provided
@@ -92,7 +94,7 @@ export function bypass() {
     LAContext["- evaluateAccessControl:operation:localizedReason:reply:"];
   if (evaluateAccessControl) {
     hooks.push(
-      Interceptor.attach(evaluateAccessControl.implementation, {
+      target("-[LAContext evaluateAccessControl:operation:localizedReason:reply:]", evaluateAccessControl.implementation, {
         onEnter(args) {
           this.reason = new ObjC.Object(args[4]).toString();
 

@@ -1,21 +1,25 @@
+import type { Definition } from "@/common/hooks/targets.js";
 import ObjC from "frida-objc-bridge";
 import { BaseMessage } from "@/common/hooks/context.js";
 
 function randomUUID(): string {
-  return ObjC.classes.NSUUID.UUIDString;
+  return ObjC.classes.NSUUID.UUID().UUIDString().toString();
 }
 
 // Generate fake IDs once per session
-const FAKE_IDFV = randomUUID();
-const FAKE_IDFA = randomUUID();
+let FAKE_IDFV: string;
+let FAKE_IDFA: string;
 
 /**
  * Spoof device identifiers (IDFV, IDFA) with random UUIDs
  */
-export function spoof() {
+function spoof(selected: string) {
   if (!ObjC.available) return [];
 
   const hooks: InvocationListener[] = [];
+
+  FAKE_IDFV ??= randomUUID();
+  FAKE_IDFA ??= randomUUID();
 
   // Log the fake IDs at startup
   send({
@@ -31,7 +35,7 @@ export function spoof() {
   const UIDevice = ObjC.classes.UIDevice;
   if (UIDevice) {
     const idfvGetter = UIDevice["- identifierForVendor"];
-    if (idfvGetter) {
+    if (idfvGetter && selected === "-[UIDevice identifierForVendor]") {
       hooks.push(
         Interceptor.attach(idfvGetter.implementation, {
           onLeave(retval) {
@@ -60,7 +64,7 @@ export function spoof() {
   const ASIdentifierManager = ObjC.classes.ASIdentifierManager;
   if (ASIdentifierManager) {
     const idfaGetter = ASIdentifierManager["- advertisingIdentifier"];
-    if (idfaGetter) {
+    if (idfaGetter && selected === "-[ASIdentifierManager advertisingIdentifier]") {
       hooks.push(
         Interceptor.attach(idfaGetter.implementation, {
           onLeave(retval) {
@@ -90,7 +94,7 @@ export function spoof() {
   const NSUUID = ObjC.classes.NSUUID;
   if (NSUUID) {
     const uuidStringGetter = NSUUID["- UUIDString"];
-    if (uuidStringGetter) {
+    if (uuidStringGetter && selected === "-[NSUUID UUIDString]") {
       // Track original IDFV/IDFA values to detect and replace them
       let originalIDFV: string | null = null;
       let originalIDFA: string | null = null;
@@ -143,4 +147,12 @@ export function spoof() {
   }
 
   return hooks;
+}
+
+export function targets(): Definition[] {
+  if (!ObjC.available) return [];
+  return [["UIDevice", "- identifierForVendor"], ["ASIdentifierManager", "- advertisingIdentifier"], ["NSUUID", "- UUIDString"]].filter(([cls, sel]) => ObjC.classes[cls]?.[sel]).map(([cls, sel]) => {
+    const label = `${sel[0]}[${cls} ${sel.slice(2)}]`;
+    return { id: label, label, install: () => spoof(label) };
+  });
 }

@@ -1,9 +1,11 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg } from "./types.js";
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   if (!ObjC.available) return hooks;
 
@@ -14,7 +16,7 @@ export default function (): InvocationListener[] {
       const m = cls["- scanForPeripheralsWithServices:options:"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} scanForPeripheralsWithServices:options:]`, m.implementation, {
             onEnter() {
               send(privacyMsg("bluetooth",
                 "-[CBCentralManager scanForPeripheralsWithServices:options:]",
@@ -34,7 +36,7 @@ export default function (): InvocationListener[] {
       const m = cls["- connectPeripheral:options:"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} connectPeripheral:options:]`, m.implementation, {
             onEnter() {
               send(privacyMsg("bluetooth",
                 "-[CBCentralManager connectPeripheral:options:]",
@@ -54,7 +56,7 @@ export default function (): InvocationListener[] {
       const m = cls["- startAdvertising:"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} startAdvertising:]`, m.implementation, {
             onEnter() {
               send(privacyMsg("bluetooth",
                 "-[CBPeripheralManager startAdvertising:]",

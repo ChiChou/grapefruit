@@ -1,15 +1,17 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "./target.js";
 import { BaseMessage, bt } from "@/common/hooks/context.js";
 
 export function open() {
   const sqlite = Process.findModuleByName("libsqlite3.dylib");
   if (!sqlite) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
 
-  const open = sqlite.getExportByName("sqlite3_open");
+  const open = sqlite.findExportByName("sqlite3_open");
   if (open) {
     hooks.push(
-      Interceptor.attach(open, {
+      target("sqlite3_open", open, {
         onEnter(args) {
           const filename = args[0].readUtf8String() || "unknown";
           send({
@@ -26,10 +28,10 @@ export function open() {
     );
   }
 
-  const open16 = sqlite.getExportByName("sqlite3_open16");
+  const open16 = sqlite.findExportByName("sqlite3_open16");
   if (open16) {
     hooks.push(
-      Interceptor.attach(open16, {
+      target("sqlite3_open16", open16, {
         onEnter(args) {
           const filename = args[0].readUtf16String() || "unknown";
           send({
@@ -46,10 +48,10 @@ export function open() {
     );
   }
 
-  const open_v2 = sqlite.getExportByName("sqlite3_open_v2");
+  const open_v2 = sqlite.findExportByName("sqlite3_open_v2");
   if (open_v2) {
     hooks.push(
-      Interceptor.attach(open_v2, {
+      target("sqlite3_open_v2", open_v2, {
         onEnter(args) {
           const filename = args[0].readUtf8String() || "unknown";
           send({
@@ -73,10 +75,10 @@ export function exec() {
   const sqlite = Process.findModuleByName("libsqlite3.dylib");
   if (!sqlite) return [];
 
-  const exec = sqlite.getExportByName("sqlite3_exec");
+  const exec = sqlite.findExportByName("sqlite3_exec");
   if (exec) {
     return [
-      Interceptor.attach(exec, {
+      target("sqlite3_exec", exec, {
         onEnter(args) {
           const sql = args[1].readUtf8String() || "unknown";
           send({
@@ -100,12 +102,12 @@ export function prepare() {
   const sqlite = Process.findModuleByName("libsqlite3.dylib");
   if (!sqlite) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
 
-  const prepare = sqlite.getExportByName("sqlite3_prepare");
+  const prepare = sqlite.findExportByName("sqlite3_prepare");
   if (prepare) {
     hooks.push(
-      Interceptor.attach(prepare, {
+      target("sqlite3_prepare", prepare, {
         onEnter(args) {
           const sql = args[1].readUtf8String() || "unknown";
           send({
@@ -122,10 +124,10 @@ export function prepare() {
     );
   }
 
-  const prepare_v2 = sqlite.getExportByName("sqlite3_prepare_v2");
+  const prepare_v2 = sqlite.findExportByName("sqlite3_prepare_v2");
   if (prepare_v2) {
     hooks.push(
-      Interceptor.attach(prepare_v2, {
+      target("sqlite3_prepare_v2", prepare_v2, {
         onEnter(args) {
           const sql = args[1].readUtf8String() || "unknown";
           send({
@@ -142,10 +144,10 @@ export function prepare() {
     );
   }
 
-  const prepare_v3 = sqlite.getExportByName("sqlite3_prepare_v3");
+  const prepare_v3 = sqlite.findExportByName("sqlite3_prepare_v3");
   if (prepare_v3) {
     hooks.push(
-      Interceptor.attach(prepare_v3, {
+      target("sqlite3_prepare_v3", prepare_v3, {
         onEnter(args) {
           const sql = args[1].readUtf8String() || "unknown";
           send({
@@ -171,9 +173,11 @@ export function bind() {
   const sqlite = Process.findModuleByName("libsqlite3.dylib");
   if (!sqlite) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
+  const sqlAddress = sqlite.findExportByName("sqlite3_sql");
+  if (!sqlAddress) return [];
   const sqlite3_sql = new NativeFunction(
-    sqlite.getExportByName("sqlite3_sql"),
+    sqlAddress,
     "pointer",
     ["pointer"],
   );
@@ -200,7 +204,7 @@ export function bind() {
     if (!func) continue;
 
     hooks.push(
-      Interceptor.attach(func, {
+      target(funcName, func, {
         onEnter(args) {
           this.stmtPtr = args[0];
           this.bindIndex = args[1].toInt32();

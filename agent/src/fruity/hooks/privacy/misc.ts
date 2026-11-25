@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg, type PrivacyCategory } from "./types.js";
@@ -7,14 +9,14 @@ function hookSimple(
   sel: string,
   category: PrivacyCategory,
   line: string,
-  hooks: InvocationListener[],
+  hooks: Target[],
 ) {
   try {
     const m = cls[sel];
     if (m) {
       const symbol = `${sel.startsWith("+") ? "" : "-"}[${cls.$className} ${sel.replace(/^[+-]\s*/, "")}]`;
       hooks.push(
-        Interceptor.attach(m.implementation, {
+        target(`${sel[0]}[${cls.$className} ${sel.slice(2)}]`, m.implementation, {
           onEnter() {
             send(privacyMsg(category, symbol, "enter", line, bt(this.context)));
           },
@@ -26,8 +28,8 @@ function hookSimple(
   }
 }
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   if (!ObjC.available) return hooks;
 

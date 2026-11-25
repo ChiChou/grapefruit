@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg } from "./types.js";
@@ -8,8 +10,8 @@ const MOTION_METHODS = [
   "startDeviceMotionUpdatesToQueue:withHandler:",
 ] as const;
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   if (!ObjC.available) return hooks;
 
@@ -24,7 +26,7 @@ export default function (): InvocationListener[] {
             const symbol = `-[CMMotionManager ${name}]`;
             const short = name.split("Updates")[0]!.replace("start", "");
             hooks.push(
-              Interceptor.attach(m.implementation, {
+              target(`-[${cls.$className} ${name}]`, m.implementation, {
                 onEnter() {
                   send(privacyMsg("motion_sensors", symbol, "enter",
                     `CMMotionManager.start${short}Updates()`, bt(this.context),
@@ -45,7 +47,7 @@ export default function (): InvocationListener[] {
       const m = cls["- startPedometerUpdatesFromDate:withHandler:"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} startPedometerUpdatesFromDate:withHandler:]`, m.implementation, {
             onEnter() {
               send(privacyMsg("motion_sensors",
                 "-[CMPedometer startPedometerUpdatesFromDate:withHandler:]",

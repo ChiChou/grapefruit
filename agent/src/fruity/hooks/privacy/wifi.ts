@@ -1,9 +1,11 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg } from "./types.js";
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   // CNCopyCurrentNetworkInfo (C function)
   try {
@@ -11,7 +13,7 @@ export default function (): InvocationListener[] {
     const addr = mod?.findExportByName("CNCopyCurrentNetworkInfo");
     if (addr) {
       hooks.push(
-        Interceptor.attach(addr, {
+        target("CNCopyCurrentNetworkInfo", addr, {
           onEnter() {
             send(privacyMsg("wifi", "CNCopyCurrentNetworkInfo", "enter",
               "CNCopyCurrentNetworkInfo()", bt(this.context)));
@@ -29,7 +31,7 @@ export default function (): InvocationListener[] {
         const m = cls["+ fetchCurrentWithCompletionHandler:"];
         if (m) {
           hooks.push(
-            Interceptor.attach(m.implementation, {
+            target(`+[${cls.$className} fetchCurrentWithCompletionHandler:]`, m.implementation, {
               onEnter() {
                 send(privacyMsg("wifi",
                   "+[NEHotspotNetwork fetchCurrentWithCompletionHandler:]",

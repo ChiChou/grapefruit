@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "./target.js";
 // this script is based on the article
 // https://kibty.town/blog/arc/
 
@@ -27,14 +29,14 @@ function formatQuery(q: QueryInfo) {
   );
 }
 
-function hookCollection(): InvocationListener[] {
+function hookCollection(): Target[] {
   const cls = ObjC.classes.FIRFirestore;
   if (!cls) return [];
   const method = cls["- collectionWithPath:"];
   if (!method) return [];
 
   return [
-    Interceptor.attach(method.implementation, {
+    target(`-[${cls.$className} collectionWithPath:]`, method.implementation, {
       onEnter(args) {
         const path = new ObjC.Object(args[2]).toString();
         queryStack.push({ type: "collection", path, whereClauses: [] });
@@ -43,14 +45,14 @@ function hookCollection(): InvocationListener[] {
   ];
 }
 
-function hookDocument(): InvocationListener[] {
+function hookDocument(): Target[] {
   const cls = ObjC.classes.FIRCollectionReference;
   if (!cls) return [];
   const method = cls["- documentWithPath:"];
   if (!method) return [];
 
   return [
-    Interceptor.attach(method.implementation, {
+    target(`-[${cls.$className} documentWithPath:]`, method.implementation, {
       onEnter(args) {
         const parent = new ObjC.Object(args[0]);
         const docPath = new ObjC.Object(args[2]).toString();
@@ -72,14 +74,14 @@ function hookDocument(): InvocationListener[] {
   ];
 }
 
-function hookWhere(): InvocationListener[] {
+function hookWhere(): Target[] {
   const cls = ObjC.classes.FIRQuery;
   if (!cls) return [];
   const method = cls["- queryWhereField:isEqualTo:"];
   if (!method) return [];
 
   return [
-    Interceptor.attach(method.implementation, {
+    target(`-[${cls.$className} queryWhereField:isEqualTo:]`, method.implementation, {
       onEnter(args) {
         const field = new ObjC.Object(args[2]).toString();
         const value = new ObjC.Object(args[3]).toString();
@@ -91,11 +93,11 @@ function hookWhere(): InvocationListener[] {
   ];
 }
 
-function hookExec(): InvocationListener[] {
+function hookExec(): Target[] {
   const cls = ObjC.classes.FIRQuery;
   if (!cls) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
   const selectors = [
     "- getDocuments",
     "- addSnapshotListener:",
@@ -110,7 +112,7 @@ function hookExec(): InvocationListener[] {
     if (!method) continue;
 
     hooks.push(
-      Interceptor.attach(method.implementation, {
+      target(`${sel[0]}[${cls.$className} ${sel.slice(2)}]`, method.implementation, {
         onEnter(args) {
           if (queryStack.length === 0) return;
           const q = queryStack.pop()!;
@@ -134,7 +136,7 @@ function hookExec(): InvocationListener[] {
 /**
  * Hook Firestore query operations: collection/doc lookups, where clauses, query execution
  */
-export function query(): InvocationListener[] {
+export function query(): Target[] {
   if (!ObjC.available) return [];
   return [
     ...hookCollection(),
@@ -147,10 +149,10 @@ export function query(): InvocationListener[] {
 /**
  * Hook Firestore document write operations: setData, updateData
  */
-export function write(): InvocationListener[] {
+export function write(): Target[] {
   if (!ObjC.available) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
   const FIRDocumentReference = ObjC.classes.FIRDocumentReference;
   if (!FIRDocumentReference) return [];
 
@@ -165,7 +167,7 @@ export function write(): InvocationListener[] {
     const method = FIRDocumentReference[m.sel];
     if (method) {
       hooks.push(
-        Interceptor.attach(method.implementation, {
+        target(`${m.sel[0]}[${FIRDocumentReference.$className} ${m.sel.slice(2)}]`, method.implementation, {
           onEnter(args) {
             const docRef = new ObjC.Object(args[0]);
             const data = new ObjC.Object(args[2]);

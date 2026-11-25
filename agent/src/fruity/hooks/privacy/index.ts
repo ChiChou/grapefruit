@@ -10,7 +10,7 @@ import hookBluetooth from "./bluetooth.js";
 import hookWifi from "./wifi.js";
 import hookMisc from "./misc.js";
 
-import { listeners } from "@/common/hooks/catalog.js";
+import { methods } from "@/common/hooks/targets.js";
 
 const modules = { microphone: hookMicrophone, camera: hookCamera, photos: hookPhotos, location: hookLocation, health: hookHealth, sensors: hookSensors, bluetooth: hookBluetooth, wifi: hookWifi, misc: hookMisc };
 
@@ -21,7 +21,7 @@ const classes: Record<string, string[]> = {
   misc: ["INFocusStatusCenter", "GKLocalPlayer", "HMHomeManager", "HMCharacteristic", "HMCameraStreamControl", "SACrashDetectionManager", "SAFallDetectionManager", "SRSensorReader"],
 };
 
-export const entries = Object.entries(modules).map(([id, install]) => ({
-  id: `privacy/${id}`,
-  entry: listeners(install, () => (ObjC.available && classes[id].some((name) => !!ObjC.classes[name])) || (id === "wifi" && !!Process.findModuleByName("SystemConfiguration")?.findExportByName("CNCopyCurrentNetworkInfo"))),
+export const entries = Object.entries(modules).map(([id, install]) => methods(`privacy/${id}`, () => {
+  const available = (ObjC.available && classes[id].some((name) => !!ObjC.classes[name])) || (id === "wifi" && !!Process.findModuleByName("SystemConfiguration")?.findExportByName("CNCopyCurrentNetworkInfo"));
+  return available ? install() : [];
 }));

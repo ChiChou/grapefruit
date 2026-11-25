@@ -1,9 +1,11 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "../target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 import { privacyMsg } from "./types.js";
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   if (!ObjC.available) return hooks;
 
@@ -14,7 +16,7 @@ export default function (): InvocationListener[] {
       const m = cls["- startRunning"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} startRunning]`, m.implementation, {
             onEnter() {
               send(
                 privacyMsg(
@@ -41,7 +43,7 @@ export default function (): InvocationListener[] {
       const m = cls["+ requestAccessForMediaType:completionHandler:"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`+[${cls.$className} requestAccessForMediaType:completionHandler:]`, m.implementation, {
             onEnter(args) {
               const mediaType = new ObjC.Object(args[2]).toString();
               if (mediaType === "vide") {
@@ -72,7 +74,7 @@ export default function (): InvocationListener[] {
       const m = cls["- takePicture"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} takePicture]`, m.implementation, {
             onEnter() {
               send(
                 privacyMsg(
@@ -99,7 +101,7 @@ export default function (): InvocationListener[] {
       const m = cls["- startVideoCapture"];
       if (m) {
         hooks.push(
-          Interceptor.attach(m.implementation, {
+          target(`-[${cls.$className} startVideoCapture]`, m.implementation, {
             onEnter() {
               send(
                 privacyMsg(

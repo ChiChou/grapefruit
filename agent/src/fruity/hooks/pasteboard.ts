@@ -1,3 +1,5 @@
+import type { Target } from "@/common/hooks/targets.js";
+import { target } from "./target.js";
 import ObjC from "frida-objc-bridge";
 import { bt } from "@/common/hooks/context.js";
 
@@ -21,7 +23,7 @@ const getPasteboardInfo = (
 export function monitor() {
   if (!ObjC.available) return [];
 
-  const hooks: InvocationListener[] = [];
+  const hooks: Target[] = [];
   const UIPasteboard = ObjC.classes.UIPasteboard;
   if (!UIPasteboard) return [];
 
@@ -29,7 +31,7 @@ export function monitor() {
   const stringGetter = UIPasteboard["- string"];
   if (stringGetter) {
     hooks.push(
-      Interceptor.attach(stringGetter.implementation, {
+      target("-[UIPasteboard string]", stringGetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
         },
@@ -75,7 +77,7 @@ export function monitor() {
   const stringsGetter = UIPasteboard["- strings"];
   if (stringsGetter) {
     hooks.push(
-      Interceptor.attach(stringsGetter.implementation, {
+      target("-[UIPasteboard strings]", stringsGetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
         },
@@ -105,7 +107,7 @@ export function monitor() {
   const stringSetter = UIPasteboard["- setString:"];
   if (stringSetter) {
     hooks.push(
-      Interceptor.attach(stringSetter.implementation, {
+      target("-[UIPasteboard setString:]", stringSetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
           this.content = null;
@@ -151,7 +153,7 @@ export function monitor() {
   const dataGetter = UIPasteboard["- dataForPasteboardType:"];
   if (dataGetter) {
     hooks.push(
-      Interceptor.attach(dataGetter.implementation, {
+      target("-[UIPasteboard dataForPasteboardType:]", dataGetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
           this.pbType = new ObjC.Object(args[2]).toString();
@@ -195,7 +197,7 @@ export function monitor() {
   const dataSetter = UIPasteboard["- setData:forPasteboardType:"];
   if (dataSetter) {
     hooks.push(
-      Interceptor.attach(dataSetter.implementation, {
+      target("-[UIPasteboard setData:forPasteboardType:]", dataSetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
           this.pbType = new ObjC.Object(args[3]).toString();
@@ -239,7 +241,7 @@ export function monitor() {
   const itemsSetter = UIPasteboard["- setItems:"];
   if (itemsSetter) {
     hooks.push(
-      Interceptor.attach(itemsSetter.implementation, {
+      target("-[UIPasteboard setItems:]", itemsSetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
         },
@@ -269,7 +271,7 @@ export function monitor() {
   const urlGetter = UIPasteboard["- URL"];
   if (urlGetter) {
     hooks.push(
-      Interceptor.attach(urlGetter.implementation, {
+      target("-[UIPasteboard URL]", urlGetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
         },
@@ -318,7 +320,7 @@ export function monitor() {
   const imageGetter = UIPasteboard["- image"];
   if (imageGetter) {
     hooks.push(
-      Interceptor.attach(imageGetter.implementation, {
+      target("-[UIPasteboard image]", imageGetter.implementation, {
         onEnter(args) {
           this.self = new ObjC.Object(args[0]);
         },
