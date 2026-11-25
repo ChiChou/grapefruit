@@ -3,7 +3,7 @@ import ObjC from "frida-objc-bridge";
 import { BaseMessage, bt } from "@/common/hooks/context.js";
 import { api } from "@/fruity/bridge/runtime.js";
 
-const hooked = new Map<string, Map<string, InvocationListener>>();
+const hooked = new Map<string, Map<string, InvocationListener | null>>();
 
 /**
  * Parse an ObjC method type encoding into per-argument "is object?" booleans.
@@ -87,7 +87,7 @@ export function swizzle(klassName: string, sel: string) {
     const methods = hooked.get(klassName);
     if (!methods) {
       hooked.set(klassName, new Map());
-    } else if (methods.has(sel)) {
+    } else if (methods.get(sel)) {
       return;
     }
   }
@@ -176,9 +176,7 @@ export function unswizzle(cls: string, sel: string) {
   if (!methods) return;
 
   const listener = methods.get(sel);
-  if (!listener) return;
-
-  listener.detach();
+  listener?.detach();
   methods.delete(sel);
 
   if (methods.size === 0) {
@@ -189,14 +187,26 @@ export function unswizzle(cls: string, sel: string) {
 /**
  * List all active ObjC hooks.
  */
-export function list(): Array<{ cls: string; sel: string }> {
-  const result: Array<{ cls: string; sel: string }> = [];
+export function list(includeDisabled = false): Array<{ cls: string; sel: string; active: boolean }> {
+  const result: Array<{ cls: string; sel: string; active: boolean }> = [];
 
   for (const [cls, methods] of hooked) {
-    for (const sel of methods.keys()) {
-      result.push({ cls, sel });
+    for (const [sel, listener] of methods) {
+      if (!includeDisabled && !listener) continue;
+      result.push({ cls, sel, active: !!listener });
     }
   }
 
   return result;
+}
+
+
+export function enable(cls: string, sel: string, enabled: boolean): void {
+  const methods = hooked.get(cls);
+  if (!methods?.has(sel)) throw new Error("Hook has not been added");
+  if (enabled) swizzle(cls, sel);
+  else {
+    methods.get(sel)?.detach();
+    methods.set(sel, null);
+  }
 }

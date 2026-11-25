@@ -23,6 +23,7 @@ export const list = () => templates.map((node) => node.id);
 export const status = () => Object.fromEntries(templates.map((node) => [node.id, registry.active(node.id)]));
 
 export interface UserHook {
+  active: boolean;
   type: "objc" | "native";
   module?: string | null;
   cls?: string;
@@ -31,7 +32,7 @@ export interface UserHook {
 }
 export function userHooks(): UserHook[] {
   return [
-    ...objc.list().map(({ cls, sel }) => ({ type: "objc" as const, cls, name: sel })),
-    ...native.list().map(({ module, name, sig }) => ({ type: "native" as const, module, name, sig })),
+    ...objc.list(true).map(({ cls, sel, active }) => ({ type: "objc" as const, cls, name: sel, active })),
+    ...native.list(true).map(({ module, name, sig, active }) => ({ type: "native" as const, module, name, sig, active })),
   ];
 }

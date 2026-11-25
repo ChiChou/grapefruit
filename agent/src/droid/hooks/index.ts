@@ -17,11 +17,12 @@ export const list = () => templates.map((node) => node.id);
 export const status = () => Object.fromEntries(templates.map((node) => [node.id, registry.active(node.id)]));
 
 export interface UserHook {
+  active: boolean;
   type: "native";
   module?: string | null;
   name: string;
   sig?: { args: string[]; returns: string };
 }
 export function userHooks(): UserHook[] {
-  return native.list().map(({ module, name, sig }) => ({ type: "native", module, name, sig }));
+  return native.list(true).map(({ module, name, sig, active }) => ({ type: "native", module, name, sig, active }));
 }

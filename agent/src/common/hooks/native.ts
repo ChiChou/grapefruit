@@ -8,7 +8,7 @@ export interface NativeHookSignature {
   returns: string;
 }
 
-const hooked = new Map<string | null, Map<string, InvocationListener>>();
+const hooked = new Map<string | null, Map<string, InvocationListener | null>>();
 const signatures = new Map<string | null, Map<string, NativeHookSignature>>();
 
 function formatArg(arg: NativePointer, type: string): string {
@@ -81,7 +81,7 @@ export function hook(
     const functions = hooked.get(module);
     if (!functions) {
       hooked.set(module, new Map());
-    } else if (functions.has(name)) {
+    } else if (functions.get(name)) {
       return;
     }
   }
@@ -93,6 +93,8 @@ export function hook(
 
   if (!addr)
     throw new Error(`Export ${name} not found${module ? ` in ${module}` : ""}`);
+
+  sig ??= signatures.get(module)?.get(name);
 
   // Store signature for snapshot/restore
   if (sig) {
@@ -153,9 +155,7 @@ export function unhook(module: string | null, name: string): void {
   if (!functions) return;
 
   const listener = functions.get(name);
-  if (!listener) return;
-
-  listener.detach();
+  listener?.detach();
   functions.delete(name);
 
   if (functions.size === 0) {
@@ -173,23 +173,37 @@ export function unhook(module: string | null, name: string): void {
 /**
  * List all active native hooks with optional signatures.
  */
-export function list(): Array<{
+export function list(includeDisabled = false): Array<{
+  active: boolean;
   module: string | null;
   name: string;
   sig?: NativeHookSignature;
 }> {
   const result: Array<{
+    active: boolean;
     module: string | null;
     name: string;
     sig?: NativeHookSignature;
   }> = [];
 
   for (const [module, functions] of hooked) {
-    for (const name of functions.keys()) {
+    for (const [name, listener] of functions) {
+      if (!includeDisabled && !listener) continue;
       const sig = signatures.get(module)?.get(name);
-      result.push({ module, name, sig });
+      result.push({ module, name, sig, active: !!listener });
     }
   }
 
   return result;
+}
+
+
+export function enable(module: string | null, name: string, enabled: boolean): void {
+  const functions = hooked.get(module);
+  if (!functions?.has(name)) throw new Error("Hook has not been added");
+  if (enabled) hook(module, name, signatures.get(module)?.get(name));
+  else {
+    functions.get(name)?.detach();
+    functions.set(name, null);
+  }
 }
