@@ -48,6 +48,7 @@ export function SnapshotActions({
   busy,
   refresh,
   children,
+  inline = false,
 }: {
   name: string;
   label?: string;
@@ -55,6 +56,7 @@ export function SnapshotActions({
   busy: boolean;
   refresh: () => unknown;
   children?: ReactNode;
+  inline?: boolean;
 }) {
   const { t } = useTranslation();
   const save = () => {
@@ -70,20 +72,22 @@ export function SnapshotActions({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 py-1">
+    <div className={inline ? "flex shrink-0 items-center gap-1" : "flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1"}>
       <Button
-        size="sm"
+        size={inline ? "icon-xs" : "sm"}
         variant="ghost"
+        aria-label={label ?? t("reload")}
+        title={label ?? t("reload")}
         data-action="refresh"
         disabled={busy}
         onClick={refresh}
       >
         <RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} />
-        {label ?? t("reload")}
+        {!inline && (label ?? t("reload"))}
       </Button>
       {children}
       <Button
-        size="icon-sm"
+        size={inline ? "icon-xs" : "icon-sm"}
         variant="ghost"
         className="ml-auto"
         disabled={!value}
@@ -120,7 +124,7 @@ export function ClassLink({ name }: { name: string }) {
   );
 }
 
-export function ReactInspector({ instance, module }: { instance: RNInstance; module?: string }) {
+export function ReactInspector({ instance, module, actions }: { instance: RNInstance; module?: string; actions?: ReactNode }) {
   const { t } = useTranslation();
   const { platform } = useSession();
   const [search, setSearch] = useState("");
@@ -161,6 +165,8 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />}
+        {path && <AnalyzeFile path={path} label="Analyze bundle" />}
+        {actions}
       </SnapshotActions>
       <Issues error={query.error} issues={query.data?.issues} />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-b px-3 py-2 text-xs">
@@ -175,7 +181,6 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
           {query.data?.bundle ?? "—"}
         </dd>
       </dl>
-      {path && <div className="flex min-h-9 shrink-0 items-center border-b px-2"><AnalyzeFile path={path} label="Analyze bundle" /></div>}
       <div className="flex min-h-0 flex-1">
         {!module && <div className="w-[45%] min-w-56 overflow-auto border-r">
           <Table>
@@ -227,14 +232,13 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
           <Issues error={methods.error} />
           {className ? (
             <>
-              <div className="flex min-h-9 items-center border-b px-3">
+              <div className="flex min-h-9 flex-wrap items-center gap-2 border-b px-3 py-1">
                 <ClassLink name={className} />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1 text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                 {platform === "droid"
                   ? "@ReactMethod"
-                  : t("runtime_native_methods")} · {visibleMethods.length}
-                <Input data-search className="ml-auto h-7 max-w-sm text-xs" aria-label="Search native methods" placeholder="Search native methods" value={methodSearch} onChange={(event) => setMethodSearch(event.target.value)} />
+                  : t("runtime_native_methods")} · {visibleMethods.length}</span>
+                <Input data-search className="ml-auto h-7 min-w-24 max-w-sm flex-1 text-xs" aria-label="Search native methods" placeholder="Search native methods" value={methodSearch} onChange={(event) => setMethodSearch(event.target.value)} />
               </div>
               {methods.isFetching ? (
                 <p className="p-3 text-xs">{t("loading")}</p>
