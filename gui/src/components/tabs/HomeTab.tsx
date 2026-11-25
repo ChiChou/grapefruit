@@ -47,8 +47,8 @@ export function HomeTab() {
     { label: "home_runtime", items: features.filter((f) => runtime.has(f.component)) },
   ];
   return (
-    <div className="h-full overflow-auto p-4">
-      <div className="max-w-6xl @container">
+    <div className="flex h-full flex-col overflow-auto p-4">
+      <div className="m-auto w-full max-w-6xl shrink-0 @container">
       <header className="mb-5 space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-all font-mono text-sm font-medium">{bundle || `PID ${pid ?? "—"}`}</h1>
