@@ -37,6 +37,7 @@ export interface Il2CppMethodInfo {
   returnType: string;
   parameters: { name: string; typeName: string }[];
   rva: string;
+  address: string;
   isStatic: boolean;
   isGeneric: boolean;
   modifier: string | undefined;
@@ -76,14 +77,8 @@ export interface Il2CppRuntimeInfo {
   gc: Il2CppGCStats;
 }
 
-let ready = false;
-
-function withIl2Cpp<T>(block: () => T): T | Promise<T> {
-  if (ready) return block();
-  return Il2Cpp.perform(() => {
-    ready = true;
-    return block();
-  });
+function withIl2Cpp<T>(block: () => T): Promise<T> {
+  return Il2Cpp.perform(block);
 }
 
 function findImage(assemblyName: string): Il2Cpp.Image {
@@ -134,6 +129,7 @@ function serializeMethod(m: Il2Cpp.Method): Il2CppMethodInfo {
       name: p.name,
       typeName: p.type.name,
     })),
+    address: m.virtualAddress.toString(),
     rva: m.virtualAddress.isNull()
       ? ""
       : `0x${m.relativeVirtualAddress.toString(16).padStart(8, "0")}`,
@@ -274,5 +270,79 @@ export function threads() {
       managedId: t.managedId,
       isFinalizer: t.isFinalizer,
     }));
+  });
+}
+
+export interface FieldValue {
+  name: string;
+  type: string;
+  value: string | null;
+  error?: string;
+}
+
+export function statics(assemblyName: string, fullName: string) {
+  return withIl2Cpp((): FieldValue[] => {
+    const klass = findClass(assemblyName, fullName);
+    return klass.fields
+      .filter((field) => field.isStatic || field.isLiteral)
+      .map((field) => {
+        const result: FieldValue = {
+          name: field.name,
+          type: field.type.name,
+          value: null,
+        };
+        try {
+          if (field.isThreadStatic)
+            throw new Error(
+              "Thread-local field; select its owning thread in a script",
+            );
+          const value = field.value;
+          if (value === null) result.value = "null";
+          else if (value instanceof Il2Cpp.String) {
+            result.value = value.isNull()
+              ? "null"
+              : JSON.stringify(value.content?.slice(0, 4096));
+          } else if (
+            value instanceof Il2Cpp.Object ||
+            value instanceof Il2Cpp.Array ||
+            value instanceof Il2Cpp.ValueType
+          ) {
+            result.value = value.handle.toString();
+          } else result.value = String(value);
+        } catch (error) {
+          result.error = String(error);
+        }
+        return result;
+      });
+  });
+}
+
+export function instances(assemblyName: string, fullName: string, limit = 128) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 512)
+    throw new Error("Limit must be between 1 and 512");
+  return withIl2Cpp(() => {
+    const klass = findClass(assemblyName, fullName);
+    const snapshot = Il2Cpp.MemorySnapshot.capture();
+    try {
+      const objects: { address: string; className: string }[] = [];
+      let total = 0;
+      for (const object of snapshot.objects) {
+        if (!klass.isAssignableFrom(object.class)) continue;
+        total++;
+        if (objects.length < limit)
+          objects.push({
+            address: object.handle.toString(),
+            className: object.class.fullName,
+          });
+      }
+      return {
+        objects,
+        total,
+        truncated: total > limit,
+        capturedAt: Date.now(),
+      };
+    } finally {
+      snapshot.free();
+    }
   });
 }
