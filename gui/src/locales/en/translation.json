@@ -877,5 +877,10 @@
   "documents": "Documents",
   "hex_unsaved": "Commit or discard the edited bytes before closing this tab.",
   "suspended": "Suspended",
-  "inactive": "Inactive"
+  "inactive": "Inactive",
+  "package_directory": "Package directory",
+  "app_summary": "App summary",
+  "supported_languages": "Languages",
+  "build_number": "Build",
+  "development_language": "Development language"
 }

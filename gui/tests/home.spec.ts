@@ -1,5 +1,24 @@
 import { test, expect } from "@playwright/test";
 
+test("Home centers its welcome content and remains scrollable on an iPad", async ({ page }, info) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.goto("/files");
+  await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
+  const content = page.getByRole("heading", { name: "test.fixture" }).locator("../..").locator("..");
+  await expect(page.getByRole("region", { name: "App summary" })).toContainText("Fixture");
+  const geometry = await content.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const parent = element.parentElement!.getBoundingClientRect();
+    return { x: Math.abs(box.left + box.width / 2 - parent.left - parent.width / 2), y: Math.abs(box.top + box.height / 2 - parent.top - parent.height / 2) };
+  });
+  expect(geometry.x).toBeLessThan(2); expect(geometry.y).toBeLessThan(2);
+  await page.screenshot({ path: info.outputPath("home-desktop.png") });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeInViewport();
+  expect(await content.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("home-ipad.png") });
+});
+
 test("Home exposes findings and runtime tools only after detection", async ({ page }) => {
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
@@ -11,11 +30,11 @@ test("Home exposes findings and runtime tools only after detection", async ({ pa
   await page.getByRole("region", { name: "Insights" }).getByRole("button", { name: "Info.plist" }).click();
   await expect(page.locator("output")).toHaveText("infoPlist");
   await expect(page.getByRole("button", { name: "React Native", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "IL2CPP", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "IL2CPP", exact: true })).toHaveCount(0);
   await expect(page.getByText("Flutter mounted", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Load runtimes" }).click();
-  await expect(page.getByRole("button", { name: "React Native", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "IL2CPP", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "React Native", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "IL2CPP", exact: true })).toBeVisible();
   await expect(page.getByText("Flutter mounted", { exact: true })).toBeVisible();
 });
 
@@ -26,7 +45,7 @@ test("session chrome keeps only target switching and returns Home in place", asy
   await expect(banner.getByRole("button", { name: "Targets", exact: true })).toBeVisible();
   await expect(banner.getByRole("link", { name: "Files", exact: true })).toHaveCount(0);
   await expect(banner.getByRole("link", { name: "Grapefruit", exact: true })).not.toHaveAttribute("target", "_blank");
-  await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("link", { name: "Files", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Files", exact: true })).toBeVisible();
 });
 
 test("plist tree preserves empty dictionaries, arrays and nested values", async ({ page }) => {

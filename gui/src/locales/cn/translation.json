@@ -869,5 +869,10 @@
   "documents": "文档",
   "hex_unsaved": "关闭标签前请提交或放弃字节修改。",
   "suspended": "已挂起",
-  "inactive": "未激活"
+  "inactive": "未激活",
+  "package_directory": "安装包目录",
+  "app_summary": "应用摘要",
+  "supported_languages": "语言",
+  "build_number": "构建版本",
+  "development_language": "开发语言"
 }

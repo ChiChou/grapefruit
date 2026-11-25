@@ -6,7 +6,7 @@ import { SessionContext, Status } from "../src/context/SessionContext";
 import { DockContext } from "../src/context/DockContext";
 import { RuntimeProvider, RuntimeGate } from "../src/context/RuntimeContext";
 import { Shell } from "../src/components/layout/Shell";
-import { ActivityBar } from "../src/components/layout/LeftPanelView";
+import { ActivityBar, ToolPanel } from "../src/components/layout/LeftPanelView";
 import { HomeTab } from "../src/components/tabs/HomeTab";
 import PlistTreeView from "../src/components/shared/PlistTreeView";
 import { useFileOpen } from "../src/components/files/FileActions";
@@ -19,8 +19,9 @@ export function mount(view: "home" | "plist" | "file" | "source", id = "") {
   document.body.append(host);
   let detected = false;
   const api = {
+    fs: { roots: async () => ({ home: "/home", bundle: "/app/Fixture.app" }) },
     info: {
-      basics: async () => ({ label: "Fixture", semVer: "1.0", version: "42", minOS: "16" }),
+      basics: async () => ({ label: "Fixture", semVer: "1.0", version: "42", minOS: "16", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" }),
       processInfo: async () => ({ platform: "darwin", arch: "arm64", pointerSize: 8 }),
       plist: async () => ({ value: { UILaunchScreen: {}, UIFileSharingEnabled: true, UIBackgroundModes: ["audio"], NSCameraUsageDescription: "Scan codes", CFBundleURLTypes: [{ CFBundleURLSchemes: ["fixture"] }] } }),
     },
@@ -34,12 +35,13 @@ export function mount(view: "home" | "plist" | "file" | "source", id = "") {
   }
   function Content() {
     const location = useLocation();
+    const [tool, setTool] = useState("");
     const [panel, setPanel] = useState("");
     const [file, setFile] = useState(id);
     const open = (options: { component: string; params?: Record<string, string> }) => { setPanel(options.component); if (options.component === "file") setFile(options.params!.id); };
     return <DockContext.Provider value={{ api: null, openSingletonPanel: open, openFilePanel: open, resetLayout: () => {} }}>
       <span hidden data-testid="fixture-route">{location.pathname}{location.search}</span>
-      <div className="flex h-full"><ActivityBar last={{}} /><div className="min-w-0 flex-1">
+      <div className="flex h-full"><ActivityBar selected={tool} visible select={setTool} /><div className="w-72"><ToolPanel tool={tool} /></div><div className="min-w-0 flex-1">
         {view === "home" ? <><button onClick={() => { detected = true; }}>Load runtimes</button><HomeTab /><output>{panel}</output><RuntimeGate runtime="flutter"><span>Flutter mounted</span></RuntimeGate></> : view === "file" || view === "source" ? <>{view === "source" && <Fetch />}{file && <FileWorkspace key={file} id={file} embedded onOpen={(id) => setFile(id)} />}</> : <PlistTreeView expanded={false} data={{ UILaunchScreen: {}, Empty: [], Nested: { options: [] }, Values: [1, false, "text"] }} />}
       </div></div>
     </DockContext.Provider>;

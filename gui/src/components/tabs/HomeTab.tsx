@@ -1,7 +1,7 @@
 import { useRuntimes } from "@/context/RuntimeContext";
 import { useTranslation } from "react-i18next";
 import { useDock } from "@/context/DockContext";
-import { Mode, Status, useSession } from "@/context/SessionContext";
+import { activity, Mode, Status, useSession } from "@/context/SessionContext";
 import { useDroidQuery, useFruityQuery, usePlatformQuery } from "@/lib/queries";
 import { getPanelFeatures, type PanelFeature } from "@/lib/features";
 import { FruityInsights, DroidInsights } from "./HomeInsights";
@@ -20,16 +20,53 @@ function LauncherItem({ feature }: { feature: PanelFeature }) {
   );
 }
 
+function Summary({ label, rows, languages }: { label?: string; rows: [string, string | number | undefined][]; languages?: string[] }) {
+  const { t, i18n } = useTranslation();
+  const display = new Intl.DisplayNames([i18n.language], { type: "language" });
+  const names = [...new Set(languages ?? [])].filter((language) => language && language !== "Base").map((language) => {
+    try { return display.of(language.replace(/_/g, "-")) ?? language; } catch { return language; }
+  });
+  return <section aria-label={t("app_summary")} className="space-y-2">
+    {label && label !== "N/A" && <p className="text-lg font-medium text-foreground">{label}</p>}
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-xs">
+      {rows.filter(([, value]) => value !== undefined && value !== "N/A" && value !== "").map(([name, value]) => <div key={name} className="flex gap-2"><dt className="text-muted-foreground">{name}</dt><dd>{value}</dd></div>)}
+    </dl>
+    {names.length > 0 && <dl className="flex items-baseline gap-2 text-xs"><dt className="shrink-0 text-muted-foreground">{t("supported_languages")}</dt><dd className="min-w-0 break-words" title={languages?.join(", ")}>{names.join(", ")}</dd></dl>}
+  </section>;
+}
+
 function FruitySummary() {
   const { t } = useTranslation();
   const { data } = useFruityQuery(["appInfo"], (api) => api.info.basics());
-  return data && <><span>{data.label}</span><span>{t("version")} {data.semVer} ({data.version})</span><span>{t("min_os")} {data.minOS}</span></>;
+  return data && <Summary label={data.label} languages={data.languages} rows={[[t("version"), data.semVer], [t("build_number"), data.version], [t("min_os"), data.minOS], [t("development_language"), data.developmentLanguage]]} />;
 }
 
 function DroidSummary() {
   const { t } = useTranslation();
   const { data } = useDroidQuery(["appInfo"], (api) => api.app.info());
-  return data && <><span>UID {data.uid}</span><span>{t("target_sdk")} {data.targetSdkVersion}</span><span>{t("min_sdk")} {data.minSdkVersion}</span></>;
+  return data && <Summary label={data.label} languages={data.languages} rows={[[t("version"), data.version], [t("build_number"), data.build], ["UID", data.uid], [t("target_sdk"), data.targetSdkVersion], [t("min_sdk"), data.minSdkVersion]]} />;
+}
+
+function Directories() {
+  const { t } = useTranslation();
+  const { platform, fruity, droid } = useSession();
+  const { openSingletonPanel } = useDock();
+  const api = platform === "droid" ? droid : fruity;
+  const { data: roots } = usePlatformQuery(["fileRoots"], () => api!.fs.roots());
+  if (!roots) return null;
+  const paths = [
+    { label: t("home"), path: roots.home },
+    { label: t(platform === "droid" ? "package_directory" : "bundle"), path: roots.bundle },
+  ].filter((item) => item.path);
+  return <section aria-label={t("directories")} className="mb-5 border-b pb-4">
+    <h2 className="mb-2 text-sm font-medium">{t("directories")}</h2>
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-xs">
+      {paths.map(({ label, path }) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0"><button type="button" title={path}
+        onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path, request: crypto.randomUUID() } })}
+        className="break-all text-left font-mono text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-ring"
+      >{path}</button></dd></div>)}
+    </dl>
+  </section>;
 }
 
 const observe = new Set(["handles", "droidHandles", "privacy", "crypto", "nsurl", "droidHttp", "xpc", "jni"]);
@@ -37,7 +74,8 @@ const runtime = new Set(["reactNative", "flutterChannels"]);
 
 export function HomeTab() {
   const { t } = useTranslation();
-  const { platform, mode, bundle, pid, status } = useSession();
+  const { platform, mode, bundle, pid, status, lifecycle } = useSession();
+  const current = activity(status, lifecycle);
   const runtimes = useRuntimes();
   const features = getPanelFeatures(platform, mode, runtimes).filter((f) => f.component !== "infoPlistInsights");
   const process = usePlatformQuery(["processInfo"], (api) => api.info.processInfo());
@@ -52,15 +90,16 @@ export function HomeTab() {
       <header className="mb-5 space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="min-w-0 break-all font-mono text-sm font-medium">{bundle || `PID ${pid ?? "—"}`}</h1>
-          <span className={`ml-auto flex items-center gap-1.5 text-xs ${status === Status.Ready ? "text-emerald-500" : "text-muted-foreground"}`}><span aria-hidden>●</span>{t(status)}</span>
+          <span className={`ml-auto flex items-center gap-1.5 text-xs ${current === Status.Ready ? "text-emerald-500" : current === "suspended" || current === "inactive" ? "text-orange-500" : "text-muted-foreground"}`}><span aria-hidden>●</span><span aria-live="polite">{t(current)}</span></span>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {pid && <span>PID {pid}</span>}
           {process.data && <span>{process.data.platform} · {process.data.arch} · {process.data.pointerSize * 8}-bit</span>}
-          {mode === Mode.App && (platform === "droid" ? <DroidSummary /> : <FruitySummary />)}
         </div>
+        {mode === Mode.App && (platform === "droid" ? <DroidSummary /> : <FruitySummary />)}
         {(runtimes.reactNative || runtimes.flutter || runtimes.il2cpp) && <div className="flex gap-2 text-[11px] text-muted-foreground">{runtimes.reactNative && <span className="rounded bg-muted px-2 py-0.5">React Native</span>}{runtimes.flutter && <span className="rounded bg-muted px-2 py-0.5">Flutter</span>}{runtimes.il2cpp && <span className="rounded bg-muted px-2 py-0.5">IL2CPP</span>}</div>}
       </header>
+      {mode === Mode.App && <Directories />}
       <div className="grid items-start gap-6 @3xl:grid-cols-[minmax(0,3fr)_minmax(16rem,2fr)]">
         {mode === Mode.App && (platform === "droid" ? <DroidInsights /> : <FruityInsights />)}
         <div className="space-y-5">

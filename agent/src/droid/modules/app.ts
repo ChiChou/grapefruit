@@ -3,6 +3,10 @@ import { getContext } from "@/droid/lib/context.js";
 
 export interface ApplicationInfoResult {
   packageName: string;
+  label?: string;
+  version?: string;
+  build?: string;
+  languages?: string[];
   processName: string;
   className: string | null;
   taskAffinity: string | null;
@@ -25,13 +29,30 @@ export interface ApplicationInfoResult {
 
 export function info() {
   return perform(() => {
-    const ai = getContext().getApplicationInfo();
+    const context = getContext();
+    const ai = context.getApplicationInfo();
+    const summary: Partial<ApplicationInfoResult> = {};
+    try {
+      const pm = context.getPackageManager();
+      const pkg = pm.getPackageInfo(context.getPackageName(), 0);
+      summary.label = pm.getApplicationLabel(ai).toString();
+      summary.version = pkg.versionName.value?.toString();
+      summary.build = pkg.getLongVersionCode ? pkg.getLongVersionCode().toString() : String(pkg.versionCode.value);
+    } catch { /* Package metadata may be unavailable in isolated processes. */ }
+    try {
+      const assets = context.getAssets();
+      if (assets.getNonSystemLocales) {
+        const locales = assets.getNonSystemLocales();
+        summary.languages = Array.from({ length: locales.length }, (_, i) => String(locales[i]));
+      }
+    } catch { /* Optional on older Android releases. */ }
 
     const sharedLibs = ai.sharedLibraryFiles.value;
     const splitPublic = ai.splitPublicSourceDirs.value;
     const splitSource = ai.splitSourceDirs.value;
 
     return {
+      ...summary,
       packageName: ai.packageName.value,
       processName: ai.processName.value,
       className: ai.className.value,

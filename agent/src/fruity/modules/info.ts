@@ -25,6 +25,8 @@ export interface BasicInfo {
   version: string;
   semVer: string;
   minOS: string;
+  languages: string[];
+  developmentLanguage?: string;
 }
 
 function getLabel(info: NSDictionary<StringLike, NSObject>) {
@@ -78,7 +80,9 @@ export function basics(): BasicInfo {
   return {
     tmp: Process.getTmpDir(),
     home: Process.getHomeDir(),
-    label: getLabel(infoDict),
+    label: main.objectForInfoDictionaryKey_("CFBundleDisplayName")?.toString() || getLabel(infoDict),
+    languages: toJsArray(main.localizations()),
+    developmentLanguage: main.developmentLocalization()?.toString(),
     id: main.bundleIdentifier().toString(),
     path: main.bundlePath().toString(),
     main: main.executablePath().toString(),
