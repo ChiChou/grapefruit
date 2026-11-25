@@ -47,6 +47,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
       const disassemble = async (item: Item) => (await code("disassemble", item)).split("\n").filter((line) => !/^\s*(?:@ offset |Bytecode listing|={3,})/.test(line)).join("\n").trim();
       return {
         language: "javascript",
+        hermes: { functions: data.functions, strings: data.strings },
         info: { format: "Hermes", ...data.info },
         lists: { functions, strings },
         disassemble,

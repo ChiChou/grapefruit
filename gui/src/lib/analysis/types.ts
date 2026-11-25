@@ -1,3 +1,4 @@
+import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
 export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings";
 export type Mode = "disassembly" | "decompiled" | "graph";
@@ -62,6 +63,7 @@ export interface Graph {
 }
 
 export interface Analysis {
+  hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
   info: Record<string, unknown>;
   lists: Partial<Record<Section, Item[]>>;

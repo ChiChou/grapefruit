@@ -75,9 +75,9 @@ test("opens Hermes through the same code and references operations", async ({ pa
   await page.locator('input[type="file"]').setInputFiles({ name: "return42.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes()) });
   await page.getByRole("button", { name: /^Functions/ }).click();
   await page.getByRole("button", { name: /main/ }).click();
-  await expect(page.locator("pre")).toContainText("ret");
-  await expect(page.locator("pre .hljs-keyword").first()).toBeVisible();
-  await expect(page.locator("pre")).not.toContainText("\u001b");
+  await expect(page.getByLabel("Hermes disassembly")).toContainText("ret");
+  await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Hermes disassembly")).not.toContainText("\u001b");
   await page.getByRole("button", { name: "Code view", exact: true }).click();
   await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]")).toContainText("42");
@@ -201,4 +201,19 @@ test("restoring Hermes documents only analyzes the active function", async ({ pa
   expect(await page.evaluate(() => (window as any).analysisRequests)).toEqual([{ type: "decompile", funcId: 1, id: 2 }]);
   await page.getByRole("tab", { name: "main", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
+});
+
+test("Hermes resolves operands, draws branches and opens closure targets without losing context", async ({ page }) => {
+  const { hermes } = await import("../scripts/fixtures/hermes");
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "operands.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "child", "endpoint"], [[115, 0, 2, 0, 100, 1, 0, 1, 0, 142, 2, 92, 0], [110, 0, 42, 92, 0]])) });
+  await page.getByRole("button", { name: /0x.* main$/ }).click();
+  const code = page.getByLabel("Hermes disassembly");
+  await expect(code).toContainText('"endpoint"');
+  await expect(code.locator("svg polygon").first()).toBeVisible();
+  await page.getByRole("button", { name: "Instruction addresses", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await code.getByRole("button", { name: "→ child()", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "main", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "child", exact: true })).toHaveAttribute("aria-selected", "true");
 });
