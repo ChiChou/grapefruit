@@ -64,7 +64,7 @@ export function NativeHookDialog({ open, onOpenChange, functionName, modulePath,
   useEffect(() => () => completion.current?.dispose(), []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) { completion.current?.dispose(); editor.current = null; monaco.current = null; return; }
     const abort = new AbortController();
     dirty.current = false;
     setArgs([]); setReturns("void"); setTemplate(null); setError(""); setLoading(true);

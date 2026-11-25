@@ -14,12 +14,13 @@ test("C prototypes retain raw types and distinguish UTF-8 strings from ordinary 
 test("C prototypes support void, unnamed parameters, callbacks, opaque pointers, arrays and variadics", () => {
   assert.deepEqual(parse("void reset(void)").value?.args, []);
   assert.deepEqual(parse("int fn(unsigned long, void (*callback)(int, const char *), struct context *ctx, char name[16], ...);").value?.args.map((arg) => arg.type), ["ulong", "pointer", "pointer", "char *"]);
+  assert.equal(parse("void f(char *argv[4]);").value?.args[0].type, "pointer");
   assert.equal(parse("int log(const char *fmt, ...);").value?.variadic, true);
   assert.equal(parse("/* header */ int f(\n int x // argument\n);").value?.args[0].name, "x");
 });
 
 test("unknown types, syntax errors and unsupported ABI values cannot become hooks", () => {
-  for (const source of ["", "int", "int f(int,)", "int f(,int)", "int f(int x", "int f(void x)", "int f(int a, int a)", "int f(...)", "int f(..., int x)", "mystery_t f(void)", "int f(unknown_t *x)", "int f(struct item x)", "int f(long double x)", "int f(int x); int g(void);", "int f(int = 3)", "int f(void (*cb)(unknown_t))"]) {
+  for (const source of ["", "int", "int int(void)", "int f(int int)", "int f(void (*int)(int))", "int f(int,)", "int f(,int)", "int f(int x", "int f(void x)", "int f(int a, int a)", "int f(...)", "int f(..., int x)", "mystery_t f(void)", "int f(unknown_t *x)", "int f(struct item x)", "int f(long double x)", "int f(int x); int g(void);", "int f(int = 3)", "int f(void (*cb)(unknown_t))"]) {
     const result = parse(source);
     assert.equal(result.value, undefined, source);
     assert.ok(result.error?.message, source);

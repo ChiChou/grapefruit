@@ -22,6 +22,7 @@ export const cTypes: Aliases = {
 };
 
 const normalize = (text: string) => text.replace(/\b(const|volatile|restrict|__restrict|__restrict__)\b/g, "").replace(/\s*\*\s*/g, " * ").trim().replace(/\s+/g, " ");
+const keywords = new Set("auto break case char const continue default do double else enum extern float for goto if inline int long register restrict return short signed sizeof static struct switch typedef union unsigned void volatile while _Bool _Atomic _Complex".split(" "));
 interface Token { value: string; start: number; end: number }
 
 export function parse(source: string, aliases: Aliases = {}, expected?: string): { value?: Prototype; error?: Diagnostic } {
@@ -65,6 +66,7 @@ export function parse(source: string, aliases: Aliases = {}, expected?: string):
         const tail = part.slice(callback);
         const close = tail.findIndex((token) => token.value === ")");
         if (!named || tail[1]?.value !== "*" || ![2, 3].includes(close) || close === 3 && !/^[A-Za-z_]\w*$/.test(tail[2].value) || tail[close + 1]?.value !== "(" || tail.at(-1)?.value !== ")") fail("Expected a function pointer: return_type (*name)(parameters)", tail);
+        if (close === 3 && keywords.has(tail[2].value)) fail("Expected a callback name, not a C keyword", [tail[2]]);
         type(part.slice(0, callback), false);
         parameters(tail.slice(close + 2, -1));
         return { c: text(items), type: "pointer", name: close === 3 ? tail[2].value : "" };
@@ -79,13 +81,14 @@ export function parse(source: string, aliases: Aliases = {}, expected?: string):
       const recognized = (value: string) => value in known || /^(struct|union|enum) [A-Za-z_]\w*(?: \*)+$/.test(value) || / \*$/.test(value) && value.replace(/(?: \*)+$/, "") in known;
       if (named && !recognized(key) && /^[A-Za-z_]\w*$/.test(part.at(-1)!.value)) {
         name = part.pop()!.value;
+        if (keywords.has(name)) fail("Expected a parameter name, not a C keyword", items.slice(-1));
         key = normalize(words(part));
       }
       const base = key.replace(/(?: \*)+$/, "");
       const pointer = base !== key || array;
       if (!recognized(key) && !(pointer && /^(struct|union|enum) [A-Za-z_]\w*$/.test(base))) fail(key ? `Unknown or unsupported C type: ${key}` : "Expected a C type", part.length ? part : items);
       let mapped = known[key];
-      if (pointer && (!mapped || array)) mapped = base === "char" && (array && key === "char" || key === "char *") ? "char *" : "pointer";
+      if (pointer && (!mapped || array)) mapped = base === "char" && (array && key === "char" || !array && key === "char *") ? "char *" : "pointer";
       if (!mapped) fail(`Unsupported by-value type: ${key}`, part);
       return { c: text(part) + (array ? " *" : ""), type: mapped, name };
     };
@@ -111,6 +114,7 @@ export function parse(source: string, aliases: Aliases = {}, expected?: string):
     if (open < 2 || tokens.at(-1)?.value !== ")") fail("Expected return_type function_name(parameters);", tokens);
     const name = tokens[open - 1];
     if (!/^[A-Za-z_]\w*$/.test(name.value)) fail("Expected a function name", [name]);
+    if (keywords.has(name.value)) fail("Expected a function name, not a C keyword", [name]);
     if (expected && name.value !== expected) fail(`Expected function name ${expected}`, [name]);
     const returns = type(tokens.slice(0, open - 1), false);
     const result = parameters(tokens.slice(open + 1, -1));
