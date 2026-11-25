@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Search, RefreshCw, ArrowLeft, FileCode, ExternalLink, Download, MoreHorizontal } from "lucide-react";
+import { Search, RefreshCw, FileCode, ExternalLink, Download, MoreHorizontal } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useFileOpen } from "../files/FileActions";
 import { useDock } from "@/context/DockContext";
@@ -65,12 +65,10 @@ function ModulePath({ mod }: { mod: ModuleInfo }) {
 }
 
 export function ModuleHeader({ path, active }: { path: string; active: string }) {
-  const { t } = useTranslation();
-  const { openFilePanel } = useDock();
   const { data: modules = [] } = usePlatformQuery(["modules"], (api) => api.symbol.modules());
   const mod = modules.find((item) => item.path === path);
   return <div className="shrink-0 space-y-2 border-b bg-sidebar/20 px-3 py-2">
-    <div className="flex items-center gap-3"><button type="button" onClick={() => openFilePanel({ id: "modules", component: "modules", title: t("modules") })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />{t("modules")}</button><span className="truncate text-[13px] font-medium">{mod?.name ?? path.split("/").pop()}</span></div>
+    <div className="truncate text-[13px] font-medium">{mod?.name ?? path.split("/").pop()}</div>
     {mod && <><div className="flex min-w-0 items-center gap-4"><ModuleRange mod={mod} /><ModulePath mod={mod} /></div><ModuleActions mod={mod} active={active} /></>}
   </div>;
 }
