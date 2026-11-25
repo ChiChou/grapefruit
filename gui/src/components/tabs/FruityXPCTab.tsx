@@ -1,12 +1,10 @@
+import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
 import { useQuery, useMutation } from "@tanstack/react-query";
 
 import {
   Trash2,
-  Play,
-  Square,
-  Loader2,
   ArrowDown,
   ArrowUp,
 } from "lucide-react";
@@ -505,38 +503,8 @@ export function FruityXPCTab() {
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
-        {hookEnabled ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
-            onClick={() => handleToggleHook(false)}
-            disabled={hookLoading || notReady}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Square className="w-3.5 h-3.5" />
-            )}
-            Stop
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-green-600 hover:text-green-700"
-            onClick={() => handleToggleHook(true)}
-            disabled={hookLoading || notReady}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            Start
-          </Button>
-        )}
+      <CaptureToolbar>
+        <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={notReady} onChange={handleToggleHook} />
         <Input
           value={searchFilter}
           onChange={(e) => setSearchFilter(e.target.value)}
@@ -550,13 +518,13 @@ export function FruityXPCTab() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
+          className="h-7 w-7 text-muted-foreground hover:text-destructive"
           onClick={handleClear}
           disabled={xpcEntries.length === 0 && nsxpcEntries.length === 0}
         >
           <Trash2 className="h-4 w-4" />
         </Button>
-      </div>
+      </CaptureToolbar>
 
       {/* Tabs */}
       <Tabs defaultValue="xpc" className="flex-1 flex flex-col min-h-0">

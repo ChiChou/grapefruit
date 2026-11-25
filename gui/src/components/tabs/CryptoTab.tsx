@@ -1,3 +1,5 @@
+import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
+import HexView from "@/components/shared/HexView";
 import { usePin } from "@/lib/use-pin";
 import {
   useEffect,
@@ -12,9 +14,6 @@ import {
   ChevronRight,
   Trash2,
   ChevronsDown,
-  Loader2,
-  Play,
-  Square,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -48,34 +47,6 @@ function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   return buf.buffer;
-}
-
-function formatHexDump(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const lines: string[] = [];
-  for (let offset = 0; offset < bytes.length; offset += 16) {
-    const chunk = bytes.slice(offset, offset + 16);
-    const addr = offset.toString(16).padStart(8, "0");
-    const hexParts: string[] = [];
-    for (let i = 0; i < 16; i += 2) {
-      if (i < chunk.length) {
-        const h = chunk[i].toString(16).padStart(2, "0");
-        const h2 =
-          i + 1 < chunk.length
-            ? chunk[i + 1].toString(16).padStart(2, "0")
-            : "  ";
-        hexParts.push(h + h2);
-      } else {
-        hexParts.push("    ");
-      }
-    }
-    const ascii = Array.from(chunk)
-      .map((b) => (b >= 0x20 && b <= 0x7e ? String.fromCharCode(b) : "."))
-      .join("")
-      .padEnd(16);
-    lines.push(`${addr}: ${hexParts.join(" ")}  ${ascii}`);
-  }
-  return lines.join("\n");
 }
 
 const CRYPTO_PIN_ID = "crypto";
@@ -253,16 +224,7 @@ function DetailPanel({ entry }: { entry: CryptoEntry }) {
 
       {hasData && (
         <TabsContent value="hexdump" className="flex-1 min-h-0">
-          <ScrollArea className="h-full">
-            <div className="p-3">
-              <div className="text-xs text-muted-foreground mb-2">
-                {data.byteLength} bytes
-              </div>
-              <pre className="font-mono text-[11px] leading-5 select-all">
-                {formatHexDump(data)}
-              </pre>
-            </div>
-          </ScrollArea>
+          <HexView data={new Uint8Array(data)} />
         </TabsContent>
       )}
 
@@ -463,44 +425,14 @@ export function CryptoTab() {
   return (
     <div className="h-full flex flex-col">
       {/* Header with single toggle + filter */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
-        {hookEnabled ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
-            onClick={() => handleToggleHook(false)}
-            disabled={hookLoading || isDisabled}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Square className="w-3.5 h-3.5" />
-            )}
-            Stop
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-green-600 hover:text-green-700"
-            onClick={() => handleToggleHook(true)}
-            disabled={hookLoading || isDisabled}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            Start
-          </Button>
-        )}
+      <CaptureToolbar>
+        <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={isDisabled} onChange={handleToggleHook} />
         <Input
           data-search
               placeholder={t("filter")}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          className="h-8 text-xs max-w-xs"
+          className="h-7 min-w-24 flex-1 text-xs max-w-xs"
         />
         {categories.length > 0 &&
           categories.map((cat) => (
@@ -539,7 +471,7 @@ export function CryptoTab() {
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
-      </div>
+      </CaptureToolbar>
 
       {/* Two-column content */}
       <ResizablePanelGroup

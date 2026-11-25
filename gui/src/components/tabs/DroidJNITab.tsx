@@ -1,9 +1,10 @@
+import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { type ColumnDef } from "@tanstack/react-table";
 
-import { Trash2, Play, Square, Loader2, ChevronsDown } from "lucide-react";
+import { Trash2, ChevronsDown } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -231,43 +232,13 @@ export function JNITab() {
       <ResizablePanel defaultSize="65%" minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
-          <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
-            {isActive ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
-                onClick={() => toggleMutation.mutate(false)}
-                disabled={notReady || toggleMutation.isPending || !droid}
-              >
-                {toggleMutation.isPending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Square className="w-3.5 h-3.5" />
-                )}
-                Stop
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-2.5 text-xs text-green-600 hover:text-green-700"
-                onClick={() => toggleMutation.mutate(true)}
-                disabled={notReady || toggleMutation.isPending || !droid}
-              >
-                {toggleMutation.isPending ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : (
-                  <Play className="w-3.5 h-3.5" />
-                )}
-                Start
-              </Button>
-            )}
+          <CaptureToolbar>
+            <CaptureToggle active={isActive} busy={toggleMutation.isPending} disabled={notReady || !droid} onChange={(active) => toggleMutation.mutate(active)} />
             <Input
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder="Filter..."
-              className="h-8 max-w-xs"
+              className="h-7 min-w-24 flex-1 max-w-xs"
             />
             <span className="text-xs text-muted-foreground ml-auto">
               {filteredEntries.length} event
@@ -276,7 +247,7 @@ export function JNITab() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8"
+              className="h-7 w-7"
               onClick={() =>
                 tableContainerRef.current?.scrollTo({
                   top: tableContainerRef.current.scrollHeight,
@@ -289,13 +260,13 @@ export function JNITab() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
+              className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
               onClick={clear}
               disabled={clearMutation.isPending || entries.length === 0}
             >
               <Trash2 className="h-4 w-4" />
             </Button>
-          </div>
+          </CaptureToolbar>
 
           {/* Virtualized table */}
           <LogTable

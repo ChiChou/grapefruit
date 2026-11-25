@@ -891,5 +891,6 @@
   "hex_draft_limit": "Commit or discard before modifying more than 1 MiB.",
   "hex_read_incomplete": "Could not read the entire selection.",
   "commit": "Commit",
-  "invalid_base64": "Invalid Base64 data"
+  "invalid_base64": "Invalid Base64 data",
+  "start": "Start"
 }

@@ -883,5 +883,6 @@
   "hex_draft_limit": "修改超过 1 MiB 前请提交或放弃。",
   "hex_read_incomplete": "无法读取完整选区。",
   "commit": "提交",
-  "invalid_base64": "无效的 Base64 数据"
+  "invalid_base64": "无效的 Base64 数据",
+  "start": "开始"
 }

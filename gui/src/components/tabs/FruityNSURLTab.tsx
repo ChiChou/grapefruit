@@ -1,3 +1,4 @@
+import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { usePin } from "@/lib/use-pin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -8,9 +9,6 @@ import {
   Download,
   Copy,
   Check,
-  Loader2,
-  Play,
-  Square,
   ChevronsDown,
 } from "lucide-react";
 
@@ -420,44 +418,13 @@ export function FruityNSURLTab() {
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
-        {hookEnabled ? (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-red-500 hover:text-red-600"
-            onClick={() => handleToggleHook(false)}
-            disabled={hookLoading || status !== Status.Ready}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Square className="w-3.5 h-3.5" />
-            )}
-            Stop
-          </Button>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 px-2.5 text-xs text-green-600 hover:text-green-700"
-            onClick={() => handleToggleHook(true)}
-            disabled={hookLoading || status !== Status.Ready}
-          >
-            {hookLoading ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Play className="w-3.5 h-3.5" />
-            )}
-            Start
-          </Button>
-        )}
+      <CaptureToolbar>
+        <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={status !== Status.Ready} onChange={handleToggleHook} />
         <a
           href={`/api/history/nsurl/${device}/${identifier}/har`}
           download={`${identifier}.har`}
           className={
-            buttonVariants({ variant: "outline", size: "sm" }) +
-            " h-8 px-2.5 text-xs no-underline"
+            buttonVariants({ variant: "ghost", size: "sm" }) + " no-underline"
           }
         >
           <Download className="w-3.5 h-3.5" />
@@ -469,7 +436,7 @@ export function FruityNSURLTab() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8"
+          className="h-7 w-7"
           onClick={() =>
             tableEndRef.current?.scrollIntoView({ behavior: "smooth" })
           }
@@ -479,12 +446,12 @@ export function FruityNSURLTab() {
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
+          className="h-7 w-7 text-muted-foreground hover:text-destructive"
           onClick={handleClear}
         >
           <Trash2 className="w-4 h-4" />
         </Button>
-      </div>
+      </CaptureToolbar>
 
       <ResizablePanelGroup orientation="vertical" className="flex-1">
         {/* Request List */}
