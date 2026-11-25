@@ -45,6 +45,35 @@ interface UserDefaultsItem extends UserDefaultsEntry {
   key: string;
 }
 
+function ValueEditor({ item, close }: { item: UserDefaultsItem; close(): void }) {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [value, setValue] = useState(item.readable);
+  const [expected] = useState({ type: item.type, readable: item.readable });
+  const [error, setError] = useState("");
+  const mutation = useFruityMutation((api, text: string) => api.userdefaults.update(item.key, text, expected));
+  async function save() {
+    if (mutation.isPending) return;
+    try {
+      await mutation.mutateAsync(value);
+      await client.invalidateQueries({ queryKey: ["fruity", "userdefaults"] });
+      close();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
+  }
+  return <div className="space-y-1"><div className="flex items-center gap-2">
+    <Input autoFocus aria-label={`${t("value")} · ${item.key}`} value={value}
+      disabled={mutation.isPending} onFocus={(event) => event.target.select()}
+      onChange={(event) => { setValue(event.target.value); setError(""); }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || mutation.isPending) return;
+        if (event.key === "Enter") { event.preventDefault(); void save(); }
+        if (event.key === "Escape") { event.preventDefault(); close(); }
+      }} className="h-7 font-mono text-xs" />
+    <Button size="icon-sm" variant="ghost" aria-label={t("save")} disabled={mutation.isPending} onClick={() => void save()}><Check className="size-3.5" /></Button>
+    <Button size="icon-sm" variant="ghost" aria-label={t("cancel")} disabled={mutation.isPending} onClick={close}><X className="size-3.5" /></Button>
+  </div>{error && <p role="alert" className="text-xs text-destructive">{error}</p>}</div>;
+}
+
 export function FruityUserDefaultsTab() {
   const { t } = useTranslation();
   const list = useRef<HTMLDivElement>(null);
@@ -53,7 +82,6 @@ export function FruityUserDefaultsTab() {
   const [searchQuery, setSearchQuery] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [editValue, setEditValue] = useState("");
   const [datePickerKey, setDatePickerKey] = useState<string | null>(null);
   const [datePickerValue, setDatePickerValue] = useState<Date | undefined>(
     undefined,
@@ -79,8 +107,8 @@ export function FruityUserDefaultsTab() {
   );
 
   const updateMutation = useFruityMutation(
-    (api, { key, value }: { key: string; value: string | number }) =>
-      api.userdefaults.update(key, value),
+    (api, { key, value, expected }: { key: string; value: string | number; expected?: Pick<UserDefaultsEntry, "type" | "readable"> }) =>
+      api.userdefaults.update(key, value, expected),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["fruity", "userdefaults"] });
@@ -114,9 +142,8 @@ export function FruityUserDefaultsTab() {
   };
 
   const startEdit = (item: UserDefaultsItem) => {
-    if (item.type === "string") {
+    if (item.type === "string" || item.type === "number") {
       setEditingKey(item.key);
-      setEditValue(item.readable);
     }
   };
 
@@ -155,15 +182,6 @@ export function FruityUserDefaultsTab() {
     setDatePickerValue(undefined);
   };
 
-  const saveEdit = async (key: string) => {
-    await updateMutation.mutateAsync({ key, value: editValue });
-  };
-
-  const cancelEdit = () => {
-    setEditingKey(null);
-    setEditValue("");
-  };
-
   const columns: ColumnDef<UserDefaultsItem>[] = [
       {
         accessorKey: "type",
@@ -200,38 +218,12 @@ export function FruityUserDefaultsTab() {
         cell: ({ row }) => {
           const item = row.original;
           if (item.type === "data" && item.raw !== undefined) return <button type="button" aria-label={`${t("bytes")} · ${item.key}`} aria-expanded={expanded.has(item.key)} onClick={() => { if (!canLeave(list.current)) return; setExpanded((old) => { const next = new Set(old); if (!next.delete(item.key)) next.add(item.key); return next; }); }} className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"><ChevronRight className={`size-3.5 ${expanded.has(item.key) ? "rotate-90" : ""}`} />{Math.max(0, Math.floor(item.raw.length * 3 / 4) - (item.raw.match(/=+$/)?.[0].length ?? 0))} B</button>;
-          if (editingKey === item.key) {
-            return (
-              <div className="flex items-center gap-2">
-                <Input
-                  value={editValue}
-                  onChange={(e) => setEditValue(e.target.value)}
-                  className="h-7 text-xs font-mono"
-                />
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7"
-                  onClick={() => saveEdit(item.key)}
-                  disabled={updateMutation.isPending}
-                >
-                  <Check className="w-4 h-4 text-green-500" />
-                </Button>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7"
-                  onClick={cancelEdit}
-                >
-                  <X className="w-4 h-4 text-red-500" />
-                </Button>
-              </div>
-            );
-          }
+          if (editingKey === item.key) return <ValueEditor item={item} close={() => setEditingKey(null)} />;
           return (
             <pre
               className="font-mono text-xs whitespace-pre-wrap break-all max-h-32 overflow-auto"
-              title={item.readable}
+              onDoubleClick={() => startEdit(item)}
+              title={item.type === "string" || item.type === "number" ? `${t("edit")} · ${item.readable}` : item.readable}
             >
               {item.readable}
             </pre>
@@ -247,8 +239,8 @@ export function FruityUserDefaultsTab() {
         cell: ({ row }) => {
           const item = row.original;
           return (
-            <div className="flex justify-end gap-1">
-              {item.type === "string" && editingKey !== item.key && (
+            <div className="pointer-events-none flex justify-end gap-1 opacity-0 group-hover/defaults:pointer-events-auto group-hover/defaults:opacity-100 group-focus-within/defaults:pointer-events-auto group-focus-within/defaults:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+              {(item.type === "string" || item.type === "number") && editingKey !== item.key && (
                 <Button
                   variant="ghost"
                   size="icon"
@@ -469,7 +461,8 @@ export function FruityUserDefaultsTab() {
               {table.getRowModel().rows.map((row) => (
                 <Fragment key={row.original.key}><tr
                   key={row.original.key} data-item
-                  className="tree-row border-b border-border/50 hover:bg-muted/50"
+                  onKeyDown={(event) => { if (event.key === "F2") { event.preventDefault(); startEdit(row.original); } }}
+                  className="group/defaults tree-row border-b border-border/50 hover:bg-muted/50"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td

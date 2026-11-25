@@ -26,6 +26,7 @@ test.beforeEach(async ({ page }) => {
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   let preference = Buffer.from([0, 1, 2, 3]);
+  const values: Record<string, { type: string; readable: string; value: string | number }> = { Rating: { type: "number", readable: "100", value: 100 }, Greeting: { type: "string", readable: "hello", value: "hello" } };
   const active = new Set<string>();
   let trace: Record<string, unknown> | null = null;
   const http = createServer();
@@ -34,6 +35,13 @@ test.beforeEach(async ({ page }) => {
     sessions.push(socket);
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "userdefaults.update") {
+        const previous = values[args[0]];
+        if (previous.type === "number" && !/^[+-]?\d+$/.test(args[1])) { ack("Enter a finite decimal number"); return; }
+        if (args[2]?.readable !== previous.readable) { ack("Value changed since editing began"); return; }
+        values[args[0]] = { ...previous, readable: args[1], value: args[1] };
+        ack(null, null); return;
+      }
       if (key === "keychain.patch" || key === "userdefaults.patch") {
         const input = key === "keychain.patch" ? secret : preference;
         const patchList = args[key === "keychain.patch" ? 3 : 2] as { offset: number; before: number[]; after: number[] }[];
@@ -76,7 +84,7 @@ test.beforeEach(async ({ page }) => {
           { service: "Fixture secret", account: "tester", clazz: "generic", persistentRef: "fixture-ref", raw: secret.toString("base64") },
           { service: "Invalid secret", account: "tester", clazz: "genp", raw: "!!!!" },
         ] :
-        key === "userdefaults.enumerate" ? { BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
+        key === "userdefaults.enumerate" ? { ...values, BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
         key === "memory.dump" ? Buffer.alloc(Number(args[1]), 0x41) :
         key === "uidevice.info" ? { name: "Fixture Phone", model: "iPhone", systemName: "iOS", systemVersion: "18.0" } :
         key === "fs.roots" ? { home: "/home", bundle: "/app" } :
@@ -558,7 +566,7 @@ test("Home stays pinned and its directory links reveal folders in the pinned Bro
 test("KeyChain password and inline UserDefaults data commit through their own APIs", async ({ page }) => {
   await tool(page, "KeyChain");
   await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("row").filter({ has: page.getByRole("grid") }).getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
   await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
   await page.getByRole("button", { name: "Replace selection" }).click();
@@ -570,7 +578,7 @@ test("KeyChain password and inline UserDefaults data commit through their own AP
   expect(requests.find((request) => request.key === "keychain.patch")?.args).toEqual(["fixture-ref", "generic", 256, [{ offset: 0, before: [0], after: [66] }]]);
   await tool(page, "UserDefaults");
   await page.getByRole("button", { name: "Bytes · BinaryPreference" }).click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("row").filter({ has: page.getByRole("grid") }).getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
   await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("AB");
   await page.getByRole("button", { name: "Replace selection" }).click();
@@ -603,4 +611,31 @@ test("KeyChain raw data uses the interactive hex viewer", async ({ page }) => {
   await page.getByRole("row").filter({ hasText: "Invalid secret" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Invalid Base64 data" })).toBeVisible();
   await expect(page.getByRole("grid")).toBeVisible();
+});
+
+
+test("UserDefaults edits numbers and strings inline without losing focus or large integers", async ({ page }) => {
+  await tool(page, "UserDefaults");
+  const row = page.getByRole("row").filter({ hasText: "Rating" });
+  await row.locator("pre").dblclick();
+  const input = row.getByRole("textbox", { name: "Value · Rating" });
+  await expect(input).toBeFocused();
+  await input.fill("");
+  await input.pressSequentially("9223372036854775807");
+  await expect(input).toHaveValue("9223372036854775807");
+  await expect(input).toBeFocused();
+  await input.press("Enter");
+  await expect(row.locator("pre")).toHaveText("9223372036854775807");
+  expect(requests.find((request) => request.key === "userdefaults.update")?.args).toEqual(["Rating", "9223372036854775807", { type: "number", readable: "100" }]);
+  await row.locator("pre").dblclick();
+  await input.fill("invalid"); await input.press("Enter");
+  await expect(row.getByRole("alert")).toContainText("finite decimal");
+  await expect(input).toHaveValue("invalid");
+  await input.press("Escape");
+  await expect(row.locator("pre")).toHaveText("9223372036854775807");
+  const greeting = page.getByRole("row").filter({ hasText: "Greeting" });
+  await greeting.locator("pre").dblclick();
+  const text = greeting.getByRole("textbox", { name: "Value · Greeting" });
+  await text.fill("updated"); await text.press("Enter");
+  await expect(greeting.locator("pre")).toHaveText("updated");
 });
