@@ -88,11 +88,11 @@ export function WorkspaceControls() {
     <Popover open={hooksOpen} onOpenChange={setHooksOpen}>
       <PopoverTrigger className={trigger} aria-label={`${t("hooks")} · ${count}`} title={t("hooks")}><Anchor className="size-3.5" />{t("hooks")}<span className={`font-mono tabular-nums ${count ? "text-emerald-500" : ""}`}>{count}</span></PopoverTrigger>
       <PopoverContent align="end" className="max-h-[min(600px,80vh)] w-[min(480px,90vw)] gap-0 overflow-hidden p-0">
-        <div className="flex h-10 shrink-0 items-center border-b px-3"><PopoverTitle className="text-xs">{t("hooks")}</PopoverTitle><span className="ml-auto text-xs text-muted-foreground">{count} {t("active")}</span></div>
-        <div className="flex shrink-0 items-center gap-2 border-b px-3 py-1.5">
+        <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1">
+          <PopoverTitle className="mr-1 text-xs">{t("hooks")}</PopoverTitle><span className="mr-auto text-xs text-muted-foreground">{count} {t("active")}</span>
           <Button size="xs" variant="ghost" disabled={busy || !pins.some((pin) => !pin.active && pin.available) && !users.some((hook) => !hook.active)} onClick={() => all(true)}>{t("enable_all")}</Button>
           <Button size="xs" variant="ghost" disabled={busy || count === 0} onClick={() => all(false)}>{t("disable_all")}</Button>
-          {mutation.isPending && <Loader2 role="status" aria-label={t("loading")} className="ml-auto size-3.5 animate-spin" />}
+          {mutation.isPending && <Loader2 role="status" aria-label={t("loading")} className="size-3.5 animate-spin" />}
         </div>
         <div className="min-h-0 overflow-auto p-2">
           {query.isLoading && <Loader2 className="m-3 size-4 animate-spin" />}
