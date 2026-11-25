@@ -35,7 +35,8 @@
     "prebuild:cli": "npm run fetch:signatures",
     "build:cli": "node scripts/build-sea.ts",
     "fetch:signatures": "node scripts/signatures.ts",
-    "check:signatures": "node scripts/signatures.ts --check"
+    "check:signatures": "node scripts/signatures.ts --check",
+    "test:unity": "node --disable-warning=ExperimentalWarning scripts/test-unity.ts"
   },
   "keywords": [
     "mobile",
