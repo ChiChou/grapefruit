@@ -74,7 +74,7 @@ test.beforeEach(async ({ page }) => {
         ack(null, null); return;
       }
       if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
-      const result = key === "info.basics" ? { label: "Fixture", semVer: "1.0", version: "1", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" } :
+      const result = key === "info.basics" ? { main: "Fixture", tmp: "/home/tmp", label: "Fixture", semVer: "1.0", version: "1", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" } :
         key === "info.urls" ? [{ name: "Account", role: "Editor", schemes: ["fixture", "fixture-auth"] }, { name: "Support", role: "Viewer", schemes: ["fixture-support"] }] :
         key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
         key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
@@ -592,6 +592,9 @@ test("Home stays pinned and its directory links reveal folders in the pinned Bro
   await expect(page.getByRole("region", { name: "App summary" })).toContainText("Fixture");
   await expect(page.getByRole("region", { name: "App summary" })).toContainText("Italian");
   await expect(page.getByText("Bundle container", { exact: true })).toHaveCount(0);
+  await page.getByText("App details", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "/home/tmp", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy Executable", exact: true })).toBeVisible();
   const home = tab(page, "Home");
   await expect(home.locator(".dv-default-tab-action")).toHaveCount(0);
   await home.click({ button: "middle" });

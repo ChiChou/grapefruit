@@ -1,3 +1,4 @@
+import { AppDetails, AppPaths } from "./AppDetails";
 import { useRuntimes } from "@/context/RuntimeContext";
 import { useTranslation } from "react-i18next";
 import { useDock } from "@/context/DockContext";
@@ -50,7 +51,6 @@ function DroidSummary() {
 function Directories() {
   const { t } = useTranslation();
   const { platform, fruity, droid } = useSession();
-  const { openSingletonPanel } = useDock();
   const api = platform === "droid" ? droid : fruity;
   const { data: roots } = usePlatformQuery(["fileRoots"], () => api!.fs.roots());
   if (!roots) return null;
@@ -60,12 +60,8 @@ function Directories() {
   ].filter((item) => item.path);
   return <section aria-label={t("directories")} className="mb-5 border-b pb-4">
     <h2 className="mb-2 text-sm font-medium">{t("directories")}</h2>
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-xs">
-      {paths.map(({ label, path }) => <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="min-w-0"><button type="button" title={path}
-        onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path, request: crypto.randomUUID() } })}
-        className="break-all text-left font-mono text-foreground/80 underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-current focus-visible:outline-ring"
-      >{path}</button></dd></div>)}
-    </dl>
+    <AppPaths rows={paths.map(({ label, path }) => ({ label, value: path, directory: true }))} />
+    <AppDetails />
   </section>;
 }
 
