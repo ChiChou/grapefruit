@@ -87,8 +87,9 @@ test.beforeEach(async ({ page }) => {
         key === "il2cpp.statics" ? [{ name: "Score", type: "System.Int64", value: "9223372036854775807" }] :
         key === "il2cpp.instances" ? { total: 3, objects: [{ address: "0x4321", className: "Fixture.GameState" }], truncated: true, capturedAt: Date.now() } :
         key === "keychain.list" ? [
-          { service: "Fixture secret", account: "tester", clazz: "generic", persistentRef: "fixture-ref", raw: secret.toString("base64") },
+          { service: "Fixture secret", account: "tester", clazz: "generic", persistentRef: "fixture-ref", modification: "2026-11-25T12:00:00Z", entitlementGroup: "test.fixture", prot: "WhenUnlocked", raw: secret.toString("base64") },
           { service: "Invalid secret", account: "tester", clazz: "genp", raw: "!!!!" },
+          { label: "Fixture certificate", clazz: "cert", persistentRef: "cert-ref", raw: "AQIDBA==" },
         ] :
         key === "userdefaults.enumerate" ? { ...values, BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
         key === "memory.dump" ? Buffer.alloc(Number(args[1]), 0x41) :
@@ -575,7 +576,7 @@ test("Home stays pinned and its directory links reveal folders in the pinned Bro
 test("KeyChain password and inline UserDefaults data commit through their own APIs", async ({ page }) => {
   await tool(page, "KeyChain");
   await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
-  await page.getByRole("row").filter({ has: page.getByRole("grid") }).getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("region", { name: "Keychain item", exact: true }).getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
   await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
   await page.getByRole("button", { name: "Replace selection" }).click();
@@ -613,13 +614,14 @@ test("KeyChain raw data uses the interactive hex viewer", async ({ page }) => {
   await first.press("Shift+ArrowRight");
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000001: 01", exact: true })).toHaveAttribute("aria-selected", "true");
   const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  if (!(await inspector.isVisible())) await page.getByRole("button", { name: "Inspector", exact: true }).click();
   await expect(inspector.locator("div").filter({ has: page.locator("dt", { hasText: /^Uint16$/ }) }).last()).toContainText("256");
   await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0xf0");
   await page.getByRole("button", { name: "Go", exact: true }).click();
   await expect(page.getByRole("gridcell", { name: "Hex byte 000000F0: F0", exact: true })).toBeFocused();
   await page.getByRole("row").filter({ hasText: "Invalid secret" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Invalid Base64 data" })).toBeVisible();
-  await expect(page.getByRole("grid")).toBeVisible();
+  await expect(page.getByRole("grid")).toHaveCount(0);
 });
 
 
@@ -699,4 +701,49 @@ for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls
   await expect(page.getByRole("button", { name: "Hooks · 0", exact: true })).toBeVisible();
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("hooks-ipad.png") });
+});
+
+
+test("KeyChain uses a separate inspector at desktop and tablet sizes and opens dockable items", async ({ page }, info) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await tool(page, "KeyChain");
+  const row = page.getByRole("row").filter({ hasText: "Fixture secret" });
+  await row.click();
+  const list = page.getByTestId("keychain-list");
+  const inspector = page.getByTestId("keychain-inspector");
+  const left = (await list.boundingBox())!, right = (await inspector.boundingBox())!;
+  expect(right.x).toBeGreaterThanOrEqual(left.x + left.width - 1);
+  expect(Math.abs(right.y - left.y)).toBeLessThan(2);
+  await expect(row.getByRole("grid")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("keychain-desktop.png") });
+  await inspector.getByRole("button", { name: "Edit", exact: true }).click();
+  await inspector.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
+  await inspector.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
+  await inspector.getByRole("button", { name: "Replace selection" }).click();
+  await page.getByRole("row").filter({ hasText: "Invalid secret" }).click();
+  await expect(row).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "Certificates", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "All Items", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect.poll(async () => Math.abs((await inspector.boundingBox())!.x - (await list.boundingBox())!.x)).toBeLessThan(2);
+  const top = (await list.boundingBox())!, bottom = (await inspector.boundingBox())!;
+  expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  await expect(inspector.getByRole("button", { name: "Commit", exact: true })).toBeEnabled();
+  await expect(inspector.getByRole("gridcell", { name: "Hex byte 00000000: 42", exact: true })).toBeVisible();
+  await inspector.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("keychain-ipad.png") });
+  await row.dblclick();
+  await expect(tab(page, "Fixture secret")).toBeVisible();
+  const saved = await page.evaluate(() => Object.values(localStorage).filter((value) => value.includes('"keychainItem"')));
+  expect(saved.join("")).not.toContain('"raw"');
+  expect(saved.join("")).toContain('"reference":"fixture-ref"');
+  await page.reload();
+  await expect(tab(page, "Fixture secret")).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true })).toBeVisible();
+  await tab(page, "KeyChain").click();
+  await page.getByRole("tab", { name: "Certificates", exact: true }).click();
+  await page.getByRole("row").filter({ hasText: "Fixture certificate" }).click();
+  await expect(inspector.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await inspector.getByRole("tab", { name: "Attributes", exact: true }).click();
+  await expect(inspector.getByText("Certificate", { exact: true }).last()).toBeVisible();
 });

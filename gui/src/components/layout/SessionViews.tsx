@@ -19,6 +19,7 @@ import { FruityClassDetailTab } from "../tabs/FruityClassDetailTab";
 import { FruityClassDumpTab } from "../tabs/FruityClassDumpTab";
 import { DroidClassDetailTab } from "../tabs/DroidClassDetailTab";
 import { FruityBinaryCookieTab } from "../tabs/FruityBinaryCookieTab";
+import { FruityKeychainItemTab } from "../tabs/FruityKeychainItemTab";
 import { FruityKeychainTab } from "../tabs/FruityKeychainTab";
 import { FruityUIDumpTab } from "../tabs/FruityUIDumpTab";
 import { MemoryPreviewTab } from "../tabs/MemoryPreviewTab";
@@ -70,6 +71,7 @@ export const views = {
     javaClassDetail: DroidClassDetailTab,
     binaryCookie: FruityBinaryCookieTab,
     keychain: FruityKeychainTab,
+    keychainItem: FruityKeychainItemTab,
     uiDump: FruityUIDumpTab,
     memory: MemoryPreviewTab,
     memoryScan: MemoryScanTab,
