@@ -72,17 +72,17 @@ export function ModuleHeader({ path, active }: { path: string; active: string })
   const mod = modules.find((item) => item.path === path);
   const name = mod?.name ?? path.split("/").pop() ?? path;
   return <header className="shrink-0 border-b bg-sidebar/20" data-testid="module-header">
-    <div className="flex min-w-0 items-center gap-2 px-3 pt-2">
+    <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-2 px-3 py-1">
       <Package className="size-4 shrink-0 text-muted-foreground" />
-      <h2 className="min-w-0 flex-1 truncate text-[13px] font-medium" title={name}>{name}</h2>
-      {mod && <><span className="shrink-0 font-mono text-[11px] text-muted-foreground">{(mod.size / 1024 / 1024).toFixed(1)} MiB</span><ModuleActions mod={mod} toolsOnly /></>}
-    </div>
-    {mod && <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 px-3 py-2"><ModuleRange mod={mod} /><div className="min-w-0 flex-1 basis-48"><ModulePath mod={mod} /></div></div>}
-    <nav aria-label="Module views" className="flex overflow-x-auto px-1">
+      <h2 className="min-w-0 max-w-60 flex-1 basis-24 truncate text-[13px] font-medium" title={name}>{name}</h2>
+      <nav aria-label="Module views" className="flex min-w-0 overflow-x-auto">
       {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <button key={view} type="button" aria-current={view === active ? "page" : undefined}
         onClick={() => openFilePanel({ id: `${view}:${path}`, component: view, title: `${name} · ${t(label)}`, params: { path } })}
         className="h-8 shrink-0 border-b-2 border-transparent px-3 text-xs text-muted-foreground hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground">{t(label)}</button>)}
-    </nav>
+      </nav>
+      {mod && <><span className="shrink-0 font-mono text-[11px] text-muted-foreground">{(mod.size / 1024 / 1024).toFixed(1)} MiB</span><ModuleActions mod={mod} toolsOnly /></>}
+    </div>
+    {mod && <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 px-3 py-2"><ModuleRange mod={mod} /><div className="min-w-0 flex-1 basis-48"><ModulePath mod={mod} /></div></div>}
   </header>;
 }
 
@@ -102,9 +102,9 @@ export function ModulesPanel() {
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("modules_search")} placeholder={t("modules_search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filtered.length} / {modules.length}</span>
       <Button variant="ghost" size="icon-xs" aria-label={t("reload")} title={t("reload")} data-action="refresh" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
     </div>
-    <div className="border-b px-3 py-1 text-[11px] tabular-nums text-muted-foreground">{filtered.length} / {modules.length}</div>
     {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message}</div>}
     <div ref={scrollRef} {...keys} className="min-h-0 flex-1 overflow-auto">
       {isLoading ? <p className="p-3 text-xs text-muted-foreground">{t("loading")}</p> : !filtered.length ? <p className="p-3 text-xs text-muted-foreground">{t("no_results")}</p> : <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>

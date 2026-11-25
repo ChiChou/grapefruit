@@ -27,10 +27,12 @@ export function FilesPanel({ location }: { location?: string }) {
     openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path, tree: false, request: crypto.randomUUID() } });
   };
   return <div className="flex h-full min-h-0 flex-col">
-    <Tabs value={root} onValueChange={(value) => { setRoot(value); if (roots) open(value === "home" ? roots.home : roots.bundle); }}>
-      <TabsList variant="line" className="h-9 w-full border-b"><TabsTrigger value="home" className="flex-1">{t("home")}</TabsTrigger>{mode === "app" && <TabsTrigger value="bundle" className="flex-1">{platform === "droid" ? "APK" : t("bundle")}</TabsTrigger>}</TabsList>
+    <div className="flex min-h-9 shrink-0 flex-wrap items-center border-b">
+    <Tabs className="min-w-0 flex-1" value={root} onValueChange={(value) => { setRoot(value); if (roots) open(value === "home" ? roots.home : roots.bundle); }}>
+      <TabsList variant="line" className="h-9 w-full"><TabsTrigger value="home" className="flex-1">{t("home")}</TabsTrigger>{mode === "app" && <TabsTrigger value="bundle" className="flex-1">{platform === "droid" ? "APK" : t("bundle")}</TabsTrigger>}</TabsList>
     </Tabs>
-    <label className="flex h-8 shrink-0 items-center gap-2 border-b px-3 text-xs text-muted-foreground"><Checkbox checked={hidden} onCheckedChange={(value) => setHidden(value === true)} />{t("show_hidden_files")}</label>
+    <label className="flex h-8 shrink-0 items-center gap-1.5 px-2 text-xs text-muted-foreground"><Checkbox checked={hidden} onCheckedChange={(value) => setHidden(value === true)} />{t("show_hidden_files")}</label>
+    </div>
     {error && <p role="alert" className="p-3 text-xs text-destructive">{error.message}</p>}
     <div className="min-h-0 flex-1">{roots && <DirectoryTree key={root} root={root === "home" ? "~" : "!"} rootPath={root === "home" ? roots.home : roots.bundle} apiReady={status === Status.Ready && !!api} showHidden={hidden} loadDirectory={load} onDirectorySelect={open} currentPath={path} />}</div>
   </div>;

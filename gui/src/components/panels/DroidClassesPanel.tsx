@@ -37,24 +37,9 @@ export function DroidClassesPanel() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="p-3 space-y-3 border-b border-border/50">
-        {!isLoading && (
-          <>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                data-search
-              placeholder={t("search")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-8 text-sm"
-              />
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()} {t("items")}
-            </div>
-          </>
-        )}
+      <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-2 py-1">
+        <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+        {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
       </div>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (

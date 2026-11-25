@@ -7,7 +7,7 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { useDock } from "@/context/DockContext";
 import { useFruityQuery } from "@/lib/queries";
@@ -49,40 +49,16 @@ export function FruityClassesPanel() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="p-3 space-y-3 border-b border-border/50">
-        <ToggleGroup
-          value={[scope]}
-          onValueChange={(values) => {
-            const last = values[values.length - 1];
-            if (last) handleScopeChange(last);
-          }}
-          variant="outline"
-          size="sm"
-          className="w-full"
-        >
-          <ToggleGroupItem value="__main__" className="flex-1">{t("main")}</ToggleGroupItem>
-          {!isDaemon && (
-            <ToggleGroupItem value="__app__" className="flex-1">{t("app")}</ToggleGroupItem>
-          )}
-          <ToggleGroupItem value="__global__" className="flex-1">{t("global")}</ToggleGroupItem>
-        </ToggleGroup>
-        {!isLoading && (
-          <>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                data-search
-              placeholder={t("search")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 h-8 text-sm"
-              />
-            </div>
-            <div className="text-xs text-muted-foreground">
-              {filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()} {t("items")}
-            </div>
-          </>
-        )}
+      <Tabs value={scope} onValueChange={handleScopeChange} className="shrink-0">
+        <TabsList variant="line" className="h-9 w-full border-b">
+          <TabsTrigger value="__main__" className="flex-1">{t("main")}</TabsTrigger>
+          {!isDaemon && <TabsTrigger value="__app__" className="flex-1">{t("app")}</TabsTrigger>}
+          <TabsTrigger value="__global__" className="flex-1">{t("global")}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-2 py-1">
+        <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+        {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
       </div>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
