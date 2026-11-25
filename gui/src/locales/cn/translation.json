@@ -841,5 +841,17 @@
   "runtime_search_traffic": "搜索通道通信记录",
   "no": "否",
   "status": "状态",
-  "runtime_js_libraries": "JS 库"
+  "runtime_js_libraries": "JS 库",
+  "urls_search": "搜索协议或处理程序",
+  "urls_registered": "已注册协议",
+  "urls_custom": "自定义 URL",
+  "urls_role": "角色",
+  "urls_activity": "Activity",
+  "urls_hosts": "主机",
+  "urls_recent": "最近请求",
+  "urls_no_requests": "尚未发送请求。",
+  "urls_dispatched": "已发送",
+  "urls_generate": "生成",
+  "urls_return": "返回 URL 字符串 · ⌘ / Ctrl + Enter",
+  "urls_preview": "生成的 URL"
 }

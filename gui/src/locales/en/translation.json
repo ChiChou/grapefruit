@@ -849,5 +849,17 @@
   "runtime_search_traffic": "Search channel traffic",
   "no": "No",
   "status": "Status",
-  "runtime_js_libraries": "JS libraries"
+  "runtime_js_libraries": "JS libraries",
+  "urls_search": "Search schemes or handlers",
+  "urls_registered": "Registered schemes",
+  "urls_custom": "Custom URL",
+  "urls_role": "Role",
+  "urls_activity": "Activity",
+  "urls_hosts": "Hosts",
+  "urls_recent": "Recent requests",
+  "urls_no_requests": "No requests sent.",
+  "urls_dispatched": "Dispatched",
+  "urls_generate": "Generate",
+  "urls_return": "Return a URL string · ⌘ / Ctrl + Enter",
+  "urls_preview": "Generated URL"
 }
