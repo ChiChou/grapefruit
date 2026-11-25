@@ -28,3 +28,6 @@ public/hbc.wasm
 
 # Claude Code
 .claude/
+
+test-results/
+playwright-report/
