@@ -1,4 +1,4 @@
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 
 import { ImportsListView } from "../views/ImportsListView";
 import { SectionsListView } from "../views/SectionsListView";
@@ -12,7 +12,7 @@ interface ModuleViewParams {
 
 export function ModuleImportsTab({
   params,
-}: IDockviewPanelProps<ModuleViewParams>) {
+}: ViewProps<ModuleViewParams>) {
   return (
     <div className="h-full flex flex-col p-4 overflow-hidden">
       <ImportsListView path={params.path} />
@@ -22,7 +22,7 @@ export function ModuleImportsTab({
 
 export function ModuleSectionsTab({
   params,
-}: IDockviewPanelProps<ModuleViewParams>) {
+}: ViewProps<ModuleViewParams>) {
   return (
     <div className="h-full flex flex-col p-4 overflow-hidden">
       <SectionsListView path={params.path} />
@@ -32,7 +32,7 @@ export function ModuleSectionsTab({
 
 export function ModuleClassesTab({
   params,
-}: IDockviewPanelProps<ModuleViewParams>) {
+}: ViewProps<ModuleViewParams>) {
   return (
     <div className="h-full flex flex-col p-4 overflow-hidden">
       <ClassesListView path={params.path} />
@@ -42,7 +42,7 @@ export function ModuleClassesTab({
 
 export function ModuleSymbolsTab({
   params,
-}: IDockviewPanelProps<ModuleViewParams>) {
+}: ViewProps<ModuleViewParams>) {
   return (
     <div className="h-full flex flex-col p-4 overflow-hidden">
       <SymbolsListView path={params.path} />
@@ -52,7 +52,7 @@ export function ModuleSymbolsTab({
 
 export function ModuleExportedTab({
   params,
-}: IDockviewPanelProps<ModuleViewParams>) {
+}: ViewProps<ModuleViewParams>) {
   return (
     <div className="h-full flex flex-col p-4 overflow-hidden">
       <ExportedListView path={params.path} />

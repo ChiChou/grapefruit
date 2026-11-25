@@ -221,6 +221,7 @@ export function SQLiteEditorTab({
         <div className="h-full flex flex-col border-r">
           <div className="p-2 border-b">
             <Input
+              data-search
               placeholder={t("search")}
               value={tableSearch}
               onChange={(e) => setTableSearch(e.target.value)}
@@ -261,9 +262,9 @@ export function SQLiteEditorTab({
                   disabled={isLoadingTable || !sqlCode.trim()}
                 >
                   {queryMutation.isPending ? (
-                    <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                    <Loader2 className="w-3 h-3 animate-spin " />
                   ) : (
-                    <Play className="w-3 h-3 mr-1" />
+                    <Play className="w-3 h-3 " />
                   )}
                   {t("run")}
                 </Button>

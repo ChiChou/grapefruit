@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2, AlertCircle } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 
@@ -47,7 +47,7 @@ function fmt(n: number) {
   return `${n}B`;
 }
 
-export function MemoryMapsTab(_props: IDockviewPanelProps) {
+export function MemoryMapsTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, isReady, error: sessionError } = useR2Session();
   const [maps, setMaps] = useState<MapEntry[]>([]);

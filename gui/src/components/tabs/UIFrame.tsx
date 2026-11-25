@@ -92,7 +92,7 @@ export function UIFrame({ value, original, parent, disabled, onChange }: {
     <div aria-hidden="true" className="absolute border border-dashed border-muted-foreground/40 bg-background/40" style={{ left: ox, top: oy, width: parent[0] * scale, height: parent[1] * scale }} />
     <div className="absolute" style={{ left: ox + box[0] * scale, top: oy + box[1] * scale, width: Math.max(20, box[2] * scale), height: Math.max(20, box[3] * scale) }}>
       <button type="button" aria-label={t("ui_move_frame")} title={t("ui_move_frame")} disabled={disabled || !valid}
-        className="absolute inset-0 flex items-center justify-center rounded-sm border-2 border-primary bg-primary/15 text-primary touch-none cursor-move focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
+        className="absolute inset-0 flex items-center justify-center rounded-sm border-2 border-primary bg-primary/15 text-primary touch-none cursor-move focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default"
         onPointerDown={e => start(e)} onKeyDown={e => key(e)} {...events}><Move className="size-4 pointer-events-none" /></button>
       {edges.map(({ edge, name, cursor }) => <button type="button" key={name} disabled={disabled || !valid}
         aria-label={t("ui_resize_frame", { edge: t(`ui_edge_${name}`) })} title={t("ui_resize_frame", { edge: t(`ui_edge_${name}`) })}

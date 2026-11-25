@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Bookmark, Trash2, MapPin } from "lucide-react";
 import { useR2 } from "@/context/R2Context";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
-export function BookmarksTab(_props: IDockviewPanelProps) {
+export function BookmarksTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { addr, seek, bookmarks, addBookmark, removeBookmark } = useR2();
   const [label, setLabel] = useState("");

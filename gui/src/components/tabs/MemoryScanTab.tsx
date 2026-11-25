@@ -312,7 +312,7 @@ export function MemoryScanTab() {
       <ResizablePanel defaultSize="60%" minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
-          <div className="flex items-center gap-2 p-2 border-b shrink-0 flex-wrap">
+          <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0 flex-wrap">
             <Select value={dataType} onValueChange={(v) => { if (v) setDataType(v as DataType); }}>
               <SelectTrigger className="w-28 h-8 text-xs">
                 <SelectValue />

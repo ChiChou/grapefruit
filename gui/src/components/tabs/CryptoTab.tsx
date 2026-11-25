@@ -1,3 +1,4 @@
+import { usePin } from "@/lib/use-pin";
 import {
   useEffect,
   useRef,
@@ -336,7 +337,7 @@ export function CryptoTab() {
   }, [selectedId, setSelectedId]);
 
   // Single toggle state for all crypto hooks
-  const [hookEnabled, setHookEnabled] = useState<boolean | null>(null);
+  const [hookEnabled, setHookEnabled] = usePin(CRYPTO_PIN_ID);
   const [hookLoading, setHookLoading] = useState(false);
   const [filter, setFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<Set<string>>(new Set());
@@ -359,7 +360,7 @@ export function CryptoTab() {
     if (initialActive !== undefined && hookEnabled === null) {
       setHookEnabled(initialActive);
     }
-  }, [initialActive, hookEnabled]);
+  }, [initialActive, hookEnabled, setHookEnabled]);
 
   const handleToggleHook = async (enabled: boolean) => {
     const api = isDroid ? droid : fruity;
@@ -495,7 +496,8 @@ export function CryptoTab() {
           </Button>
         )}
         <Input
-          placeholder={t("filter")}
+          data-search
+              placeholder={t("filter")}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           className="h-8 text-xs max-w-xs"

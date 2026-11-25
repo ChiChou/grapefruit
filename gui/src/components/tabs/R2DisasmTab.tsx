@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 import { useR2 } from "@/context/R2Context";
 
 import "../tabs/DisassemblyTab.css";
 
-export function R2DisasmTab(_props: IDockviewPanelProps) {
+export function R2DisasmTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, disassemble, isReady } = useR2Session();
   const { addr, showBytes } = useR2();

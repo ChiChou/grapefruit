@@ -632,7 +632,7 @@ export function ChecksecTab() {
   return (
     <div className="h-full flex flex-col overflow-hidden">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 p-2 border-b shrink-0">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
@@ -646,7 +646,7 @@ export function ChecksecTab() {
           onClick={handleDownload}
           disabled={!data}
         >
-          <Save className="h-4 w-4 mr-1" />
+          <Save className="h-4 w-4 " />
         </Button>
         <span className="text-xs text-muted-foreground ml-auto">
           {(data as unknown[])?.length ?? 0} modules

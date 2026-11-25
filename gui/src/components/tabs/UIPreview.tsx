@@ -211,7 +211,7 @@ export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, parent }
     <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-background/95 p-3 backdrop-blur-sm">
       <div className="min-w-0 space-y-1">
         <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t("ui_properties")}</p>
-        <button type="button" className="group inline-flex items-start gap-1 text-left font-mono text-xs font-medium leading-relaxed hover:underline focus-visible:outline-2 focus-visible:outline-ring" onClick={() => onOpenClass(node.clazz)}><span className="break-all">{node.clazz}</span><ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" /></button>
+        <button type="button" className="group inline-flex items-start gap-1 text-left font-mono text-xs font-medium leading-relaxed hover:underline focus-visible:outline-1 focus-visible:outline-ring" onClick={() => onOpenClass(node.clazz)}><span className="break-all">{node.clazz}</span><ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" /></button>
       </div>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={t("dismiss")} aria-keyshortcuts="Escape" title={`${t("dismiss")} (Esc)`} onClick={onDismiss}><X /></Button>
     </header>
@@ -263,7 +263,7 @@ export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, parent }
     <section className="space-y-3 border-t p-3">
       {node.delegate?.name && <div className="space-y-1">
         <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t("ui_delegate")}</p>
-        <button type="button" className="group inline-flex items-start gap-1 text-left font-mono text-[11px] leading-relaxed hover:underline focus-visible:outline-2 focus-visible:outline-ring" onClick={() => onOpenClass(node.delegate!.name!)}><span className="break-all">{node.delegate.name}</span><ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" /></button>
+        <button type="button" className="group inline-flex items-start gap-1 text-left font-mono text-[11px] leading-relaxed hover:underline focus-visible:outline-1 focus-visible:outline-ring" onClick={() => onOpenClass(node.delegate!.name!)}><span className="break-all">{node.delegate.name}</span><ArrowUpRight className="mt-0.5 size-3 shrink-0 text-muted-foreground group-hover:text-foreground" /></button>
       </div>}
       {node.description && <div className="space-y-2">
         <h4 className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{t("ui_description")}</h4>

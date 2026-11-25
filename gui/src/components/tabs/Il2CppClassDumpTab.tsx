@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Copy, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import Editor from "@monaco-editor/react";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { usePlatformQuery } from "@/lib/queries";
 
 export function Il2CppClassDumpTab(
-  props: IDockviewPanelProps<{ assemblyName: string; fullName: string }>,
+  props: ViewProps<{ assemblyName: string; fullName: string }>,
 ) {
   const { assemblyName, fullName } = props.params;
   const { theme } = useTheme();

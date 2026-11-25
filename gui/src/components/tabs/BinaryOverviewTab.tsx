@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2, AlertCircle } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 import { Badge } from "@/components/ui/badge";
@@ -103,7 +103,7 @@ function EntropyBar({ values }: { values: number[] }) {
   );
 }
 
-export function BinaryOverviewTab(_props: IDockviewPanelProps) {
+export function BinaryOverviewTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, isReady, error: sessionError } = useR2Session();
   const [data, setData] = useState<Overview | null>(null);

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 import { useR2 } from "@/context/R2Context";
 import { CFGView, type CFGNode, type CFGEdge } from "@/components/shared/CFGView";
 
-export function R2GraphTab(_props: IDockviewPanelProps) {
+export function R2GraphTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { graph, isReady } = useR2Session();
   const { addr } = useR2();

@@ -5,7 +5,7 @@ import { Decompiler } from "@/components/shared/Decompiler";
 import "./DisassemblyTab.css";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import {
   AlertCircle,
   Loader2,
@@ -33,7 +33,7 @@ interface AnalysisResult {
 
 export function DisassemblyTab({
   params,
-}: IDockviewPanelProps<DisassemblyTabParams>) {
+}: ViewProps<DisassemblyTabParams>) {
   const { t } = useTranslation();
   const address = params?.address || "";
   const [viewMode, setViewMode] = useState<ViewMode>("disassembly");

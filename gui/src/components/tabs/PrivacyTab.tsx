@@ -342,7 +342,7 @@ export function PrivacyTab() {
       <ResizablePanel defaultSize="65%" minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
-          <div className="flex items-center gap-2 p-2 border-b shrink-0 flex-wrap">
+          <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0 flex-wrap">
             {isActive ? (
               <Button
                 variant="outline"

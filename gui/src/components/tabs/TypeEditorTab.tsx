@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2, AlertCircle, Plus, Play } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { useR2Session } from "@/lib/use-r2-session";
@@ -18,7 +18,7 @@ interface TypeDef {
   size?: number;
 }
 
-export function TypeEditorTab(_props: IDockviewPanelProps) {
+export function TypeEditorTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, isReady, error: sessionError } = useR2Session();
   const { theme } = useTheme();

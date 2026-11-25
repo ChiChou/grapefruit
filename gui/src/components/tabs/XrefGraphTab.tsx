@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2, AlertCircle } from "lucide-react";
 import dagre from "@dagrejs/dagre";
 import { useR2Session } from "@/lib/use-r2-session";
@@ -26,7 +26,7 @@ interface XrefEdge {
 const NODE_W = 180;
 const NODE_H = 28;
 
-export function XrefGraphTab({ params }: IDockviewPanelProps<XrefGraphParams>) {
+export function XrefGraphTab({ params }: ViewProps<XrefGraphParams>) {
   const { t } = useTranslation();
   const { cmd, isReady, error: sessionError } = useR2Session();
   const r2 = useR2();

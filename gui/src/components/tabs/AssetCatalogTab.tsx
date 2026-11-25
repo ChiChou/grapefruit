@@ -136,8 +136,8 @@ export function AssetCatalogTab({
     return (
       <div className="flex flex-col items-center justify-center h-full gap-2 text-destructive">
         <span>{(catalogError as Error).message}</span>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          <RefreshCw className="w-4 h-4 mr-2" />
+        <Button variant="ghost" size="sm" data-action="refresh" onClick={() => refetch()}>
+          <RefreshCw className="w-4 h-4 " />
           {t("retry")}
         </Button>
       </div>
@@ -150,14 +150,13 @@ export function AssetCatalogTab({
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={catalogLoading}
         >
-          <RefreshCw className="w-4 h-4 mr-2" />
+          <RefreshCw className="w-4 h-4 " />
           {t("reload")}
         </Button>
         {catalogInfo && (
@@ -180,7 +179,8 @@ export function AssetCatalogTab({
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
-                  placeholder={t("search")}
+                  data-search
+              placeholder={t("search")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-8 h-8"

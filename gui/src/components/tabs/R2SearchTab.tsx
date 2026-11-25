@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2, Search } from "lucide-react";
 import { useR2Session } from "@/lib/use-r2-session";
 import { Input } from "@/components/ui/input";
@@ -53,7 +53,7 @@ function parseResults(_mode: Mode, raw: string): Result[] {
   return results;
 }
 
-export function R2SearchTab(_props: IDockviewPanelProps) {
+export function R2SearchTab(_props: ViewProps) {
   const { t } = useTranslation();
   const { cmd, isReady } = useR2Session();
   const r2 = useR2();
