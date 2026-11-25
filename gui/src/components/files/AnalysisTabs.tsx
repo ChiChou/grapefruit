@@ -41,7 +41,7 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
       event.preventDefault(); event.stopPropagation(); closeTab(active);
     }
   }}>
-    <div className="flex h-9 min-w-0 shrink-0 border-b"><div ref={strip} role="tablist" aria-label="Analysis documents" className="flex min-w-0 flex-1 overflow-x-auto bg-muted/20" onKeyDown={(event) => {
+    <div hidden={!tabs.length} className="flex h-9 min-w-0 shrink-0 border-b"><div ref={strip} role="tablist" aria-label="Analysis documents" className="flex min-w-0 flex-1 overflow-x-auto bg-muted/20" onKeyDown={(event) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
       const index = buttons.indexOf(event.target as HTMLButtonElement);
