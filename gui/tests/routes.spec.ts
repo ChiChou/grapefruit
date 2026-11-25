@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
+import { catalog } from "../../agent/src/common/hooks/catalog.ts";
 
 let io: Server;
 let sessions: Socket[];
@@ -29,6 +30,7 @@ test.beforeEach(async ({ page }) => {
   let preference = Buffer.from([0, 1, 2, 3]);
   const values: Record<string, { type: string; readable: string; value: string | number }> = { Rating: { type: "number", readable: "100", value: 100 }, Greeting: { type: "string", readable: "hello", value: "hello" } };
   const active = new Set<string>();
+  const catalogFixture = catalog([{ id: "group/network", children: ["nsurl", "flutter", "absent"].map((id) => ({ id, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => id !== "absent" } })) }]);
   let trace: Record<string, unknown> | null = null;
   const http = createServer();
   io = new Server(http, { transports: ["polling"], pingInterval: 5000 });
@@ -37,6 +39,7 @@ test.beforeEach(async ({ page }) => {
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
       if (key === "threads.trace" && oldAgent) { ack("RPC method threads.trace failed: threads.trace not found"); return; }
+      if (key === "pins.set") { ack(null, catalogFixture.set(args[0], args[1])); return; }
       if (key === "userdefaults.update") {
         const previous = values[args[0]];
         if (previous.type === "number" && !/^[+-]?\d+$/.test(args[1])) { ack("Enter a finite decimal number"); return; }
@@ -63,6 +66,7 @@ test.beforeEach(async ({ page }) => {
         key === "symbol.modules" ? modules :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
         key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
+        key === "pins.tree" ? catalogFixture.tree() :
         key === "pins.list" ? ["nsurl", "flutter"].map((id) => ({ id, active: active.has(id), available: true })) :
         key === "pins.available" ? true :
         key === "pins.active" ? active.has(args[0]) :
@@ -326,8 +330,11 @@ test("capture events continue away from their route and global controls stay acc
   await expect(page.getByText("https://example.test/background", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hooks · 0", exact: true }).click();
   const hooks = page.getByRole("dialog", { name: "Hooks", exact: true });
-  await expect(hooks.getByRole("switch", { name: "nsurl", exact: true })).toBeVisible({ timeout: 5000 });
-  await hooks.getByRole("switch", { name: "nsurl", exact: true }).click();
+  await expect(hooks.getByText("No active hooks", { exact: true })).toBeVisible();
+  await expect(hooks.getByRole("switch")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await tool(page, "Hook Templates");
+  await page.getByRole("checkbox", { name: "NSURL", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await tool(page, "Home");
@@ -514,7 +521,7 @@ test("Flutter inspects engines, links channels to traffic and shares hook contro
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hooks · 1", exact: true }).click();
-  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("switch", { name: "flutter", exact: true }).click();
+  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("button", { name: "Stop Flutter Channels", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   expect(sessions).toHaveLength(1);
@@ -659,4 +666,37 @@ test("Threads handles an incompatible agent without repeated trace errors", asyn
   await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
   await expect(popup.getByRole("alert")).toHaveCount(0);
   await expect(popup.getByRole("button", { name: "Stalker", exact: true })).toBeEnabled();
+});
+
+for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls groups and the popover contains only active leaves`, async ({ page }, info) => {
+  if (platform === "droid") await page.goto(base.replace("fruity", "droid"));
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await tool(page, "Hook Templates");
+  const panel = page.getByRole("complementary", { name: "Hook Templates", exact: true });
+  await expect(panel.getByRole("textbox")).toHaveCount(0);
+  const group = panel.getByRole("checkbox", { name: "Network", exact: true });
+  await panel.getByRole("checkbox", { name: "NSURL", exact: true }).click();
+  await expect(group).toHaveAttribute("aria-checked", "mixed");
+  await group.click();
+  await expect(group).toBeChecked();
+  await expect(panel.getByRole("checkbox", { name: "absent", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Hooks · 2", exact: true }).click();
+  const popup = page.getByRole("dialog", { name: "Hooks", exact: true });
+  await expect(popup.getByText("Network", { exact: true })).toHaveCount(0);
+  await expect(popup.getByText("absent", { exact: true })).toHaveCount(0);
+  await popup.getByRole("button", { name: "Stop NSURL", exact: true }).click();
+  await expect(group).toHaveAttribute("aria-checked", "mixed");
+  await page.screenshot({ path: info.outputPath("hooks-desktop.png") });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const row = panel.getByRole("treeitem", { name: "Network", exact: true });
+  await row.focus(); await row.press("ArrowLeft");
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.press("ArrowRight"); await row.press("Space");
+  await expect(group).toBeChecked();
+  await row.press("Space");
+  await expect(group).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Hooks · 0", exact: true })).toBeVisible();
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("hooks-ipad.png") });
 });

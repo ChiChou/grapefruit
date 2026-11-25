@@ -1,6 +1,7 @@
 import type { Runtimes } from "@/context/RuntimeContext";
 import type React from "react";
 import {
+  Anchor,
   FileText,
   FileCode,
   FolderOpen,
@@ -82,6 +83,7 @@ const pf = (
 const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
   "fruity:app": [
     rf("home", Info, "home"),
+    rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
@@ -90,12 +92,14 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
   ],
   "fruity:daemon": [
     rf("home", Info, "home"),
+    rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "droid:app": [
     rf("home", Info, "home"),
+    rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("components", Puzzle, "components"),
     rf("modules", Package, "modules"),
@@ -104,6 +108,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
   ],
   "droid:daemon": [
     rf("home", Info, "home"),
+    rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
     rf("il2cpp", SiUnity, "IL2CPP"),

@@ -16,6 +16,7 @@ import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
 import { DroidURLSchemesPanel } from "../panels/DroidURLSchemesPanel";
 import { FruityPluginsPanel } from "../panels/FruityPluginsPanel";
 import { DroidComponentsPanel } from "../panels/DroidComponentsPanel";
+import { HooksPanel } from "../panels/HooksPanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
 const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels"]);
@@ -79,6 +80,7 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
   if (active && !visited.includes(active)) setVisited((old) => [...old, active]);
   const panels: Record<string, React.ReactNode> = {
     inspect: <InspectPanel document={document} />,
+    hooks: <HooksPanel />,
     files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,
     urls: platform === "droid" ? <DroidURLSchemesPanel /> : <FruityURLSchemesPanel />,
     extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel />,
