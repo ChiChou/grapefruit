@@ -64,11 +64,10 @@ export function FruityURLSchemesPanel() {
               {(error as Error)?.message}
             </AlertDescription>
           </Alert>
-          <Button
-            variant="link"
+          <Button variant="link"
             size="sm"
             className="text-xs"
-            onClick={() => refetch()}
+            data-action="refresh" onClick={() => refetch()}
           >
             {t("reload")}
           </Button>
@@ -115,11 +114,10 @@ export function FruityURLSchemesPanel() {
               : t("no_url_schemes")}
           </span>
           {!searchQuery.trim() && (
-            <Button
-              variant="link"
+            <Button variant="link"
               size="sm"
               className="text-xs"
-              onClick={() => refetch()}
+              data-action="refresh" onClick={() => refetch()}
             >
               {t("reload")}
             </Button>
@@ -136,6 +134,7 @@ export function FruityURLSchemesPanel() {
           <div className="relative">
             <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
+              data-search
               placeholder={t("search")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

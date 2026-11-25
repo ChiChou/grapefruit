@@ -1,3 +1,4 @@
+import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
@@ -32,6 +33,7 @@ export function DroidClassesPanel() {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ITEM_HEIGHT,
   });
+  const keys = useList(scrollRef, { count: filteredClasses.length, scroll: (index) => virtualizer.scrollToIndex(index) });
 
   return (
     <div className="h-full flex flex-col">
@@ -41,7 +43,8 @@ export function DroidClassesPanel() {
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder={t("search")}
+                data-search
+              placeholder={t("search")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9 h-8 text-sm"
@@ -53,7 +56,7 @@ export function DroidClassesPanel() {
           </>
         )}
       </div>
-      <div ref={scrollRef} className="flex-1 min-h-0 h-full overflow-auto">
+      <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
           <div className="px-3 py-1.5 space-y-2">
             {Array.from({ length: 16 }).map((_, i) => (
@@ -75,6 +78,7 @@ export function DroidClassesPanel() {
                   style={{ height: vItem.size, transform: `translateY(${vItem.start}px)` }}
                 >
                   <button
+                    data-nav-index={vItem.index}
                     type="button"
                     className="text-sm font-mono truncate text-foreground hover:text-primary transition-colors w-full text-left cursor-pointer"
                     onClick={() =>

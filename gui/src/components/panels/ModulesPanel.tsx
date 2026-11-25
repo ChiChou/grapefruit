@@ -1,9 +1,10 @@
+import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Search, EllipsisVertical, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { SiFlutter } from "@icons-pack/react-simple-icons";
+import { FileActions } from "../files/FileActions";
 
 import { useDock } from "@/context/DockContext";
 import { Input } from "@/components/ui/input";
@@ -50,6 +51,7 @@ export function ModulesPanel() {
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ITEM_HEIGHT,
   });
+  const keys = useList(scrollRef, { count: filteredModules.length, scroll: (index) => virtualizer.scrollToIndex(index) });
 
   return (
     <div className="h-full flex flex-col">
@@ -57,7 +59,8 @@ export function ModulesPanel() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder={t("search")}
+            data-search
+              placeholder={t("search")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
@@ -67,7 +70,7 @@ export function ModulesPanel() {
           {filteredModules.length} / {modules.length}
         </div>
       </div>
-      <div ref={scrollRef} className="flex-1 min-h-0 h-full overflow-auto">
+      <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
           <div className="px-4 space-y-3">
             {Array.from({ length: 8 }).map((_, i) => (
@@ -86,6 +89,7 @@ export function ModulesPanel() {
                 <ModuleRow
                   key={vItem.key}
                   mod={mod}
+                  index={vItem.index}
                   style={{ height: vItem.size, transform: `translateY(${vItem.start}px)` }}
                   openFilePanel={openFilePanel}
                   isDroid={isDroid}
@@ -103,6 +107,7 @@ export function ModulesPanel() {
 
 function ModuleRow({
   mod,
+  index,
   style,
   openFilePanel,
   isDroid,
@@ -110,6 +115,7 @@ function ModuleRow({
   pid,
 }: {
   mod: ModuleInfo;
+  index: number;
   style: React.CSSProperties;
   isDroid: boolean;
   device: string | undefined;
@@ -122,7 +128,6 @@ function ModuleRow({
   }) => void;
 }) {
   const { t } = useTranslation();
-  const isFlutter = mod.name === "libapp.so" || (mod.name === "App" && mod.path.includes("App.framework"));
 
   const openModuleView = (component: string, suffix: string) => {
     openFilePanel({
@@ -141,7 +146,8 @@ function ModuleRow({
       <div className="flex items-start justify-between">
         <button
           type="button"
-          className="text-sm font-medium truncate text-left text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+          data-nav-index={index}
+          className="text-sm font-medium truncate text-left text-foreground hover:underline cursor-pointer"
           onClick={() => openModuleView("moduleExported", t("exports"))}
         >
           {mod.name}
@@ -153,6 +159,7 @@ function ModuleRow({
                 variant="ghost"
                 size="icon"
                 className="h-6 w-6 shrink-0"
+                aria-label={`${t("actions")} · ${mod.name}`}
               />
             }
           >
@@ -176,21 +183,7 @@ function ModuleRow({
               <span className="h-4 w-4" />
               {t("sections")}
             </DropdownMenuItem>
-            {isFlutter && device && pid != null && (
-              <DropdownMenuItem onClick={() => {
-                const params = new URLSearchParams({
-                  source: "module",
-                  device,
-                  pid: String(pid),
-                  path: mod.path,
-                  name: mod.name,
-                });
-                window.open(`/decompiler/flutter?${params}`, "_blank");
-              }}>
-                <SiFlutter className="h-4 w-4" />
-                {t("flutter_explore")}
-              </DropdownMenuItem>
-            )}
+            <FileActions name={mod.name} path={mod.path} />
             {!isDroid && (
               <DropdownMenuItem onClick={() => openModuleView("moduleClasses", t("classes"))}>
                 <span className="h-4 w-4" />

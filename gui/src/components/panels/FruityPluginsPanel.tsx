@@ -69,6 +69,7 @@ export function FruityPluginsPanel() {
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              data-search
               placeholder={t("search")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -87,11 +88,10 @@ export function FruityPluginsPanel() {
               <AlertTitle>{t("error")}</AlertTitle>
               <AlertDescription>{(error as Error)?.message}</AlertDescription>
             </Alert>
-            <Button
-              variant="link"
+            <Button variant="link"
               size="sm"
               className="text-xs"
-              onClick={() => refetch()}
+              data-action="refresh" onClick={() => refetch()}
             >
               {t("reload")}
             </Button>
@@ -110,11 +110,10 @@ export function FruityPluginsPanel() {
                 : t("no_extensions")}
             </span>
             {!search.trim() && (
-              <Button
-                variant="link"
+              <Button variant="link"
                 size="sm"
                 className="text-xs"
-                onClick={() => refetch()}
+                data-action="refresh" onClick={() => refetch()}
               >
                 {t("reload")}
               </Button>
