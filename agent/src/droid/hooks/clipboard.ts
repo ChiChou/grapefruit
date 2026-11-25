@@ -1,22 +1,24 @@
 import Java from "frida-java-bridge";
 
 import type { BaseMessage } from "@/common/hooks/context.js";
-import { hook, bt } from "@/common/hooks/java.js";
+import { bt } from "@/common/hooks/java.js";
+import { target as hook } from "./target.js";
+import type { Target } from "@/common/hooks/targets.js";
 
-const hooks: InvocationListener[] = [];
-let running = false;
+const hooks: Target[] = [];
 
-export function start() {
-  if (running || !available()) return;
-  running = true;
+export function targets() {
+  hooks.length = 0;
+  if (!Java.available) return hooks;
 
-  Java.perform(() => {
+  Java.performNow(() => {
     try {
       hookClipboardManager();
     } catch (e) {
       console.warn("clipboard: hooks unavailable:", e);
     }
   });
+  return hooks;
 }
 
 function hookClipboardManager() {
@@ -186,34 +188,4 @@ function hookClipboardManager() {
   } catch {
     /* may not exist */
   }
-}
-
-export function stop() {
-  for (const h of hooks) {
-    try {
-      h.detach();
-    } catch {
-      /* ignore */
-    }
-  }
-  hooks.length = 0;
-  running = false;
-}
-
-export function status(): boolean {
-  return running;
-}
-
-export function available(): boolean {
-  if (!Java.available) return false;
-  let found = false;
-  Java.perform(() => {
-    try {
-      Java.use("android.content.ClipboardManager");
-      found = true;
-    } catch {
-      /* not found */
-    }
-  });
-  return found;
 }

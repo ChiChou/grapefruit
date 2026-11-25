@@ -1,10 +1,12 @@
+import type { Target } from "@/common/hooks/targets.js";
 import Java from "frida-java-bridge";
 
-import { hook, bt } from "@/common/hooks/java.js";
+import { bt } from "@/common/hooks/java.js";
+import { target as hook } from "../target.js";
 import { privacyMsg } from "./types.js";
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
 
   // BluetoothAdapter.startDiscovery
   try {

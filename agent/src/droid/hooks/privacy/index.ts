@@ -10,7 +10,7 @@ import hookLocation from "./location.js";
 import hookHealth from "./health.js";
 import hookMisc from "./misc.js";
 
-import { listeners } from "@/common/hooks/catalog.js";
+import { methods } from "@/common/hooks/targets.js";
 
 const modules = { microphone: hookMicrophone, camera: hookCamera, photos: hookPhotos, location: hookLocation, health: hookHealth, sensors: hookSensors, bluetooth: hookBluetooth, wifi: hookWifi, misc: hookMisc };
 
@@ -27,11 +27,9 @@ function available(id: string) {
   return found;
 }
 
-export const entries = Object.entries(modules).map(([id, install]) => ({
-  id: `privacy/${id}`,
-  entry: listeners(() => {
-    let hooks: InvocationListener[] = [];
-    Java.performNow(() => { hooks = install(); });
-    return hooks;
-  }, () => available(id)),
+export const entries = Object.entries(modules).map(([id, install]) => methods(`privacy/${id}`, () => {
+  if (!available(id)) return [];
+  let hooks: import("@/common/hooks/targets.js").Target[] = [];
+  Java.performNow(() => { hooks = install(); });
+  return hooks;
 }));

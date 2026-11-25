@@ -1,11 +1,12 @@
 import Java from "frida-java-bridge";
 
 import type { BaseMessage } from "@/common/hooks/context.js";
-import { hook, bt } from "@/common/hooks/java.js";
+import { bt } from "@/common/hooks/java.js";
+import { target as hook } from "./target.js";
+import type { Target } from "@/common/hooks/targets.js";
 import { toJS } from "@/droid/bridge/object.js";
 
-const hooks: InvocationListener[] = [];
-let running = false;
+const hooks: Target[] = [];
 
 function describeIntent(intent: Java.Wrapper): Record<string, unknown> {
   const info: Record<string, unknown> = {};
@@ -77,11 +78,11 @@ function intentSummary(intent: Java.Wrapper): string {
   }
 }
 
-export function start() {
-  if (running || !available()) return;
-  running = true;
+export function targets() {
+  hooks.length = 0;
+  if (!Java.available) return hooks;
 
-  Java.perform(() => {
+  Java.performNow(() => {
     try {
       hookActivityStart();
     } catch (e) {
@@ -94,6 +95,7 @@ export function start() {
       console.warn("intent: Service hooks unavailable:", e);
     }
   });
+  return hooks;
 }
 
 function hookActivityStart() {
@@ -361,34 +363,4 @@ function hookServiceStart() {
   } catch {
     /* may not exist on older API levels */
   }
-}
-
-export function stop() {
-  for (const h of hooks) {
-    try {
-      h.detach();
-    } catch {
-      /* ignore */
-    }
-  }
-  hooks.length = 0;
-  running = false;
-}
-
-export function status(): boolean {
-  return running;
-}
-
-export function available(): boolean {
-  if (!Java.available) return false;
-  let found = false;
-  Java.perform(() => {
-    try {
-      Java.use("android.app.Activity");
-      found = true;
-    } catch {
-      /* not found */
-    }
-  });
-  return found;
 }

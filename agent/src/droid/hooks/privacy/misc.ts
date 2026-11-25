@@ -1,9 +1,11 @@
+import type { Target } from "@/common/hooks/targets.js";
 import Java from "frida-java-bridge";
 
-import { hook, bt } from "@/common/hooks/java.js";
+import { bt } from "@/common/hooks/java.js";
+import { target as hook } from "../target.js";
 import { privacyMsg } from "./types.js";
 
-function hookGameCenter(hooks: InvocationListener[]) {
+function hookGameCenter(hooks: Target[]) {
   try {
     const PlayersClient = Java.use(
       "com.google.android.gms.games.PlayersClient",
@@ -57,7 +59,7 @@ function hookGameCenter(hooks: InvocationListener[]) {
   }
 }
 
-function hookHome(hooks: InvocationListener[]) {
+function hookHome(hooks: Target[]) {
   try {
     const HomeClient = Java.use("com.google.android.gms.home.HomeClient");
 
@@ -103,7 +105,7 @@ function hookHome(hooks: InvocationListener[]) {
   }
 }
 
-function hookActivityRecognition(hooks: InvocationListener[]) {
+function hookActivityRecognition(hooks: Target[]) {
   try {
     const ARC = Java.use(
       "com.google.android.gms.location.ActivityRecognitionClient",
@@ -163,7 +165,7 @@ function hookActivityRecognition(hooks: InvocationListener[]) {
   }
 }
 
-function hookUsageStats(hooks: InvocationListener[]) {
+function hookUsageStats(hooks: Target[]) {
   try {
     const UsageStatsManager = Java.use("android.app.usage.UsageStatsManager");
 
@@ -215,8 +217,8 @@ function hookUsageStats(hooks: InvocationListener[]) {
   }
 }
 
-export default function (): InvocationListener[] {
-  const hooks: InvocationListener[] = [];
+export default function (): Target[] {
+  const hooks: Target[] = [];
   hookGameCenter(hooks);
   hookHome(hooks);
   hookActivityRecognition(hooks);

@@ -1,6 +1,6 @@
-import { createJava, type JavaHookEntry } from "@/common/hooks/group.js";
+import { catalog } from "@/common/hooks/catalog.js";
+import { methods } from "@/common/hooks/targets.js";
 import * as native from "@/common/hooks/native.js";
-
 import * as classloader from "./classloader.js";
 import * as clipboard from "./clipboard.js";
 import * as broadcast from "./broadcast.js";
@@ -10,19 +10,11 @@ import * as pendingintent from "./pendingintent.js";
 import * as sslpinning from "./sslpinning.js";
 import * as webview from "./webview.js";
 
-const registry = new Map<string, JavaHookEntry>();
-
-registry.set("classloader", classloader);
-registry.set("clipboard", clipboard);
-registry.set("broadcast", broadcast);
-registry.set("intent", intent);
-registry.set("sharedpref", sharedpref);
-registry.set("pendingintent", pendingintent);
-registry.set("sslpinning", sslpinning);
-registry.set("webview", webview);
-
-const { list, status, start, stop } = createJava(registry);
-export { list, status, start, stop };
+export const templates = Object.entries({ classloader, clipboard, broadcast, intent, sharedpref, pendingintent, sslpinning, webview }).map(([id, module]) => methods(id, module.targets));
+const registry = catalog(templates);
+export const { start, stop } = registry;
+export const list = () => templates.map((node) => node.id);
+export const status = () => Object.fromEntries(templates.map((node) => [node.id, registry.active(node.id)]));
 
 export interface UserHook {
   type: "native";
@@ -30,12 +22,6 @@ export interface UserHook {
   name: string;
   sig?: { args: string[]; returns: string };
 }
-
 export function userHooks(): UserHook[] {
-  return native.list().map(({ module, name, sig }) => ({
-    type: "native",
-    module,
-    name,
-    sig,
-  }));
+  return native.list().map(({ module, name, sig }) => ({ type: "native", module, name, sig }));
 }

@@ -1,6 +1,8 @@
 import Java from "frida-java-bridge";
 import type { BaseMessage } from "@/common/hooks/context.js";
-import { hook, bt } from "@/common/hooks/java.js";
+import { bt } from "@/common/hooks/java.js";
+import { target as hook } from "./target.js";
+import type { Target } from "@/common/hooks/targets.js";
 
 export interface Message extends BaseMessage {
   subject: "hook";
@@ -32,7 +34,7 @@ function riskLevel(untrusted: boolean, isInMemory?: boolean): "critical" | "high
   return "medium";
 }
 
-const hooks: InvocationListener[] = [];
+const hooks: Target[] = [];
 
 function hookDexClassLoader() {
   const DexClassLoader = Java.use("dalvik.system.DexClassLoader");
@@ -301,31 +303,16 @@ function hookRuntimeExec() {
   }
 }
 
-let running = false;
 
-export function available(): boolean {
-  if (!Java.available) return false;
-  let found = false;
-  Java.perform(() => {
-    try {
-      Java.use("dalvik.system.DexClassLoader");
-      found = true;
-    } catch {
-      /* not found */
-    }
-  });
-  return found;
-}
 
-export function status(): boolean {
-  return running;
-}
 
-export function start() {
-  if (running || !available()) return;
-  running = true;
 
-  Java.perform(() => {
+
+export function targets() {
+  hooks.length = 0;
+  if (!Java.available) return hooks;
+
+  Java.performNow(() => {
     try { hookDexClassLoader(); } catch (e) { console.warn("classloader: DexClassLoader hooks unavailable:", e); }
     try { hookPathClassLoader(); } catch (e) { console.warn("classloader: PathClassLoader hooks unavailable:", e); }
     try { hookInMemoryDexClassLoader(); } catch (e) { console.warn("classloader: InMemoryDexClassLoader hooks unavailable:", e); }
@@ -333,14 +320,5 @@ export function start() {
     try { hookDexFile(); } catch (e) { console.warn("classloader: DexFile hooks unavailable:", e); }
     try { hookRuntimeExec(); } catch (e) { console.warn("classloader: Runtime.exec hooks unavailable:", e); }
   });
-}
-
-export function stop() {
-  if (!running) return;
-  running = false;
-
-  for (const h of hooks) {
-    try { h.detach(); } catch { /* class may have been unloaded */ }
-  }
-  hooks.length = 0;
+  return hooks;
 }
