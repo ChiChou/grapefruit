@@ -33,7 +33,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
   // For app mode, use bundle; for daemon mode, use pid from URL
   const bundle = mode === Mode.App ? params.target : undefined;
   const targetPid = mode === Mode.Daemon ? parseInt(params.target || "0", 10) : undefined;
-  const processName = mode === Mode.Daemon ? (searchParams.get("name") ?? undefined) : undefined;
+  const [processName] = useState(() => mode === Mode.Daemon ? (searchParams.get("name") ?? undefined) : undefined);
 
   const [status, setStatus] = useState<StatusType>(Status.Disconnected);
   const [pid, setPid] = useState<number | undefined>(targetPid);
@@ -64,7 +64,6 @@ function SessionProvider({ children }: { children: ReactNode }) {
   const { socket, fruity, droid } = useMemo(() => {
     if (!device || !platform || !mode) {
       console.warn("Device, platform, or mode missing from URL.");
-      setStatus(Status.Disconnected);
       return { socket: null, fruity: null, droid: null };
     }
 
@@ -79,7 +78,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
 
     const socket: Socket<SessionClientEvents, SessionServerEvents> = io(
       "/session",
-      { query },
+      { query, autoConnect: false, forceNew: true },
     );
 
     socket
@@ -118,19 +117,17 @@ function SessionProvider({ children }: { children: ReactNode }) {
       });
 
     const { fruity, droid } = createAPI(socket, platform);
-    setStatus(Status.Connecting);
 
     return { socket, fruity, droid };
   }, [device, platform, mode, bundle, targetPid, processName]);
 
   useEffect(() => {
+    setStatus(socket ? Status.Connecting : Status.Disconnected);
+    socket?.connect();
     return () => {
-      if (status === Status.Ready && socket) {
-        console.debug("disconnect for", bundle || targetPid);
-        socket.disconnect();
-      }
+      socket?.disconnect();
     };
-  }, [device, platform, mode, bundle, targetPid, processName, socket, status]);
+  }, [socket]);
 
   const contextValue = useMemo(
     () => ({
