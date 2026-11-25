@@ -1,3 +1,5 @@
+import { patch as patchData } from "@/fruity/lib/bytes.js";
+import type { Patch } from "@/common/patch.js";
 import ObjC from "frida-objc-bridge";
 import {
   NSObject,
@@ -37,6 +39,7 @@ type UserDefaultsValue =
 export interface UserDefaultsEntry {
   type: UserDefaultsType;
   readable: string;
+  raw?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   value: any;
 }
@@ -86,6 +89,7 @@ export function enumerate() {
           type: typeName(value),
           readable: value.toString(),
           value: toJS(value),
+          ...(value.isKindOfClass_(ObjC.classes.NSData) ? { raw: value.base64EncodedStringWithOptions_(0).toString() } : {}),
         },
       ];
     }
@@ -145,3 +149,10 @@ export function remove(key: string) {
 }
 
 // @todo: shall we support value creation?
+
+export function patch(key: string, size: number, patches: Patch[]) {
+  const defaults = singleton();
+  const current = defaults.objectForKey_(key);
+  if (!current || !current.isKindOfClass_(ObjC.classes.NSData)) throw new Error("UserDefaults value is no longer NSData");
+  defaults.setObject_forKey_(patchData(current, size, patches), key);
+}

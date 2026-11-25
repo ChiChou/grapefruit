@@ -1,3 +1,5 @@
+import { patch as patchData } from "@/fruity/lib/bytes.js";
+import type { Patch } from "@/common/patch.js";
 import ObjC from "frida-objc-bridge";
 import { toJS } from "@/fruity/bridge/object.js";
 import cf from "@/fruity/native/corefoundation.js";
@@ -93,6 +95,34 @@ export function remove(persistentRef: string) {
   if (status === errSecItemNotFound) throw new Error("errSecItemNotFound");
   if (status !== 0)
     throw new Error(`SecItemDelete returned non zero result ${status}`);
+}
+
+export function patch(persistentRef: string, clazz: string, size: number, patches: Patch[]) {
+  if (clazz !== "generic" && clazz !== "internet") throw new Error("Only password data can be edited");
+  const ref = ObjC.classes.NSData.alloc().initWithBase64EncodedString_options_(persistentRef, 0);
+  if (!ref) throw new Error("Invalid persistent keychain reference");
+  const { SecItemCopyMatching, SecItemUpdate } = getSecurityApi();
+  const result = Memory.alloc(Process.pointerSize).writePointer(NULL);
+  try {
+    const query = ObjC.classes.NSMutableDictionary.dictionary();
+    query.setObject_forKey_(ref, kSec("ValuePersistentRef"));
+    query.setObject_forKey_(kSecClasses[clazz], kSec("Class"));
+    query.setObject_forKey_(kSec("UseAuthenticationUIFail"), kSec("UseAuthenticationUI"));
+    query.setObject_forKey_(ObjC.classes.NSNumber.numberWithBool_(true), kSec("ReturnData"));
+    const status = SecItemCopyMatching(query, result);
+    if (status !== 0) throw new Error(`SecItemCopyMatching failed: ${status}`);
+    const pointer = result.readPointer();
+    if (pointer.isNull()) throw new Error("No keychain data returned");
+    const value = patchData(new ObjC.Object(pointer), size, patches);
+    query.removeObjectForKey_(kSec("ReturnData"));
+    const attributes = ObjC.classes.NSMutableDictionary.dictionary();
+    attributes.setObject_forKey_(value, kSec("ValueData"));
+    const updated = SecItemUpdate(query, attributes);
+    if (updated !== 0) throw new Error(`SecItemUpdate failed: ${updated}`);
+  } finally {
+    if (!result.readPointer().isNull()) cf().CFRelease(result.readPointer());
+    ref.release();
+  }
 }
 
 export function list(withBiometricId = false): KeyChainItem[] {
