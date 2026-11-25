@@ -53,7 +53,7 @@ function JsonNode({
       <div>
         <div
           role="treeitem" tabIndex={-1} aria-level={depth + 1}
-          className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-1 focus-visible:outline-ring"
           aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           style={{ paddingLeft }}
         >
@@ -114,7 +114,7 @@ function JsonNode({
       <div>
         <div
           role="treeitem" tabIndex={-1} aria-level={depth + 1}
-          className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-1 focus-visible:outline-ring"
           aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
           style={{ paddingLeft }}
         >
@@ -173,7 +173,7 @@ function JsonNode({
   return (
     <div
       role="treeitem" tabIndex={-1} aria-level={depth + 1}
-      className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex items-center hover:bg-accent/50 py-px font-mono focus-visible:outline-1 focus-visible:outline-ring"
       style={{ paddingLeft }}
     >
       <span className="w-5 shrink-0" />

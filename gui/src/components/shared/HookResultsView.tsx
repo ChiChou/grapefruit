@@ -147,7 +147,7 @@ function StackTracePopover({
                 key={index}
                 className="p-1.5 rounded hover:bg-muted/50 break-all"
               >
-                <span className="text-muted-foreground mr-2">#{index}</span>
+                <span className="text-muted-foreground ">#{index}</span>
                 {frame}
               </div>
             ))}
@@ -314,7 +314,7 @@ export function HookResultsView() {
           )}
         </div>
         <Button variant="ghost" size="sm" onClick={clear} className="h-7 px-2">
-          <Trash2 className="h-3.5 w-3.5 mr-1" />
+          <Trash2 className="h-3.5 w-3.5 " />
         </Button>
       </div>
 

@@ -79,6 +79,8 @@ function PlistNode({
     if (typeof value === "boolean") {
       return value ? "true" : "false";
     }
+    if (isArray(value)) return "[]";
+    if (isObject(value)) return "{}";
     return String(value);
   };
 
@@ -87,7 +89,7 @@ function PlistNode({
       <div
         role="treeitem" tabIndex={-1} aria-level={depth + 1} aria-expanded={hasChildren ? expanded : undefined}
         onClick={() => { if (hasChildren) setExpanded(!expanded); }}
-        className="flex items-center hover:bg-accent py-0.5 font-mono focus-visible:outline-2 focus-visible:outline-ring"
+        className="flex items-center hover:bg-accent min-h-6 py-0.5 font-mono focus-visible:outline-1 focus-visible:outline-ring"
         style={{ paddingLeft: `${depth * 20 + 8}px` }}
       >
         {hasChildren ? (
@@ -106,7 +108,7 @@ function PlistNode({
           <span className="w-5" />
         )}
         {node.key && (
-          <span className="text-amber-600 dark:text-amber-400 mr-2 text-sm after:content-[':']">
+          <span className="text-foreground/90 mr-2 text-sm after:content-[':']">
             {node.key}
           </span>
         )}
@@ -118,7 +120,7 @@ function PlistNode({
                 ...{node.children.length} items
               </span>
             )}
-            {!expanded && "}"}
+            {!expanded && (isObject(node.value) ? "}" : "]")}
           </span>
         ) : (
           <span className="text-orange-600 dark:text-orange-400 font-mono text-sm">
@@ -165,7 +167,7 @@ export default function PlistTreeView({ data, expanded, revision = 0 }: PlistTre
   const { t } = useTranslation();
   const tree = buildTree(data);
 
-  return <Tree label={t("tree")}>{tree.children ? (
+  return <Tree label={t("tree")}>{tree.children?.length ? (
     tree.children.map((child, i) => (
       <PlistNode
         key={i}

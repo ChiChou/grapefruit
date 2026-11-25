@@ -53,53 +53,53 @@ export function PlistView({
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between p-2 border-b">
+      <div className="flex min-h-9 items-center justify-between gap-2 border-b px-3">
         <Tabs
           value={viewMode}
           onValueChange={(v) => setViewMode(v as "tree" | "text")}
         >
-          <TabsList variant="line" className="w-auto h-8">
-            <TabsTrigger value="tree" className="px-3">
+          <TabsList className="w-auto h-7">
+            <TabsTrigger value="tree" className="px-2.5 text-xs">
               {t("tree")}
             </TabsTrigger>
-            <TabsTrigger value="text" className="px-3">
+            <TabsTrigger value="text" className="px-2.5 text-xs">
               {t("text")}
             </TabsTrigger>
           </TabsList>
         </Tabs>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
           {viewMode === "tree" && (
             <>
-              <Button variant="outline" size="sm" aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} onClick={handleExpandAll}>
-                <ChevronDown className="h-4 w-4 mr-2" />
+              <Button variant="ghost" size="sm" aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} onClick={handleExpandAll}>
+                <ChevronDown className="size-3.5" />
                 {t("expand_all")}
               </Button>
-              <Button variant="outline" size="sm" aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} onClick={handleCollapseAll}>
-                <ChevronUp className="h-4 w-4 mr-2" />
+              <Button variant="ghost" size="sm" aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} onClick={handleCollapseAll}>
+                <ChevronUp className="size-3.5" />
                 {t("collapse_all")}
               </Button>
             </>
           )}
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleCopy}
             disabled={!xml}
           >
             {copied ? (
-              <Check className="h-4 w-4 mr-2 text-green-500" />
+              <Check className="size-3.5 text-green-500" />
             ) : (
-              <Copy className="h-4 w-4 mr-2" />
+              <Copy className="size-3.5" />
             )}
             {t("copy")}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleDownload}
             disabled={!xml}
           >
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="size-3.5" />
             {t("download")}
           </Button>
         </div>
