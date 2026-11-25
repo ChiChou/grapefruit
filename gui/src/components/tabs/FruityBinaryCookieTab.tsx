@@ -1,3 +1,4 @@
+import { useColumnSizing } from "@/lib/use-column-sizing";
 import { useList } from "@/lib/use-list";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -57,7 +58,7 @@ export function FruityBinaryCookieTab() {
     useState<Cookie | null>(null);
   const [expiresDate, setExpiresDate] = useState<Date>(new Date());
   const [isExpiresPopoverOpen, setIsExpiresPopoverOpen] = useState(false);
-  const [columnSizing, setColumnSizing] = useState<Record<string, number>>({});
+  const [columnSizing, setColumnSizing] = useColumnSizing("binary-cookies");
 
   const {
     data: cookies = [],

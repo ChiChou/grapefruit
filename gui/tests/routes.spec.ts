@@ -116,6 +116,7 @@ test.beforeEach(async ({ page }) => {
           { service: "Invalid secret", account: "tester", clazz: "genp", raw: "!!!!" },
           { label: "Fixture certificate", clazz: "cert", persistentRef: "cert-ref", raw: "AQIDBA==" },
         ] :
+        key === "cookies.list" ? [{ version: 1, name: "Fixture cookie", value: "test", domain: "fixture.test", path: "/", expiresDate: null, isSecure: true, isHTTPOnly: false, portList: [], isSessionOnly: true }] :
         key === "userdefaults.enumerate" ? { ...values, BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
         key === "memory.dump" ? Buffer.alloc(Number(args[1]), 0x41) :
         key === "uidevice.info" ? { name: "Fixture Phone", model: "iPhone", systemName: "iOS", systemVersion: "18.0" } :
@@ -1060,3 +1061,22 @@ test("ObjC selections expose batch actions and preserve failed methods for retry
   await actions.getByRole("button", { name: "Clear selection", exact: true }).click();
   await expect(actions).toHaveCount(0);
 });
+
+for (const [toolName, column, storage] of [["UserDefaults", "Key", "user-defaults"], ["Binary Cookies", "Name", "binary-cookies"]]) {
+  test(`${toolName} restores resized columns after reload`, async ({ page }) => {
+    await tool(page, toolName);
+    const header = page.getByRole("columnheader", { name: column, exact: true });
+    const initial = await header.evaluate((element) => parseFloat((element as HTMLElement).style.width));
+    const grip = await header.locator(".cursor-col-resize").boundingBox();
+    expect(grip).not.toBeNull();
+    await page.mouse.move(grip!.x + grip!.width / 2, grip!.y + grip!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip!.x + 90, grip!.y + grip!.height / 2, { steps: 5 });
+    await page.mouse.up();
+    const resized = await header.evaluate((element) => parseFloat((element as HTMLElement).style.width));
+    expect(resized).toBeGreaterThan(initial + 60);
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(`igf:columns:v1:${key}`), storage)).not.toBeNull();
+    await page.reload();
+    await expect(header).toHaveCSS("width", `${resized}px`);
+  });
+}

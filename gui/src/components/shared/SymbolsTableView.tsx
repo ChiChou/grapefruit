@@ -1,3 +1,4 @@
+import { useColumnSizing } from "@/lib/use-column-sizing";
 import { useList } from "@/lib/use-list";
 import { control } from "@/lib/workspace";
 import { useMemo, useState, useRef, useCallback } from "react";
@@ -68,7 +69,7 @@ export function SymbolsTableView({
   const [hookDialogTarget, setHookDialogTarget] = useState<SymbolItem | null>(
     null,
   );
-  const [columnSizing, setColumnSizing] = useState<Record<string, number>>({
+  const [columnSizing, setColumnSizing] = useColumnSizing("native-symbols", {
     select: DEFAULT_WIDTHS.select,
     actions: DEFAULT_WIDTHS.actions,
     type: DEFAULT_WIDTHS.type,

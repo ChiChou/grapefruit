@@ -1,3 +1,4 @@
+import { useColumnSizing } from "@/lib/use-column-sizing";
 import { canLeave } from "@/lib/close-document";
 import { DataEditor } from "@/components/shared/DataEditor";
 import { useList } from "@/lib/use-list";
@@ -89,7 +90,7 @@ export function FruityUserDefaultsTab() {
   const [timeHours, setTimeHours] = useState<string>("00");
   const [timeMinutes, setTimeMinutes] = useState<string>("00");
   const [timeSeconds, setTimeSeconds] = useState<string>("00");
-  const [columnSizing, setColumnSizing] = useState<Record<string, number>>({});
+  const [columnSizing, setColumnSizing] = useColumnSizing("user-defaults");
 
   const {
     data: defaults,
