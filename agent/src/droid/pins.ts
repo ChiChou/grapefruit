@@ -16,7 +16,7 @@ const registry = catalog([
   { id: "flutter", entry: flutter, capture: true },
   { id: "jni", entry: jni, capture: true },
 ]);
-export const { tree, refresh, list, set, active, available, start, stop } = registry;
+export const { tree, branch, refresh, list, set, apply, enable, active, available, start, stop } = registry;
 
 export function snapshot(): PinRule[] {
   const rules: PinRule[] = registry.snapshot();

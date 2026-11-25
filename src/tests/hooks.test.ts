@@ -55,7 +55,8 @@ test("method discovery never installs hooks and individual selections survive re
   let names = ["sqlite3_open", "sqlite3_open_v2"];
   const describe = () => names.map((name) => ({ id: name, label: name, install: () => { installed.push(name); return [{ detach: () => { detached.push(name); } }]; } }));
   const hooks = catalog([methods("sqlite", describe)]);
-  assert.equal(hooks.tree()[0].children?.length, 2);
+  assert.equal(hooks.tree()[0].loaded, false);
+  assert.equal(hooks.branch("sqlite").children?.length, 2);
   assert.deepEqual(installed, []);
   hooks.start("sqlite/sqlite3_open_v2");
   assert.deepEqual(installed, ["sqlite3_open_v2"]);
@@ -91,4 +92,20 @@ test("overlapping method hooks can be removed independently without disabling si
   assert.deepEqual(events, ["b", "original"]);
   removeB(); removeB();
   assert.equal(value.call(2), 4);
+});
+
+
+test("hook drafts resolve group overrides before installation and pause retains a re-enable target", () => {
+  const hooks = catalog([{ id: "sqlite", children: [{ id: "sqlite/open", entry: entry() }, { id: "sqlite/exec", entry: entry() }] }]);
+  assert.throws(() => hooks.apply([{ id: "sqlite", enabled: true }, { id: "missing", enabled: true }]), /Unknown hook/);
+  assert.deepEqual(hooks.snapshot(), []);
+  assert.deepEqual(hooks.apply([{ id: "sqlite", enabled: true }, { id: "sqlite/exec", enabled: false }]).changed, ["sqlite/open"]);
+  hooks.enable("sqlite/open", false);
+  assert.equal(hooks.tree()[0].children?.[0].paused, true);
+  assert.deepEqual(hooks.snapshot(), []);
+  hooks.enable("sqlite/open", true);
+  assert.equal(hooks.active("sqlite/open"), true);
+  hooks.set("sqlite/open", false);
+  assert.equal(hooks.tree()[0].children?.[0].paused, false);
+  assert.throws(() => hooks.enable("sqlite/open", true), /not been added/);
 });

@@ -15,6 +15,9 @@ export type PinRule =
     };
 
 export interface PinNode extends PinInfo {
+  branch?: boolean;
+  loaded?: boolean;
+  paused?: boolean;
   label?: string;
   capture?: boolean;
   state: "off" | "on" | "mixed";

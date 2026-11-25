@@ -38,7 +38,7 @@ export function methods(id: string, discover: () => Target[]): Node {
     }
     loaded = true;
   }
-  return { id, refresh, children: () => {
+  return { id, refresh, loaded: () => loaded, children: () => {
     if (!loaded) refresh();
     return [...entries.values()].map((entry) => entry.node);
   } };
