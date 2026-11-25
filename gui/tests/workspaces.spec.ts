@@ -21,12 +21,15 @@ test("keeps the application frame mounted across target selection and file analy
   await expect(page.locator("pre")).toContainText("ret");
   await expect(page.locator("pre .hljs-keyword").first()).toBeVisible();
   await expect(page.locator("pre")).not.toContainText("\u001b");
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre")).toContainText(/return (42|0x2a);/);
   await expect(page.locator("pre[data-language=c] .hljs-keyword")).toContainText(["return"]);
-  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
   await expect(page.locator('svg tspan[fill="var(--r2-c35)"]').first()).toBeVisible();
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await page.getByRole("button", { name: "Toggle bookmark" }).click();
   await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
   const url = page.url();
@@ -39,7 +42,7 @@ test("keeps the application frame mounted across target selection and file analy
   await second.getByRole("button", { name: "Toggle bookmark" }).click();
   await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "false");
   await second.close();
-  await page.getByRole("button", { name: "Bytes", exact: true }).click();
+  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
   await expect(page.getByRole("rowheader", { name: "00000000", exact: true })).toBeVisible();
 });
 
@@ -50,7 +53,8 @@ test("opens DEX in the same workspace and decompiles the selected method", async
   await expect(page.getByText("dalvik", { exact: true }).first()).toBeVisible();
   await page.getByRole("textbox", { name: "Go to symbol / address" }).fill("0x22c");
   await page.getByRole("textbox", { name: "Go to symbol / address" }).press("Enter");
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre[data-language=java]")).toContainText("class Greeter");
   await expect(page.locator("pre .hljs-string").first()).toBeVisible();
   await expect(page.locator("pre")).toContainText('return "hi " + this.name;');
@@ -60,7 +64,7 @@ test("shows a usable error without losing navigation for malformed files", async
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "broken.hbc", mimeType: "application/octet-stream", buffer: Buffer.from([1, 2, 3]) });
   await expect(page.getByRole("alert")).toContainText("Failed to parse");
-  await page.getByRole("button", { name: "Bytes", exact: true }).click();
+  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 03", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Files", exact: true })).toBeVisible();
 });
@@ -74,7 +78,8 @@ test("opens Hermes through the same code and references operations", async ({ pa
   await expect(page.locator("pre")).toContainText("ret");
   await expect(page.locator("pre .hljs-keyword").first()).toBeVisible();
   await expect(page.locator("pre")).not.toContainText("\u001b");
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]")).toContainText("42");
   await expect(page.getByText("References · 0", { exact: true })).toBeVisible();
 });
@@ -120,7 +125,7 @@ test("opens a Flutter snapshot with the shared functions, types, strings and byt
   await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^Types/ }).click();
   await page.getByRole("button", { name: /^Strings/ }).click();
-  await page.getByRole("button", { name: "Bytes", exact: true }).click();
+  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
   await expect(page.getByRole("rowheader", { name: "00000000", exact: true })).toBeVisible();
 });
 
@@ -136,7 +141,8 @@ test("Hermes inner tabs retain xref context, graph scale and code mode across na
   await page.getByRole("tabpanel", { name: "endpoint", exact: true }).getByRole("button", { name: /0x.* main$/ }).click();
   await expect(strip.getByRole("tab", { name: "endpoint", exact: true })).toBeVisible();
   await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("100%");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("120%");
@@ -146,18 +152,24 @@ test("Hermes inner tabs retain xref context, graph scale and code mode across na
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("120%");
   await page.getByRole("button", { name: "Actual size (100%)", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("100%");
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await page.getByRole("button", { name: /0x.* second$/ }).click();
-  await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Code view", exact: true })).toHaveText("Decompiled");
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
   await page.reload();
   await expect(strip.getByRole("tab")).toHaveCount(3);
   await expect(strip.getByRole("tab", { name: "Overview", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Code view", exact: true })).toHaveText("Decompiled");
   await strip.getByRole("tab", { name: "second", exact: true }).focus();
   await page.keyboard.press("Alt+KeyW");
   await expect(strip.getByRole("tab", { name: "second", exact: true })).toHaveCount(0);
   await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "File navigation" }).getByRole("button", { name: "Overview", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "File navigation" }).getByRole("button", { name: "Bytes", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /0x.* second$/ })).toBeVisible();
+  await strip.getByRole("tab", { name: "main", exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(strip).toBeInViewport();
   await page.screenshot({ path: info.outputPath("hermes-tabs-ipad.png") });
@@ -179,7 +191,8 @@ test("restoring Hermes documents only analyzes the active function", async ({ pa
   await page.locator('input[type="file"]').setInputFiles({ name: "lazy.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "second"], [[110, 0, 1, 92, 0], [110, 0, 42, 92, 0]])) });
   await page.getByRole("button", { name: /^Functions/ }).click();
   await page.getByRole("button", { name: /0x.* main$/ }).click();
-  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Code view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
   await page.getByRole("button", { name: /0x.* second$/ }).click();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");

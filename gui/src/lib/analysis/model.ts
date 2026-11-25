@@ -31,7 +31,7 @@ export function visit(state: State, location: Location): State {
   if (location.section === "functions") location = { ...location, mode: location.mode ?? state.mode ?? "disassembly" };
   if (same(state.history[state.cursor], location)) return { ...state, tabs: documents(state) };
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
-  const next = { ...state, tabs: documents(state), section: location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
+  const next = { ...state, tabs: documents(state), section: location.section === "overview" || location.section === "bytes" ? state.section : location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
   return { ...next, tabs: documents(next) };
 }
 

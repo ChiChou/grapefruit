@@ -172,3 +172,11 @@ it("keeps distinct analysis tabs, reuses reference targets, and closes to a neig
   assert.equal(documents(legacy).length, 1);
   assert.equal(documents(visit(legacy, { section: "strings", item: "7" })).length, 2);
 });
+
+it("file-wide views preserve the catalog selection", () => {
+  let state = visit(initial(), { section: "strings", item: "2" });
+  state = visit(state, { section: "bytes" });
+  assert.equal(state.section, "strings");
+  state = visit(state, { section: "overview" });
+  assert.equal(state.section, "strings");
+});
