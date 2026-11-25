@@ -23,6 +23,7 @@
     "dev:all": "node scripts/dev.ts all",
     "start": "node --disable-warning=ExperimentalWarning src/index.ts",
     "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit src/tests/*.test.ts",
+    "test:unity": "node --disable-warning=ExperimentalWarning scripts/test-unity.ts",
     "test:coverage": "c8 --reporter=lcov --reporter=text npm test",
     "test:coverage:text": "c8 --reporter=text npm test",
     "build:r2-wasm": "node scripts/build-r2-wasm.ts",
