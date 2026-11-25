@@ -1,3 +1,4 @@
+import { parse as parseNumber } from "@/common/numeric.js";
 import { patch as patchData } from "@/fruity/lib/bytes.js";
 import type { Patch } from "@/common/patch.js";
 import ObjC from "frida-objc-bridge";
@@ -98,23 +99,27 @@ export function enumerate() {
   return Object.fromEntries(gen()) as UserDefaultsDict;
 }
 
-/*
- * It's impossible for us to distinguish among different types of NSNumbers and boolean values.
- * Also, we can't handle nested array and dictionary.
- *
- * So only support NSString, NSData and NSDate here.
- */
-
-export function update(key: string, value: string | number) {
+export function update(key: string, value: string | number, expected?: Pick<UserDefaultsEntry, "type" | "readable">) {
   const userDefaults = singleton();
   const current = userDefaults.objectForKey_(key);
   if (!current) throw new Error(`key ${key} not found`);
+  if (expected && (typeName(current) !== expected.type || current.toString() !== expected.readable))
+    throw new Error("Value changed since editing began. Reload before editing again.");
   if (
     current.isKindOfClass_(ObjC.classes.NSString) &&
     typeof value === "string"
   ) {
     // string literal
     userDefaults.setObject_forKey_(value, key);
+  } else if (current.isKindOfClass_(ObjC.classes.NSNumber)) {
+    if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value))
+      throw new Error("Send large integers as decimal strings");
+    const parsed = parseNumber(String(value), current.isKindOfClass_(ObjC.classes.__NSCFBoolean));
+    const number = parsed.kind === "boolean" ? ObjC.classes.NSNumber.numberWithBool_(parsed.value)
+      : parsed.kind === "real" ? ObjC.classes.NSNumber.numberWithDouble_(parsed.value)
+      : parsed.kind === "unsigned" ? ObjC.classes.NSNumber.numberWithUnsignedLongLong_(uint64(parsed.value))
+      : ObjC.classes.NSNumber.numberWithLongLong_(int64(parsed.value));
+    userDefaults.setObject_forKey_(number, key);
   } else if (
     current.isKindOfClass_(ObjC.classes.NSDate) &&
     typeof value === "number"
