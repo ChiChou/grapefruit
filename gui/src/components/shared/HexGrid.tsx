@@ -27,6 +27,7 @@ const DEFAULT_VISIBLE_ROWS = 20
 
 type HexViewerProps = {
   source: ByteSource
+  modified?: ReadonlyMap<number, unknown>
   stride: number
   base?: string
   selection: Selection | null
@@ -43,7 +44,7 @@ function rowIndices(firstRow: number, count: number, totalRows: number) {
 }
 
 export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
-  function HexViewer({ source, selection, onSelectionChange, stride, base = "0" }, ref) {
+  function HexViewer({ source, modified, selection, onSelectionChange, stride, base = "0" }, ref) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
   const wheelRemainderRef = useRef(0)
@@ -56,6 +57,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
   const [loadError, setLoadError] = useState('')
   const [dragging, setDragging] = useState(false)
   const previousStride = useRef(stride)
+  const previousRows = useRef(visibleRows)
 
   const totalRows = Math.ceil(source.size / stride)
   const maxFirstRow = Math.max(0, totalRows - visibleRows)
@@ -63,6 +65,16 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
   const selectionRange = normalizeSelection(selection)
   const addressWidth = Math.max(offsetWidth(source.size), (BigInt(base) + BigInt(source.size)).toString(16).length)
   const address = (offset: number) => (BigInt(base) + BigInt(offset)).toString(16).toUpperCase().padStart(addressWidth, "0")
+
+  useLayoutEffect(() => {
+    const previous = previousRows.current
+    previousRows.current = visibleRows
+    if (visibleRows >= previous || !selection) return
+    const focus = Math.floor(selection.focus / stride)
+    setFirstRow((row) => focus >= row && focus < row + previous
+      ? clampRow(Math.max(row, focus - visibleRows + 1), totalRows, visibleRows)
+      : row)
+  }, [visibleRows, selection, stride, totalRows])
 
   useLayoutEffect(() => {
     const previous = previousStride.current
@@ -355,7 +367,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
       <button
         aria-label={`${representation === 'hex' ? 'Hex byte' : 'ASCII byte'} ${address(byteIndex)}: ${formatByte(byte)}`}
         aria-selected={selected}
-        className={`byte byte--${representation}${selected ? ` is-selected${edgeClassNames}` : ''}`}
+        className={`byte${modified?.has(byteIndex) ? " is-modified" : ""} byte--${representation}${selected ? ` is-selected${edgeClassNames}` : ''}`}
         data-byte-index={byteIndex}
         key={`${representation}-${byteIndex}`}
 

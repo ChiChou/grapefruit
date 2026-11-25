@@ -30,3 +30,5 @@
 .hex-viewer .row-scroll-thumb { position: absolute; left: 6px; width: 7px; min-height: 16px; border-radius: 4px; background: var(--muted-foreground); opacity: .6; pointer-events: none; }
 .hex-viewer .empty-buffer { padding: 16px; color: var(--muted-foreground); }
 .hex-viewer .viewer-error { position: absolute; z-index: 4; inset: 8px 8px auto; padding: 8px; background: var(--background); color: var(--destructive); border: 1px solid var(--border); }
+
+.byte.is-modified { color: var(--primary); box-shadow: inset 0 -2px var(--primary); font-weight: 600; }

@@ -1,5 +1,36 @@
 import { test, expect } from "@playwright/test";
 
+test("hex edits remain drafts until commit, survive failures, and can be discarded", async ({ page }) => {
+  await page.goto("/files");
+  await page.evaluate(async () => { const { editor } = await import("/tests/hex.tsx"); editor(); });
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const cell = page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true });
+  await cell.click();
+  await cell.press("Shift+ArrowRight");
+  const input = page.getByRole("textbox", { name: "Replacement bytes (hex)" });
+  await input.fill("FF");
+  await page.getByRole("button", { name: "Replace selection" }).click();
+  await expect(page.getByRole("alert")).toContainText("exactly 2 bytes");
+  await input.fill("FF EE");
+  await input.press("Enter");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).toHaveClass(/is-modified/);
+  await expect(page.locator("output")).toHaveText("Writes: 0");
+  await page.getByRole("button", { name: "Fail commits: false" }).click();
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Fixture write rejected");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Fail commits: true" }).click();
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.locator("output")).toHaveText("Writes: 1");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).not.toHaveClass(/is-modified/);
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true }).click();
+  await input.fill("AA"); await input.press("Enter");
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: FF", exact: true })).toBeVisible();
+  await expect(page.locator("output")).toHaveText("Writes: 1");
+});
+
 test("hex supports large offsets, byte ranges, endianness and bounded rendering", async ({ page }, info) => {
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/hex.tsx"); mount(); });

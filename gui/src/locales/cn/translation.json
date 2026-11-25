@@ -874,5 +874,13 @@
   "app_summary": "应用摘要",
   "supported_languages": "语言",
   "build_number": "构建版本",
-  "development_language": "开发语言"
+  "development_language": "开发语言",
+  "hex_replacement": "替换字节（十六进制）",
+  "hex_replace": "替换所选字节",
+  "hex_modified": "已修改 {{count}} 字节",
+  "hex_edit_length": "请输入 {{count}} 个字节以替换选区。",
+  "hex_edit_limit": "每次最多替换 64 KiB。",
+  "hex_draft_limit": "修改超过 1 MiB 前请提交或放弃。",
+  "hex_read_incomplete": "无法读取完整选区。",
+  "commit": "提交"
 }

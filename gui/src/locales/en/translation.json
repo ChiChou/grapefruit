@@ -882,5 +882,13 @@
   "app_summary": "App summary",
   "supported_languages": "Languages",
   "build_number": "Build",
-  "development_language": "Development language"
+  "development_language": "Development language",
+  "hex_replacement": "Replacement bytes (hex)",
+  "hex_replace": "Replace selection",
+  "hex_modified": "{{count}} B modified",
+  "hex_edit_length": "Enter exactly {{count}} bytes for this selection.",
+  "hex_edit_limit": "Select up to 64 KiB per replacement.",
+  "hex_draft_limit": "Commit or discard before modifying more than 1 MiB.",
+  "hex_read_incomplete": "Could not read the entire selection.",
+  "commit": "Commit"
 }
