@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dagre from "@dagrejs/dagre";
+import { highlight, plain } from "@/lib/syntax/highlight";
 
 export interface CFGNode {
   id: string;
@@ -28,7 +29,7 @@ const LABEL_H = 20;
 function measureNode(node: CFGNode) {
   const maxLen = Math.max(
     node.label.length,
-    ...node.lines.map((l) => l.length),
+    ...node.lines.map((l) => plain(l).length),
   );
   const w = Math.max(maxLen * CHAR_W + PAD_X * 2, 80);
   const h = LABEL_H + node.lines.length * LINE_H + PAD_Y * 2;
@@ -76,7 +77,7 @@ function downloadSvg(svgEl: SVGSVGElement, name: string) {
   const style = getComputedStyle(document.documentElement);
   const vars = [
     "--r2-cfg-canvas", "--r2-cfg-node", "--r2-cfg-border",
-    "--r2-cfg-label", "--r2-cfg-text", "--r2-c31", "--r2-c32", "--r2-c90",
+    "--r2-cfg-label", "--r2-cfg-text", "--r2-c31", "--r2-c32", "--r2-c90", "--r2-c33", "--r2-c35", "--r2-c36", "--r2-c94", "--syntax-comment",
   ];
   const defs = clone.querySelector("defs") ?? clone.insertBefore(document.createElementNS("http://www.w3.org/2000/svg", "defs"), clone.firstChild);
   const css = document.createElementNS("http://www.w3.org/2000/svg", "style");
@@ -313,9 +314,10 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
                   y={LABEL_H + PAD_Y + (i + 1) * LINE_H - 3}
                   fill="var(--r2-cfg-text)"
                   fontSize={11}
+                  xmlSpace="preserve"
                   fontFamily="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
                 >
-                  {line}
+                  <tspan dangerouslySetInnerHTML={{ __html: highlight(line, "assembly").replace(/<span class="hljs-([\w-]+)">/g, (_, scope: string) => `<tspan fill="var(${({ keyword: "--r2-c35", variable: "--r2-c36", number: "--r2-c33", symbol: "--r2-c94", string: "--r2-c32", comment: "--syntax-comment" } as Record<string, string>)[scope] ?? "--r2-cfg-text"})">`).replace(/<\/span>/g, "</tspan>") }} />
                 </text>
               ))}
             </g>
