@@ -937,5 +937,9 @@
   "keychain_all_protection": "All protection levels",
   "hook_firebase": "Firebase",
   "expand": "Expand",
-  "collapse": "Collapse"
+  "collapse": "Collapse",
+  "apply": "Apply",
+  "retry": "Retry",
+  "enable_all": "Enable All",
+  "disable_all": "Disable All"
 }

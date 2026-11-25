@@ -9,8 +9,10 @@ export function useHooks(interval = 5000) {
     queryKey: ["workspace-hooks", device, pid, socket?.id],
     queryFn: async () => {
       const [tree, hooks] = await Promise.all([api!.pins.tree(), api!.hook.userHooks()]);
+      const normalize = (nodes: PinNode[]): PinNode[] => nodes.map((node) => ({ ...node, branch: node.branch ?? !!node.children, children: node.children && normalize(node.children) }));
+      const nodes = normalize(tree);
       const flatten = (nodes: PinNode[]): PinNode[] => nodes.flatMap((node) => [node, ...flatten(node.children ?? [])]);
-      return { tree, pins: flatten(tree), hooks };
+      return { tree: nodes, pins: flatten(nodes), hooks };
     },
     enabled: !!api && status === Status.Ready,
     refetchInterval: interval,

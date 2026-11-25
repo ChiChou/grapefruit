@@ -929,5 +929,9 @@
   "keychain_all_protection": "全部保护级别",
   "hook_firebase": "Firebase",
   "expand": "展开",
-  "collapse": "折叠"
+  "collapse": "折叠",
+  "apply": "应用",
+  "retry": "重试",
+  "enable_all": "全部启用",
+  "disable_all": "全部禁用"
 }

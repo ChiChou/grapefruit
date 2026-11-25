@@ -1,6 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
+import { methods } from "../../agent/src/common/hooks/targets.ts";
 import { catalog } from "../../agent/src/common/hooks/catalog.ts";
 
 let io: Server;
@@ -10,6 +11,8 @@ let modules: { name: string; path: string; base: string; size: number }[];
 let requests: { key: string; args: unknown[] }[];
 let processId: number;
 let oldAgent: boolean;
+let branchDelay = 0;
+let branchError = false;
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -24,14 +27,14 @@ async function text(editor: Locator, value: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false;
+  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false;
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   let preference = Buffer.from([0, 1, 2, 3]);
   const values: Record<string, { type: string; readable: string; value: string | number }> = { Rating: { type: "number", readable: "100", value: 100 }, Greeting: { type: "string", readable: "hello", value: "hello" } };
   const active = new Set<string>();
   const catalogFixture = catalog([
-    { id: "sqlite", children: ["sqlite3_open", "sqlite3_open_v2", "sqlite3_prepare_v2", "absent"].map((name) => { const id = `sqlite/${name}`; return { id, label: name, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => name !== "absent" } }; }) },
+    methods("sqlite", () => ["sqlite3_open", "sqlite3_open_v2", "sqlite3_prepare_v2"].map((name) => ({ id: name, label: name, install: () => { active.add(`sqlite/${name}`); return [{ detach: () => { active.delete(`sqlite/${name}`); } }]; } }))),
     ...["nsurl", "flutter"].map((id) => ({ id, capture: true, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => true } })),
   ]);
   let trace: Record<string, unknown> | null = null;
@@ -42,6 +45,10 @@ test.beforeEach(async ({ page }) => {
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
       if (key === "threads.trace" && oldAgent) { ack("RPC method threads.trace failed: threads.trace not found"); return; }
+      if (key === "pins.branch") { setTimeout(() => { if (branchError) ack("Discovery failed"); else ack(null, catalogFixture.branch(args[0])); }, branchDelay); return; }
+      if (key === "pins.apply") { ack(null, catalogFixture.apply(args[0])); return; }
+      if (key === "pins.enable") { ack(null, catalogFixture.enable(args[0], args[1])); return; }
+      if (key === "pins.stop") { catalogFixture.stop(args[0]); ack(null, true); return; }
       if (key === "pins.set") { ack(null, catalogFixture.set(args[0], args[1])); return; }
       if (key === "userdefaults.update") {
         const previous = values[args[0]];
@@ -340,6 +347,7 @@ test("capture events continue away from their route and global controls stay acc
   await tool(page, "Hook Templates");
   await page.getByRole("button", { name: "Expand SQLite", exact: true }).click();
   await page.getByRole("checkbox", { name: "sqlite3_open", exact: true }).click();
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await tool(page, "Home");
@@ -526,7 +534,7 @@ test("Flutter inspects engines, links channels to traffic and shares hook contro
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hooks · 1", exact: true }).click();
-  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("button", { name: "Stop Flutter Channels", exact: true }).click();
+  await page.getByRole("dialog", { name: "Hooks", exact: true }).getByRole("button", { name: "Remove Flutter Channels", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
   expect(sessions).toHaveLength(1);
@@ -666,7 +674,7 @@ test("Threads handles an incompatible agent without repeated trace errors", asyn
   await expect(popup.getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
   await page.waitForTimeout(1200);
   expect(calls.filter((call) => call === "threads.trace")).toHaveLength(1);
-  oldAgent = false;
+  oldAgent = false; branchDelay = 0; branchError = false;
   await popup.getByRole("button", { name: "Reload workspace", exact: true }).click();
   await page.getByRole("button", { name: "Threads", exact: true }).click();
   await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
@@ -686,12 +694,22 @@ for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls
   await expect(group).toHaveAttribute("aria-checked", "mixed");
   await group.click();
   await expect(group).toBeChecked();
-  await expect(panel.getByRole("checkbox", { name: "absent", exact: true })).toBeDisabled();
+  expect(calls).not.toContain("pins.apply");
+  await expect(page.getByRole("button", { name: "Hooks · 0", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
   await page.getByRole("button", { name: "Hooks · 3", exact: true }).click();
   const popup = page.getByRole("dialog", { name: "Hooks", exact: true });
   await expect(popup.getByText("Network", { exact: true })).toHaveCount(0);
   await expect(popup.getByText("absent", { exact: true })).toHaveCount(0);
-  await popup.getByRole("button", { name: "Stop sqlite3_open", exact: true }).click();
+  await popup.getByRole("checkbox", { name: "sqlite3_open", exact: true }).click();
+  await expect(popup.getByRole("checkbox", { name: "sqlite3_open", exact: true })).not.toBeChecked();
+  await popup.getByRole("button", { name: "Disable All", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Hooks · 0", exact: true })).toBeVisible();
+  await expect(popup.getByRole("checkbox")).toHaveCount(3);
+  await popup.getByRole("button", { name: "Enable All", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Hooks · 3", exact: true })).toBeVisible();
+  await popup.getByRole("button", { name: "Remove sqlite3_open", exact: true }).click();
+  await expect(popup.getByRole("checkbox")).toHaveCount(2);
   await expect(group).toHaveAttribute("aria-checked", "mixed");
   await page.screenshot({ path: info.outputPath("hooks-desktop.png") });
   await page.keyboard.press("Escape");
@@ -703,6 +721,7 @@ for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls
   await expect(group).toBeChecked();
   await row.press("Space");
   await expect(group).not.toBeChecked();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 0", exact: true })).toBeVisible();
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("hooks-ipad.png") });
@@ -776,4 +795,25 @@ test("Alt W closes documents, preserves pinned tabs and guards unsaved edits", a
   await page.getByRole("option").filter({ hasText: "Close" }).click();
   await expect(tab(page, "KeyChain")).toHaveCount(0);
   expect(page.isClosed()).toBe(false);
+});
+
+
+test("hook expansion reports loading and retry, while draft selections can be discarded", async ({ page }) => {
+  branchDelay = 700;
+  branchError = true;
+  await tool(page, "Hook Templates");
+  const panel = page.getByRole("complementary", { name: "Hook Templates", exact: true });
+  await panel.getByRole("button", { name: "Expand SQLite", exact: true }).click();
+  await expect(panel.getByRole("treeitem", { name: "SQLite", exact: true })).toHaveAttribute("aria-busy", "true");
+  await expect(panel.getByRole("status")).toBeVisible();
+  await expect(panel.getByRole("alert")).toContainText("Discovery failed");
+  branchError = false;
+  await panel.getByRole("button", { name: "Retry", exact: true }).click();
+  await panel.getByRole("checkbox", { name: "sqlite3_open", exact: true }).click();
+  await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeEnabled();
+  await panel.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(panel.getByRole("checkbox", { name: "sqlite3_open", exact: true })).not.toBeChecked();
+  await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
+  expect(calls).not.toContain("pins.apply");
+  expect(calls).not.toContain("pins.set");
 });
