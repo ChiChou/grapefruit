@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Status, Platform, useSession } from "@/context/SessionContext";
 import { useLogStream } from "@/hooks/useLogStream";
 import { toTime } from "@/lib/format";
+import { usePin } from "@/lib/use-pin";
 
 const TAP_ID = "flutter";
 
@@ -151,21 +152,22 @@ const columns: ColumnDef<FlutterEntry>[] = [
   },
 ];
 
-export function FlutterMethodChannelsTab() {
+export function FlutterMethodChannelsTab({ channel = "" }: { channel?: string } = {}) {
   const { t } = useTranslation();
-  const { platform, status, device, identifier, fruity, droid } = useSession();
+  const { platform, status, device, identifier, socket, fruity, droid } = useSession();
 
   const api = platform === Platform.Fruity ? fruity : droid;
 
-  const [isActive, setIsActive] = useState<boolean | null>(null);
+  const [isActive, setIsActive] = usePin(TAP_ID);
   const [searchFilter, setSearchFilter] = useState("");
+  useEffect(() => { setSearchFilter(channel); }, [channel]);
   const [showDart, setShowDart] = useState(true);
   const [showNative, setShowNative] = useState(true);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
   // Check if flutter is available
   const { data: flutterAvailable, isLoading: flutterLoading } = useQuery({
-    queryKey: ["flutterAvailable", platform, device],
+    queryKey: ["flutterAvailable", platform, device, identifier, socket?.id],
     queryFn: () => api!.pins.available(TAP_ID),
     enabled: status === Status.Ready && !!api,
     staleTime: Infinity,
@@ -190,20 +192,21 @@ export function FlutterMethodChannelsTab() {
 
   // Sync initial active state from agent
   const { data: initialActive } = useQuery({
-    queryKey: ["flutterActive", platform, device],
+    queryKey: ["flutterActive", platform, device, identifier, socket?.id],
     queryFn: () => api!.pins.active(TAP_ID),
     enabled: status === Status.Ready && !!api,
+    gcTime: 0,
   });
 
   useEffect(() => {
     if (initialActive !== undefined && isActive === null)
       setIsActive(initialActive);
-  }, [initialActive, isActive]);
+  }, [initialActive, isActive, setIsActive]);
 
   // Reset active state on session change
   useEffect(() => {
-    setIsActive(false);
-  }, [platform, device, identifier]);
+    setIsActive(null);
+  }, [platform, device, identifier, setIsActive]);
 
   // Toggle start/stop
   const toggleMutation = useMutation({
@@ -217,6 +220,7 @@ export function FlutterMethodChannelsTab() {
     },
     onSuccess: (_, enable) => {
       setIsActive(enable);
+      window.dispatchEvent(new Event("hooks:refresh"));
     },
   });
 
@@ -270,7 +274,7 @@ export function FlutterMethodChannelsTab() {
       <ResizablePanel defaultSize="65%" minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
-          <div className="flex items-center gap-2 p-2 border-b shrink-0">
+          <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
             {isActive ? (
               <Button
                 variant="outline"
@@ -303,6 +307,8 @@ export function FlutterMethodChannelsTab() {
               </Button>
             )}
             <Input
+              data-search
+              aria-label={t("runtime_search_traffic")}
               value={searchFilter}
               onChange={(e) => setSearchFilter(e.target.value)}
               placeholder={t("search")}

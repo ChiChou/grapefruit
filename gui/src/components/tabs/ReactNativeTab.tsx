@@ -21,6 +21,8 @@ import { Platform, Status, useSession } from "@/context/SessionContext";
 import ConsoleRepl from "@/components/shared/ConsoleRepl";
 import { useDock } from "@/context/DockContext";
 import { t } from "i18next";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ReactInspector } from "@/components/shared/RuntimeInspector";
 
 interface RNInstance {
   className: string;
@@ -48,6 +50,7 @@ function filenameFromUrl(url: string): string {
 }
 
 export function ReactNativeTab() {
+  const [tab, setTab] = useState("inspect");
   const [selected, setSelected] = useState<RNInstance | null>(null);
   const { fruity, droid, platform, socket, status, device, identifier } =
     useSession();
@@ -197,11 +200,10 @@ export function ReactNativeTab() {
                       </Badge>
                     )}
                   </div>
-                  <Button
-                    variant="ghost"
+                  <Button variant="ghost"
                     size="icon"
                     className="h-7 w-7"
-                    onClick={() => refetch()}
+                    data-action="refresh" onClick={() => refetch()}
                     disabled={instancesLoading}
                   >
                     <RefreshCw
@@ -389,17 +391,11 @@ export function ReactNativeTab() {
       </ResizablePanel>
       <ResizableHandle withHandle />
       <ResizablePanel defaultSize={70} minSize={30}>
-        {selected ? (
-          <ConsoleRepl
-            key={selected.handle}
-            onEvaluate={handleEvaluate}
-            placeholder={t("rn_js_expression")}
-          />
-        ) : (
-          <div className="h-full flex items-center justify-center text-sm text-muted-foreground">
-            {t("rn_select_instance")}
-          </div>
-        )}
+        {selected ? <div className="flex h-full min-h-0 flex-col" key={selected.handle}>
+          <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="shrink-0"><TabsList variant="line" className="w-full justify-start border-b px-3"><TabsTrigger value="inspect">{t("runtime_native_modules")}</TabsTrigger><TabsTrigger value="console">{t("runtime_console")}</TabsTrigger></TabsList></Tabs>
+          <div hidden={tab !== "inspect"} className="min-h-0 flex-1"><ReactInspector instance={selected} /></div>
+          <div hidden={tab !== "console"} className="min-h-0 flex-1"><ConsoleRepl onEvaluate={handleEvaluate} placeholder={t("rn_js_expression")} /></div>
+        </div> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("rn_select_instance")}</div>}
       </ResizablePanel>
     </ResizablePanelGroup>
   );
