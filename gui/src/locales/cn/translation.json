@@ -853,5 +853,10 @@
   "urls_dispatched": "已发送",
   "urls_generate": "生成",
   "urls_return": "返回 URL 字符串 · ⌘ / Ctrl + Enter",
-  "urls_preview": "生成的 URL"
+  "urls_preview": "生成的 URL",
+  "modules_search": "搜索模块或路径",
+  "modules_memory": "检查内存",
+  "modules_reveal": "在文件浏览器中显示",
+  "extensions_point": "扩展点",
+  "memory_range": "内存范围"
 }

@@ -1,220 +1,113 @@
-import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Search, EllipsisVertical, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import { Search, RefreshCw, ArrowLeft, FileCode, ExternalLink, Download, MoreHorizontal } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { FileActions } from "../files/FileActions";
-
+import { useFileOpen } from "../files/FileActions";
 import { useDock } from "@/context/DockContext";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { Platform, useSession } from "@/context/SessionContext";
 import { usePlatformQuery } from "@/lib/queries";
+import { useList } from "@/lib/use-list";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import type { ModuleInfo } from "@agent/common/symbol";
 
-const ITEM_HEIGHT = 72;
+const views = [
+  ["moduleImports", "imports"], ["moduleExported", "exports"],
+  ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleClasses", "classes"],
+] as const;
+
+function ModuleActions({ mod, active, menu = false }: { mod: ModuleInfo; active?: string; menu?: boolean }) {
+  const { t } = useTranslation();
+  const { openFilePanel } = useDock();
+  const { platform, device, pid } = useSession();
+  const { open, busy } = useFileOpen();
+  const [dumping, setDumping] = useState(false);
+  async function dump() {
+    if (dumping) return;
+    setDumping(true);
+    try {
+      const url = `/api/dump/${device}/${pid}?path=${encodeURIComponent(mod.path)}`;
+      const response = await fetch(url, { method: "HEAD" });
+      if (!response.ok) throw new Error(t("dump_decrypted_error"));
+      location.assign(url);
+    } catch (error) { toast.error(String(error)); }
+    finally { setDumping(false); }
+  }
+  if (menu) return <>
+    {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
+    <DropdownMenuSeparator />
+    <DropdownMenuItem disabled={busy} onClick={() => void open(mod.name, { path: mod.path })}><FileCode />{t("file_open_analysis")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={busy} onClick={() => void open(mod.name, { path: mod.path }, true)}><ExternalLink />{t("file_new_window")}</DropdownMenuItem>
+    {platform !== Platform.Droid && <DropdownMenuItem disabled={dumping} onClick={() => void dump()}><Download />{t("dump_decrypted")}</DropdownMenuItem>}
+  </>;
+  return <div className="flex flex-wrap items-center gap-1" aria-label={`${t("actions")} · ${mod.name}`}>
+    {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <Button key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } })} aria-pressed={active === view} variant={active === view ? "secondary" : "ghost"} size="xs">{t(label)}</Button>)}
+    <span className="mx-1 h-4 border-l" />
+    <Button size="xs" variant="ghost" title={t("file_open_analysis")} aria-label={t("file_open_analysis")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path })}><FileCode />{t("file_open_analysis")}</Button>
+    <Button size="xs" variant="ghost" title={t("file_new_window")} aria-label={t("file_new_window")} disabled={busy} onClick={() => void open(mod.name, { path: mod.path }, true)}><ExternalLink />{t("file_new_window")}</Button>
+    {platform !== Platform.Droid && <Button size="xs" variant="ghost" title={t("dump_decrypted")} aria-label={t("dump_decrypted")} disabled={dumping} onClick={() => void dump()}><Download />{t("dump_decrypted")}</Button>}
+  </div>;
+}
+
+function ModuleRange({ mod }: { mod: ModuleInfo }) {
+  const { t } = useTranslation();
+  const { openFilePanel } = useDock();
+  const range = `${mod.base.toLowerCase()}–0x${(BigInt(mod.base) + BigInt(mod.size)).toString(16)}`;
+  return <button type="button" onClick={() => openFilePanel({ id: `memory:${mod.base}:${mod.size}`, component: "memory", title: `${mod.name} · ${mod.base}`, params: { address: mod.base, size: mod.size } })} title={`${t("modules_memory")} · ${range}`} className="block truncate font-mono text-xs text-muted-foreground hover:text-foreground hover:underline">{range}</button>;
+}
+
+function ModulePath({ mod }: { mod: ModuleInfo }) {
+  const { t } = useTranslation();
+  const { openSingletonPanel } = useDock();
+  return <button type="button" title={`${t("modules_reveal")} · ${mod.path}`} className="block max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: mod.path.slice(0, mod.path.lastIndexOf("/")) || "/", reveal: mod.name, request: crypto.randomUUID() } })}>{mod.path}</button>;
+}
+
+export function ModuleHeader({ path, active }: { path: string; active: string }) {
+  const { t } = useTranslation();
+  const { openFilePanel } = useDock();
+  const { data: modules = [] } = usePlatformQuery(["modules"], (api) => api.symbol.modules());
+  const mod = modules.find((item) => item.path === path);
+  return <div className="shrink-0 space-y-2 border-b bg-sidebar/20 px-3 py-2">
+    <div className="flex items-center gap-3"><button type="button" onClick={() => openFilePanel({ id: "modules", component: "modules", title: t("modules") })} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="size-3.5" />{t("modules")}</button><span className="truncate text-[13px] font-medium">{mod?.name ?? path.split("/").pop()}</span></div>
+    {mod && <><div className="flex min-w-0 items-center gap-4"><ModuleRange mod={mod} /><ModulePath mod={mod} /></div><ModuleActions mod={mod} active={active} /></>}
+  </div>;
+}
 
 export function ModulesPanel() {
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
-  const { platform, device, pid } = useSession();
-  const isDroid = platform === Platform.Droid;
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  const { data: modules = [], isLoading } = usePlatformQuery(
-    ["modules"],
-    (api) => api.symbol.modules(),
-  );
-
-  const filteredModules = useMemo(() => {
-    if (!search.trim()) return modules;
-    const query = search.toLowerCase();
-    return modules.filter(
-      (m) =>
-        m.name.toLowerCase().includes(query) ||
-        m.path.toLowerCase().includes(query),
-    );
+  const { data: modules = [], isLoading, isFetching, error, refetch } = usePlatformQuery(["modules"], (api) => api.symbol.modules());
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return modules.filter((mod) => mod.name.toLowerCase().includes(query) || mod.path.toLowerCase().includes(query));
   }, [modules, search]);
-
-  const virtualizer = useVirtualizer({
-    count: filteredModules.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ITEM_HEIGHT,
-  });
-  const keys = useList(scrollRef, { count: filteredModules.length, scroll: (index) => virtualizer.scrollToIndex(index) });
-
-  return (
-    <div className="h-full flex flex-col">
-      <div className="p-4 space-y-4">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            data-search
-              placeholder={t("search")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {filteredModules.length} / {modules.length}
-        </div>
-      </div>
-      <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
-        {isLoading ? (
-          <div className="px-4 space-y-3">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="space-y-1.5">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-64" />
-                <Skeleton className="h-3 w-80" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((vItem) => {
-              const mod = filteredModules[vItem.index];
-              return (
-                <ModuleRow
-                  key={vItem.key}
-                  mod={mod}
-                  index={vItem.index}
-                  style={{ height: vItem.size, transform: `translateY(${vItem.start}px)` }}
-                  openFilePanel={openFilePanel}
-                  isDroid={isDroid}
-                  device={device}
-                  pid={pid}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
+  const virtualizer = useVirtualizer({ count: filtered.length, getScrollElement: () => scrollRef.current, estimateSize: () => 76, overscan: 5 });
+  const keys = useList(scrollRef, { count: filtered.length, scroll: (index) => virtualizer.scrollToIndex(index) });
+  const show = (mod: ModuleInfo, component: string, label: string) => openFilePanel({ id: `${component}:${mod.path}`, component, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } });
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
+      <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("modules_search")} placeholder={t("modules_search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+      <Button variant="ghost" size="icon-xs" aria-label={t("reload")} title={t("reload")} data-action="refresh" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
     </div>
-  );
-}
-
-function ModuleRow({
-  mod,
-  index,
-  style,
-  openFilePanel,
-  isDroid,
-  device,
-  pid,
-}: {
-  mod: ModuleInfo;
-  index: number;
-  style: React.CSSProperties;
-  isDroid: boolean;
-  device: string | undefined;
-  pid: number | undefined;
-  openFilePanel: (panel: {
-    id: string;
-    component: string;
-    title: string;
-    params: { path: string };
-  }) => void;
-}) {
-  const { t } = useTranslation();
-
-  const openModuleView = (component: string, suffix: string) => {
-    openFilePanel({
-      id: `module_${mod.base}_${component}`,
-      component,
-      title: `${mod.name} - ${suffix}`,
-      params: { path: mod.path },
-    });
-  };
-
-  return (
-    <div
-      className="absolute left-0 right-0 group px-4 py-2 border-b border-border hover:bg-accent"
-      style={style}
-    >
-      <div className="flex items-start justify-between">
-        <button
-          type="button"
-          data-nav-index={index}
-          className="text-sm font-medium truncate text-left text-foreground hover:underline cursor-pointer"
-          onClick={() => openModuleView("moduleExported", t("exports"))}
-        >
-          {mod.name}
-        </button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-6 w-6 shrink-0"
-                aria-label={`${t("actions")} · ${mod.name}`}
-              />
-            }
-          >
-            <EllipsisVertical className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-40">
-            <DropdownMenuItem onClick={() => openModuleView("moduleImports", t("imports"))}>
-              <ArrowDownToLine className="h-4 w-4" />
-              {t("imports")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => openModuleView("moduleExported", t("exports"))}>
-              <ArrowUpFromLine className="h-4 w-4" />
-              {t("exports")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => openModuleView("moduleSymbols", t("symbols"))}>
-              <span className="h-4 w-4" />
-              {t("symbols")}
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => openModuleView("moduleSections", t("sections"))}>
-              <span className="h-4 w-4" />
-              {t("sections")}
-            </DropdownMenuItem>
-            <FileActions name={mod.name} path={mod.path} />
-            {!isDroid && (
-              <DropdownMenuItem onClick={() => openModuleView("moduleClasses", t("classes"))}>
-                <span className="h-4 w-4" />
-                {t("classes")}
-              </DropdownMenuItem>
-            )}
-            {!isDroid && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={async () => {
-                  const url = `/api/dump/${device}/${pid}?path=${encodeURIComponent(mod.path)}`;
-                  const res = await fetch(url, { method: "HEAD" });
-                  if (res.ok) {
-                    location.replace(url);
-                  } else {
-                    toast.warning(t("dump_decrypted_error"));
-                  }
-                }}>
-                  <span className="h-4 w-4" />
-                  {t("dump_decrypted")}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="text-xs text-muted-foreground font-mono truncate">
-        {mod.base.toLowerCase()}-
-        {"0x" + (parseInt(mod.base, 16) + mod.size).toString(16).toLowerCase()}
-      </div>
-      <div className="text-xs text-muted-foreground truncate">{mod.path}</div>
+    <div className="border-b px-3 py-1 text-[11px] tabular-nums text-muted-foreground">{filtered.length} / {modules.length}</div>
+    {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message}</div>}
+    <div ref={scrollRef} {...keys} className="min-h-0 flex-1 overflow-auto">
+      {isLoading ? <p className="p-3 text-xs text-muted-foreground">{t("loading")}</p> : !filtered.length ? <p className="p-3 text-xs text-muted-foreground">{t("no_results")}</p> : <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
+        {virtualizer.getVirtualItems().map((row) => {
+          const mod = filtered[row.index];
+          return <div key={row.key} className="absolute left-0 top-0 w-full border-b border-border/40 px-3 hover:bg-muted/40 focus-within:bg-muted/40" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
+            <div className="flex h-7 items-center gap-2"><button type="button" data-nav-index={row.index} onClick={() => show(mod, "moduleExported", "exports")} title={mod.path} className="min-w-0 flex-1 truncate text-left text-[13px] hover:underline">{mod.name}</button>
+              <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`${t("actions")} · ${mod.name}`} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="start"><ModuleActions mod={mod} menu /></DropdownMenuContent></DropdownMenu>
+            </div>
+            <div className="flex h-5 min-w-0 items-center gap-2"><ModuleRange mod={mod} /></div>
+            <ModulePath mod={mod} />
+          </div>;
+        })}
+      </div>}
     </div>
-  );
+  </div>;
 }

@@ -1,160 +1,37 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search, Copy, Check, PackageOpen } from "lucide-react";
-
-import { Badge } from "@/components/ui/badge";
+import { Search, Copy, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import { Spinner } from "@/components/ui/spinner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-
+import { useDock } from "@/context/DockContext";
 import { useFruityQuery } from "@/lib/queries";
-
-import type { PluginInfo } from "@agent/fruity/modules/plugins";
-
-function CopyableText({ text, hideText }: { text: string; hideText?: boolean }) {
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  return (
-    <span className="inline-flex items-center gap-1 font-mono text-sm break-all">
-      {!hideText && text}
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="p-0.5 text-muted-foreground hover:text-foreground shrink-0"
-      >
-        {copied ? (
-          <Check className="w-3 h-3 text-green-500" />
-        ) : (
-          <Copy className="w-3 h-3" />
-        )}
-      </button>
-    </span>
-  );
-}
 
 export function FruityPluginsPanel() {
   const { t } = useTranslation();
+  const { openSingletonPanel } = useDock();
   const [search, setSearch] = useState("");
-
-  const {
-    data: plugins,
-    isLoading,
-    error,
-    refetch,
-  } = useFruityQuery<PluginInfo[]>(["plugins"], (api) => api.plugins.list());
-
-  const filtered = useMemo(() => {
-    if (!plugins) return [];
-    if (!search.trim()) return plugins;
-    const q = search.toLowerCase();
-    return plugins.filter(
-      (p) =>
-        p.identifier.toLowerCase().includes(q) ||
-        p.extensionPoint.toLowerCase().includes(q) ||
-        p.displayName.toLowerCase().includes(q),
-    );
-  }, [plugins, search]);
-
-  return (
-    <div className="h-full flex flex-col">
-      {!isLoading && !error && plugins && plugins.length > 0 && (
-        <div className="p-4 pb-2 space-y-2">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              data-search
-              placeholder={t("search")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
-          </div>
-          <div className="text-sm text-muted-foreground">
-            {filtered.length} / {plugins.length}
-          </div>
-        </div>
-      )}
-      <div className="flex-1 min-h-0 overflow-auto">
-        {error ? (
-          <div className="flex flex-col items-center justify-center gap-2 p-8 text-center h-full">
-            <Alert variant="destructive">
-              <AlertTitle>{t("error")}</AlertTitle>
-              <AlertDescription>{(error as Error)?.message}</AlertDescription>
-            </Alert>
-            <Button variant="link"
-              size="sm"
-              className="text-xs"
-              data-action="refresh" onClick={() => refetch()}
-            >
-              {t("reload")}
-            </Button>
-          </div>
-        ) : isLoading ? (
-          <div className="flex items-center justify-center h-full gap-2 text-muted-foreground">
-            <Spinner />
-            {t("loading")}...
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 text-muted-foreground">
-            <PackageOpen className="size-8" />
-            <span className="text-sm">
-              {search.trim()
-                ? t("no_results")
-                : t("no_extensions")}
-            </span>
-            {!search.trim() && (
-              <Button variant="link"
-                size="sm"
-                className="text-xs"
-                data-action="refresh" onClick={() => refetch()}
-              >
-                {t("reload")}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="divide-y divide-border">
-            {filtered.map((plugin) => (
-              <div
-                key={plugin.identifier}
-                className="px-4 py-3 hover:bg-accent space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium truncate">
-                    {plugin.displayName !== "N/A"
-                      ? plugin.displayName
-                      : plugin.identifier.split(".").pop()}
-                  </span>
-                  <Badge variant="secondary" className="text-xs shrink-0">
-                    {plugin.extensionPoint}
-                  </Badge>
-                </div>
-                <div className="space-y-0.5">
-                  <CopyableText text={plugin.identifier} />
-                </div>
-                {plugin.path !== "N/A" && (
-                  <div className="flex items-center gap-1 min-w-0">
-                    <div
-                      dir="rtl"
-                      className="text-xs text-muted-foreground font-mono truncate"
-                    >
-                      <bdi>{plugin.path}</bdi>
-                    </div>
-                    <CopyableText text={plugin.path} hideText />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+  const { data: plugins = [], isLoading, isFetching, error, refetch } = useFruityQuery(["plugins"], (api) => api.plugins.list());
+  const query = search.trim().toLowerCase();
+  const filtered = plugins.filter((plugin) => [plugin.identifier, plugin.extensionPoint, plugin.displayName, plugin.path].some((value) => value.toLowerCase().includes(query)));
+  async function copy(value: string) {
+    try { await navigator.clipboard.writeText(value); }
+    catch (error) { toast.error(String(error)); }
+  }
+  return <div className="flex h-full min-h-0 flex-col">
+    <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
+      <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+      <span className="text-xs tabular-nums text-muted-foreground">{filtered.length} / {plugins.length}</span>
+      <Button variant="ghost" size="icon-xs" data-action="refresh" title={t("reload")} aria-label={t("reload")} disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
     </div>
-  );
+    {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message}</div>}
+    <div className="min-h-0 flex-1 overflow-auto">
+      {isLoading ? <p className="p-4 text-xs text-muted-foreground">{t("loading")}</p> : !filtered.length ? <p className="p-4 text-xs text-muted-foreground">{query ? t("no_results") : t("no_extensions")}</p> : <div>{filtered.map((plugin) => <div key={plugin.identifier} className="space-y-1 border-b border-border/40 px-3 py-2">
+        <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[13px]" title={plugin.identifier}>{plugin.displayName === "N/A" ? plugin.identifier.split(".").pop() : plugin.displayName}</span><Button variant="ghost" size="icon-xs" aria-label={`${t("copy")} · ${plugin.identifier}`} onClick={() => void copy(plugin.identifier)}><Copy /></Button></div>
+        <div className="truncate font-mono text-[11px] text-muted-foreground" title={plugin.identifier}>{plugin.identifier}</div>
+        <div className="truncate text-xs text-muted-foreground" title={plugin.extensionPoint}>{plugin.extensionPoint}</div>
+        {plugin.path !== "N/A" && <div className="flex min-w-0 items-center gap-1"><button type="button" className="block w-full truncate text-left font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline" title={plugin.path} onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: plugin.path, request: crypto.randomUUID() } })}>{plugin.path}</button><Button variant="ghost" size="icon-xs" aria-label={`${t("copy")} · ${plugin.path}`} onClick={() => void copy(plugin.path)}><Copy /></Button></div>}
+      </div>)}</div>}
+    </div>
+  </div>;
 }

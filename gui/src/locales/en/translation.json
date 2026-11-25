@@ -861,5 +861,10 @@
   "urls_dispatched": "Dispatched",
   "urls_generate": "Generate",
   "urls_return": "Return a URL string · ⌘ / Ctrl + Enter",
-  "urls_preview": "Generated URL"
+  "urls_preview": "Generated URL",
+  "modules_search": "Search modules or paths",
+  "modules_memory": "Inspect memory",
+  "modules_reveal": "Reveal in Files",
+  "extensions_point": "Extension point",
+  "memory_range": "Memory range"
 }
