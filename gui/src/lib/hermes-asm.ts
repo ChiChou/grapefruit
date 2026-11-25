@@ -182,30 +182,15 @@ export function findJumps(lines: Line[]): Jump[] {
 
 /** Assign non-overlapping columns to jump arrows. */
 function assignColumns(jumps: Jump[]): void {
-  // Sort by span length (smaller spans get inner columns)
-  const sorted = [...jumps].sort(
-    (a, b) => Math.abs(a.to - a.from) - Math.abs(b.to - b.from),
-  );
-
+  const sorted = [...jumps].sort((a, b) => Math.min(a.from, a.to) - Math.min(b.from, b.to));
+  const ends: number[] = [];
   for (const jump of sorted) {
-    const minRow = Math.min(jump.from, jump.to);
-    const maxRow = Math.max(jump.from, jump.to);
-
-    // Find first column not used by any overlapping jump
-    let col = 0;
-    outer: while (col < 10) {
-      for (const other of jumps) {
-        if (other === jump || other.column !== col) continue;
-        const oMin = Math.min(other.from, other.to);
-        const oMax = Math.max(other.from, other.to);
-        if (minRow <= oMax && maxRow >= oMin) {
-          col++;
-          continue outer;
-        }
-      }
-      break;
-    }
-    jump.column = col;
+    const start = Math.min(jump.from, jump.to);
+    const end = Math.max(jump.from, jump.to);
+    let column = 0;
+    while (column < 10 && ends[column] !== undefined && ends[column] >= start) column++;
+    jump.column = column;
+    ends[column] = Math.max(ends[column] ?? -1, end);
   }
 }
 

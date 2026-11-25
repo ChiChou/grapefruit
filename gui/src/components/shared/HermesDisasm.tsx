@@ -70,6 +70,10 @@ export function HermesDisasm({
     overscan: 40,
   });
 
+  const visible = virtualizer.getVirtualItems();
+  const first = visible[0]?.index ?? 0;
+  const last = visible.at(-1)?.index ?? 0;
+
   const handleClosureClick = useCallback(
     (offsetStr: string) => {
       if (!onFuncClick) return;
@@ -93,14 +97,14 @@ export function HermesDisasm({
             className="absolute top-0 pointer-events-none"
             style={{ left: LEFT_PAD, width: gutterW, height: virtualizer.getTotalSize() }}
           >
-            {jumps.map((j, i) => {
+            {jumps.filter((jump) => Math.min(jump.from, jump.to) <= last && Math.max(jump.from, jump.to) >= first).map((j) => {
               const fromY = j.from * ROW_HEIGHT + ROW_HEIGHT / 2;
               const toY = j.to * ROW_HEIGHT + ROW_HEIGHT / 2;
               const x = GUTTER_PAD + j.column * ARROW_COL_W + ARROW_COL_W / 2;
-              const color = ARROW_COLORS[i % ARROW_COLORS.length];
+              const color = ARROW_COLORS[j.column % ARROW_COLORS.length];
               const tickR = gutterW - GUTTER_RIGHT;
               return (
-                <g key={i} opacity={0.6}>
+                <g key={`${j.from}:${j.to}`} opacity={0.6}>
                   <line
                     x1={x} y1={fromY} x2={x} y2={toY}
                     stroke={color} strokeWidth={1}
@@ -123,7 +127,7 @@ export function HermesDisasm({
           </svg>
         )}
 
-        {virtualizer.getVirtualItems().map((vRow) => {
+        {visible.map((vRow) => {
           const line = lines[vRow.index];
           return (
             <div

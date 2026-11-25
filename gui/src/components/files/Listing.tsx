@@ -17,7 +17,7 @@ export function Listing({ items, selected, onSelect, details = false }: { detail
     {!items.length && <p role="status" className="p-3 text-xs text-muted-foreground">{t("no_results")}</p>}
     <div style={{ height: rows.getTotalSize(), position: "relative" }}>{rows.getVirtualItems().map((row) => {
       const item = items[row.index];
-      return <button data-nav-index={row.index} key={item.id} type="button" aria-pressed={selected === item.id} title={item.name} onClick={() => onSelect(item)} style={{ position: "absolute", top: row.start, height: row.size }} className={`flex w-full items-center gap-3 px-3 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected === item.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50"}`}>
+      return <button data-nav-index={row.index} key={row.key} type="button" aria-pressed={selected === item.id} title={item.name} onClick={() => onSelect(item)} style={{ position: "absolute", top: row.start, height: row.size }} className={`flex w-full items-center gap-3 px-3 text-left text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${selected === item.id ? "bg-accent text-accent-foreground" : "hover:bg-accent/50"}`}>
         {item.address !== undefined && <span style={{ width: `${width}ch` }} className="shrink-0 font-mono text-[11px] text-muted-foreground">{address(item.address)}</span>}
         <span className="min-w-0 flex-1"><span className="block truncate">{item.name || '""'}</span>{details && <span className="block truncate text-[10px] text-muted-foreground">{item.detail}</span>}</span>
       </button>;
