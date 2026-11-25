@@ -773,8 +773,6 @@
   "plist_queried_schemes": "查询 URL 协议 · {{count}}",
   "workspace_navigation": "工作区导航",
   "apps_view": "应用视图",
-  "apps_view_grid": "网格视图",
-  "apps_view_list": "列表视图",
   "apps_icon_size": "图标大小",
   "select_item": "选择项目",
   "location_search": "搜索地点或输入纬度，经度",
@@ -884,5 +882,7 @@
   "hex_read_incomplete": "无法读取完整选区。",
   "commit": "提交",
   "invalid_base64": "无效的 Base64 数据",
-  "start": "开始"
+  "start": "开始",
+  "apps_view_beside": "图标在文字左侧",
+  "apps_view_above": "图标在文字上方"
 }

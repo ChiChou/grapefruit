@@ -781,8 +781,6 @@
   "plist_queried_schemes": "Queried URL schemes · {{count}}",
   "workspace_navigation": "Workspace navigation",
   "apps_view": "App view",
-  "apps_view_grid": "Grid view",
-  "apps_view_list": "List view",
   "apps_icon_size": "Icon size",
   "select_item": "Select an item",
   "location_search": "Search a place or latitude, longitude",
@@ -892,5 +890,7 @@
   "hex_read_incomplete": "Could not read the entire selection.",
   "commit": "Commit",
   "invalid_base64": "Invalid Base64 data",
-  "start": "Start"
+  "start": "Start",
+  "apps_view_beside": "Icons beside labels",
+  "apps_view_above": "Icons above labels"
 }

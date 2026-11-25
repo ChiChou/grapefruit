@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-test("Apps keeps labels beside icons and persists size and view at 2K", async ({ page }) => {
+test("Apps switches label position and persists icon size at 2K", async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 1440 });
   await page.route("**/api/devices", (route) => route.fulfill({ json: [{ id: "fixture", name: "iPhone", type: "usb" }] }));
   await page.route("**/api/device/fixture/info", (route) => route.fulfill({ json: { name: "iPhone", arch: "arm64", os: { name: "iOS" } } }));
@@ -22,13 +22,16 @@ test("Apps keeps labels beside icons and persists size and view at 2K", async ({
   const slider = page.getByRole("slider", { name: "Icon size" });
   await slider.focus(); await slider.press("End");
   await expect(row.locator("img")).toHaveCSS("width", "96px");
-  await page.getByRole("button", { name: "List view", exact: true }).click();
-  await expect(page.getByRole("button", { name: "List view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Icons above labels", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Icons above labels", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const aboveIcon = await row.locator("img").boundingBox();
+  const aboveLabel = await row.getByText("Long app name with several words", { exact: true }).boundingBox();
+  expect(aboveLabel!.y).toBeGreaterThan(aboveIcon!.y + aboveIcon!.height);
   await page.reload();
-  await expect(page.getByRole("button", { name: "List view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Icons above labels", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(row.locator("img")).toHaveCSS("width", "96px");
   await page.setViewportSize({ width: 800, height: 700 });
-  await page.getByRole("button", { name: "Grid view", exact: true }).click();
+  await page.getByRole("button", { name: "Icons beside labels", exact: true }).click();
   const footer = await page.getByRole("group", { name: "App view", exact: true }).boundingBox();
   expect(footer!.y + footer!.height).toBeLessThan(700);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

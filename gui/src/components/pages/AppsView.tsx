@@ -2,10 +2,10 @@ import { useList } from "@/lib/use-list";
 import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { AlertCircleIcon, Grid2X2, List, Image } from "lucide-react";
+import { AlertCircleIcon, Grid2X2, LayoutList, Image } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useDevice } from "./DeviceLayout";
@@ -16,8 +16,8 @@ export function AppsView() {
   const [prefs, setPrefs] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("apps-view") ?? "{}");
-      return { view: saved.view === "list" ? "list" : "grid", size: typeof saved.size === "number" ? Math.max(32, Math.min(96, saved.size)) : 48 };
-    } catch { return { view: "grid", size: 48 }; }
+      return { view: saved.view === "above" ? "above" : "beside", size: typeof saved.size === "number" ? Math.max(32, Math.min(96, saved.size)) : 48 };
+    } catch { return { view: "beside", size: 48 }; }
   });
   useEffect(() => { localStorage.setItem("apps-view", JSON.stringify(prefs)); }, [prefs]);
   const { udid } = useParams();
@@ -55,22 +55,22 @@ export function AppsView() {
   });
 
 
-  const grid = prefs.view === "grid";
+  const above = prefs.view === "above";
   const root = useRef<HTMLDivElement>(null);
-  const keys = useList(root, { count: filteredApps.length, grid });
-  const layout = grid ? { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${prefs.size + 240}px), 1fr))` } : undefined;
+  const keys = useList(root, { count: filteredApps.length, grid: true });
+  const layout = { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${prefs.size + (above ? 112 : 240)}px), 1fr))` };
   return <div className="flex h-full min-h-0 flex-col">
     <div className="min-h-0 flex-1 overflow-auto p-4">
       {error ? <Alert variant="destructive" className="mx-auto max-w-md"><AlertCircleIcon /><AlertTitle>{t("error")}</AlertTitle><AlertDescription>{error.message}</AlertDescription></Alert> :
-        <div ref={root} {...keys} role="list" aria-label={t("apps")} className={grid ? "grid content-start gap-1" : "divide-y divide-border/40"} style={layout}>
-          {loading ? Array.from({ length: 20 }, (_, i) => <div key={i} className="flex items-center gap-3 p-3"><Skeleton style={{ width: prefs.size, height: prefs.size }} className="shrink-0 rounded-xl" /><div className="space-y-2"><Skeleton className="h-4 w-28" /><Skeleton className="h-3 w-40" /></div></div>) : filteredApps.map((app, index) =>
+        <div ref={root} {...keys} role="list" aria-label={t("apps")} className="grid content-start gap-1" style={layout}>
+          {loading ? Array.from({ length: 20 }, (_, i) => <div key={i} className={`flex items-center gap-3 p-3 ${above ? "flex-col" : ""}`}><Skeleton style={{ width: prefs.size, height: prefs.size }} className="shrink-0 rounded-xl" /><div className={`min-w-0 space-y-2 ${above ? "flex w-full flex-col items-center" : "flex-1"}`}><Skeleton className="h-4 w-28 max-w-full" /><Skeleton className="h-3 w-40 max-w-full" /></div></div>) : filteredApps.map((app, index) =>
             <div role="listitem" key={app.identifier} className="min-w-0">
-              <Link data-nav-index={index} to={`/workspace/${platform}/${udid}/app/${app.identifier}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${grid ? "h-full" : ""}`}>
+              <Link data-nav-index={index} to={`/workspace/${platform}/${udid}/app/${app.identifier}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-3 py-2 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${above ? "h-full flex-col py-3 text-center" : "h-full"}`}>
                 <div className="relative shrink-0">
                   <img src={`/api/device/${udid}/icon/${app.identifier}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
                   {app.pid !== 0 && <Badge title={`PID ${app.pid}`} aria-label={`PID ${app.pid}`} className="absolute -right-1 -top-1 bg-green-500 px-1 py-0 font-mono text-[11px] tabular-nums text-black">{app.pid}</Badge>}
                 </div>
-                <div className={`min-w-0 flex-1 ${grid ? "space-y-1" : "grid items-center gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-6"}`}>
+                <div className={`min-w-0 space-y-1 ${above ? "w-full" : "flex-1"}`}>
                   <span className="block truncate text-sm font-medium">{app.name}</span>
                   <span className="block truncate text-xs text-muted-foreground">{app.identifier}</span>
                 </div>
@@ -82,7 +82,7 @@ export function AppsView() {
     <footer className="native-chrome flex h-11 shrink-0 items-center gap-4 border-t bg-sidebar/40 px-4 text-xs text-muted-foreground">
       <span className="mr-auto tabular-nums">{loading ? t("loading") : `${filteredApps.length} / ${apps.length}`} {t("apps")}</span>
       <div role="group" aria-label={t("apps_view")} className="flex gap-0.5 rounded-md bg-muted/50 p-0.5">
-        {([["grid", Grid2X2], ["list", List]] as const).map(([view, Icon]) => <button type="button" key={view} title={t(`apps_view_${view}`)} aria-label={t(`apps_view_${view}`)} aria-pressed={prefs.view === view} onClick={() => setPrefs((p) => ({ ...p, view }))} className={`flex size-7 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${prefs.view === view ? "bg-accent text-foreground shadow-sm" : "hover:text-foreground"}`}><Icon className="size-4" /></button>)}
+        {([["beside", LayoutList], ["above", Grid2X2]] as const).map(([view, Icon]) => <button type="button" key={view} title={t(`apps_view_${view}`)} aria-label={t(`apps_view_${view}`)} aria-pressed={prefs.view === view} onClick={() => setPrefs((p) => ({ ...p, view }))} className={`flex size-7 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${prefs.view === view ? "bg-accent text-foreground shadow-sm" : "hover:text-foreground"}`}><Icon className="size-4" /></button>)}
       </div>
       <div className="flex w-36 items-center gap-3" title={t("apps_icon_size")}><Image aria-hidden className="size-3 shrink-0" /><Slider aria-label={t("apps_icon_size")} min={32} max={96} step={8} value={[prefs.size]} onValueChange={(value) => setPrefs((p) => ({ ...p, size: Array.isArray(value) ? value[0] : value }))} /><Image aria-hidden className="size-4 shrink-0" /></div>
     </footer>
