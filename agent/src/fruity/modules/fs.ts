@@ -1,3 +1,4 @@
+import type { Patch } from "@/common/patch.js";
 import ObjC from "frida-objc-bridge";
 import type {
   NSString,
@@ -267,4 +268,8 @@ export function saveText(path: string, text: string) {
     NSUTF8StringEncoding,
     NULL,
   ) as boolean;
+}
+
+export function patch(path: string, size: number, patches: Patch[]) {
+  return file.patch(path, size, patches);
 }

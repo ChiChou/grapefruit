@@ -3,6 +3,7 @@ import { getGlobalExport } from "@/lib/polyfill.js";
 interface PosixApi {
   open: NativeFunction<number, [NativePointer, number, number]>;
   read: NativeFunction<number, [number, NativePointer, number]>;
+  write: NativeFunction<number, [number, NativePointer, number]>;
   close: NativeFunction<number, [number]>;
   lseek: NativeFunction<Int64, [number, Int64 | number, number]>;
   rename: NativeFunction<number, [NativePointer, NativePointer]>;
@@ -26,6 +27,7 @@ function getApi(): PosixApi {
       "pointer",
       "int",
     ]),
+    write: new NativeFunction(getGlobalExport("write"), "int", ["int", "pointer", "int"]),
     close: new NativeFunction(getGlobalExport("close"), "int", ["int"]),
     lseek: new NativeFunction(getGlobalExport("lseek"), "int64", [
       "int",
@@ -50,6 +52,7 @@ function getApi(): PosixApi {
 }
 
 export const O_RDONLY = 0;
+export const O_RDWR = 2;
 export const SEEK_END = 2;
 export const SEEK_SET = 0;
 export const W_OK = 2;
@@ -60,6 +63,10 @@ export function open(path: string, flags: number, mode: number): number {
 
 export function read(fd: number, buf: NativePointer, count: number): number {
   return getApi().read(fd, buf, count) as number;
+}
+
+export function write(fd: number, buf: NativePointer, count: number): number {
+  return getApi().write(fd, buf, count);
 }
 
 export function close(fd: number): number {

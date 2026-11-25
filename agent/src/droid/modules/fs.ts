@@ -1,3 +1,4 @@
+import type { Patch } from "@/common/patch.js";
 import Java from "frida-java-bridge";
 
 import type { JavaFile } from "@/droid/bridge/wrapper.js";
@@ -243,4 +244,8 @@ export function saveText(path: string, content: string) {
     fos.close();
     return true;
   });
+}
+
+export function patch(path: string, size: number, patches: Patch[]) {
+  return file.patch(path, size, patches);
 }

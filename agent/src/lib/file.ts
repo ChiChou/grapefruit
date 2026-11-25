@@ -1,3 +1,4 @@
+import { validate, type Patch } from "@/common/patch.js";
 import * as posix from "@/lib/posix.js";
 
 export function size(path: string): number {
@@ -68,4 +69,39 @@ export function unlink(path: string): void {
 
 export function isWritable(path: string): boolean {
   return posix.access(path, posix.W_OK) === 0;
+}
+
+export function patch(path: string, expectedSize: number, patches: Patch[]) {
+  validate(expectedSize, patches);
+  const fd = posix.open(path, posix.O_RDWR, 0);
+  if (fd < 0) throw new Error("Cannot open file for writing");
+  const written: Patch[] = [];
+  function transfer(offset: number, bytes: number[], write: boolean) {
+    if (posix.lseek(fd, offset, posix.SEEK_SET) !== offset) throw new Error("Cannot seek to byte range");
+    const buffer = Memory.alloc(bytes.length);
+    if (write) buffer.writeByteArray(bytes);
+    let done = 0;
+    while (done < bytes.length) {
+      const count = (write ? posix.write : posix.read)(fd, buffer.add(done), bytes.length - done);
+      if (count <= 0) throw new Error(write ? "Incomplete byte write" : "Incomplete byte read");
+      done += count;
+    }
+    if (!write) {
+      const current = new Uint8Array(buffer.readByteArray(bytes.length)!);
+      if (bytes.some((byte, index) => current[index] !== byte)) throw new Error("File bytes changed. Reload before editing again.");
+    }
+  }
+  try {
+    if (posix.lseek(fd, 0, posix.SEEK_END) !== expectedSize) throw new Error("File size changed. Reload before editing again.");
+    for (const item of patches) transfer(item.offset, item.before, false);
+    for (const item of patches) {
+      transfer(item.offset, item.before, false);
+      written.push(item);
+      transfer(item.offset, item.after, true);
+    }
+  } catch (error) {
+    try { for (const item of written.reverse()) transfer(item.offset, item.before, true); }
+    catch { throw new Error(`Byte write failed and rollback was incomplete. Reload the file to inspect its contents. ${error}`); }
+    throw error;
+  } finally { posix.close(fd); }
 }
