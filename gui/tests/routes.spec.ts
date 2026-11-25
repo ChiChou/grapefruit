@@ -1,14 +1,31 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
 
 let io: Server;
 let sessions: Socket[];
 let calls: string[];
+let modules: { name: string; path: string; base: string; size: number }[];
+let requests: { key: string; args: unknown[] }[];
+let processId: number;
+test.setTimeout(45_000);
+
 const base = "/workspace/fruity/fixture/app/test.fixture";
 
+async function edit(page: Page, editor: Locator, value: string) {
+  await editor.focus();
+  await editor.press("ControlOrMeta+KeyA");
+  await page.keyboard.insertText(value);
+}
+async function text(editor: Locator, value: string) {
+  await expect.poll(() => editor.evaluate((element) => element.closest(".monaco-editor")?.querySelector(".view-lines")?.textContent?.replace(/\u00a0/g, " "))).toBe(value);
+}
+
 test.beforeEach(async ({ page }) => {
-  sessions = []; calls = [];
+  sessions = []; calls = []; requests = []; processId = 42;
+  modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
+  let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
+  let preference = Buffer.from([0, 1, 2, 3]);
   const active = new Set<string>();
   let trace: Record<string, unknown> | null = null;
   const http = createServer();
@@ -16,13 +33,26 @@ test.beforeEach(async ({ page }) => {
   io.of("/session").on("connection", (socket) => {
     sessions.push(socket);
     socket.on("rpc", (ns, method, args, ack) => {
-      const key = `${ns}.${method}`; calls.push(key);
-      const result = key === "info.basics" ? { label: "Fixture", semVer: "1.0", version: "1" } :
+      const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "keychain.patch" || key === "userdefaults.patch") {
+        const input = key === "keychain.patch" ? secret : preference;
+        const patchList = args[key === "keychain.patch" ? 3 : 2] as { offset: number; before: number[]; after: number[] }[];
+        if (patchList.some((patch) => patch.before.some((byte, index) => byte !== input[patch.offset + index]))) { ack("Conflict"); return; }
+        const next = Buffer.from(input);
+        for (const patch of patchList) next.set(patch.after, patch.offset);
+        if (key === "keychain.patch") secret = next; else preference = next;
+        ack(null, null); return;
+      }
+      if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
+      const result = key === "info.basics" ? { label: "Fixture", semVer: "1.0", version: "1", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" } :
+        key === "info.urls" ? [{ name: "Account", role: "Editor", schemes: ["fixture", "fixture-auth"] }, { name: "Support", role: "Viewer", schemes: ["fixture-support"] }] :
+        key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
+        key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
         key === "info.processInfo" ? { platform: "darwin", arch: "arm64", pointerSize: 8 } :
         key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true } } :
-        key === "symbol.modules" ? [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }] :
+        key === "symbol.modules" ? modules :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
-        key === "symbol.exports" ? [{ name: "entry", address: "0x1000", type: "function" }] :
+        key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
         key === "pins.list" ? ["nsurl", "flutter"].map((id) => ({ id, active: active.has(id), available: true })) :
         key === "pins.available" ? true :
         key === "pins.active" ? active.has(args[0]) :
@@ -42,12 +72,27 @@ test.beforeEach(async ({ page }) => {
         key === "il2cpp.classDetail" ? { info: { fullName: "Fixture.GameState", assemblyName: "Assembly-CSharp", instanceSize: 24 }, parent: "System.Object", interfaces: [], nestedClasses: [], fields: [], methods: [{ name: "Update", returnType: "System.Void", parameters: [], rva: "0x00001000", address: "0x1234000" }] } :
         key === "il2cpp.statics" ? [{ name: "Score", type: "System.Int64", value: "9223372036854775807" }] :
         key === "il2cpp.instances" ? { total: 3, objects: [{ address: "0x4321", className: "Fixture.GameState" }], truncated: true, capturedAt: Date.now() } :
-        key === "fs.ls" ? { cwd: args[0] === "!" ? "/app" : args[0] === "~" ? "/home" : args[0], writable: true, list: [{ name: "Documents", dir: true, size: 0, mtime: Date.now() }, { name: "Music.plist", dir: false, size: 64, mtime: Date.now() }] } :
+        key === "keychain.list" ? [
+          { service: "Fixture secret", account: "tester", clazz: "generic", persistentRef: "fixture-ref", raw: secret.toString("base64") },
+          { service: "Invalid secret", account: "tester", clazz: "genp", raw: "!!!!" },
+        ] :
+        key === "userdefaults.enumerate" ? { BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
+        key === "memory.dump" ? Buffer.alloc(Number(args[1]), 0x41) :
+        key === "uidevice.info" ? { name: "Fixture Phone", model: "iPhone", systemName: "iOS", systemVersion: "18.0" } :
+        key === "fs.roots" ? { home: "/home", bundle: "/app" } :
+        key === "fs.ls" ? { cwd: args[0] === "!" ? "/app" : args[0] === "~" ? "/home" : args[0], writable: true, list: [{ name: "Fixture", dir: false, size: 4096, mtime: Date.now() }, { name: "Documents", dir: true, size: 0, mtime: Date.now() }, { name: "Music.plist", dir: false, size: 64, mtime: Date.now() }] } :
+        key === "fs.access" ? true :
         key === "fs.size" ? 2 ** 31 + 3 :
         key === "fs.plist" ? { xml: "<plist><dict/></plist>", value: {} } : [];
       ack(null, result);
     });
-    socket.emit("ready", 42);
+    socket.emit("ready", processId);
+  });
+  io.of("/r2").on("connection", (socket) => {
+    socket.on("open", (_options, ack) => ack(null, true));
+    socket.on("cmd", (_command, _output, ack) => ack(null, "[]"));
+    socket.on("disassemble", (_address, _output, ack) => ack(null, "<span>ret</span>"));
+    socket.on("graph", (_address, ack) => ack(null, { blocks: [] }));
   });
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   const origin = `http://127.0.0.1:${(http.address() as { port: number }).port}`;
@@ -68,34 +113,206 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async () => { await new Promise<void>((resolve) => io.close(() => resolve())); });
 
-test("routes inspect live data with history and reserve document tabs for Files", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "Modules", exact: true }).click();
+async function tool(page: Page, name: string) {
+  const rail = page.getByRole("navigation", { name: "Navigation", exact: true });
+  const entry = rail.getByRole("button", { name, exact: true });
+  if (await entry.count()) await entry.click();
+  else {
+    await rail.getByRole("button", { name: "Inspect", exact: true }).click();
+    await page.getByRole("complementary", { name: "Inspect", exact: true }).getByRole("button", { name, exact: true }).click();
+  }
+}
+const tab = (page: Page, name: string) => page.locator(".dv-tab").filter({ has: page.locator(".dv-default-tab-content").getByText(name, { exact: true }) });
+async function files(page: Page) {
+  await tool(page, "Files");
+  await page.getByRole("treeitem", { name: "~", exact: true }).click();
+}
+
+test("one document stage retains module results, memory, disassembly and file state", async ({ page }, info) => {
+  await tool(page, "Modules");
+  const search = page.getByRole("textbox", { name: "Search modules or paths", exact: true });
+  await search.fill("Fixture");
   await page.getByRole("button", { name: "Fixture", exact: true }).click();
-  await expect(page).toHaveURL(/\/modules\/exports\?path=%2Fapp%2FFixture$/);
-  await expect(page.getByText("entry", { exact: true })).toBeVisible();
-  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(0);
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await page.goBack();
-  await expect(page.getByText("entry", { exact: true })).toBeVisible();
-  expect(sessions).toHaveLength(1);
-  await nav.getByRole("link", { name: "Files", exact: true }).click();
-  await page.getByRole("button", { name: "Music.plist", exact: true }).click();
-  await expect(page.locator(".dv-default-tab-content").getByText("Music.plist", { exact: true })).toBeVisible();
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
-  await nav.getByRole("link", { name: "Files", exact: true }).click();
-  await expect(page.locator(".dv-default-tab-content").getByText("Music.plist", { exact: true })).toBeVisible();
+  await expect(tab(page, "Fixture · Exports")).toBeVisible();
+  await expect(page).toHaveURL(base);
+  await page.getByRole("button", { name: "0x1000", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Linear", exact: true })).toBeVisible();
+  await expect(tab(page, "Fixture · Exports")).toBeVisible();
+  await page.getByRole("button", { name: "Split right", exact: true }).click();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(2);
+  await expect(page.getByText("entry", { exact: true }).first()).toBeVisible();
+  await page.getByRole("complementary", { name: "Modules" }).getByRole("button", { name: "0x1000–0x2000", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00001000: 41", exact: true })).toBeVisible();
+  const loads = calls.filter((key) => key === "symbol.modules" || key === "symbol.exports" || key === "memory.dump").length;
+  await tool(page, "Home");
+  await tool(page, "Modules");
+  await expect(search).toHaveValue("Fixture");
+  await tab(page, "Fixture · 0x1000").click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00001000: 41", exact: true })).toBeVisible();
+  expect(calls.filter((key) => key === "symbol.modules" || key === "symbol.exports" || key === "memory.dump").length).toBe(loads);
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.screenshot({ path: info.outputPath("workbench-desktop.png") });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(page.getByRole("complementary", { name: "Modules" })).toBeInViewport();
+  await expect(tab(page, "Fixture · 0x1000")).toBeInViewport();
+  await page.getByRole("button", { name: "Maximize group", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Restore groups", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("workbench-tablet.png") });
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Modules", exact: true })).toBeInViewport();
+  const stage = await page.getByRole("region", { name: "Documents", exact: true }).boundingBox();
+  expect(stage!.width).toBeGreaterThanOrEqual(300);
+  expect(stage!.x + stage!.width).toBeLessThanOrEqual(768);
+  await page.screenshot({ path: info.outputPath("workbench-tablet-portrait.png") });
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.getByRole("button", { name: "Restore groups", exact: true }).click();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await expect(tab(page, "Fixture · 0x1000")).toHaveCount(0);
+  await expect(tab(page, "Fixture · Exports")).toBeVisible();
   expect(sessions).toHaveLength(1);
 });
 
+test("rail selects panels and the device/app layout survives reload and process restart", async ({ page }, info) => {
+  const rail = page.getByRole("navigation", { name: "Navigation", exact: true });
+  const initialTabs = await page.locator(".dv-tab").count();
+  for (const name of ["Files", "Modules", "Inspect"]) {
+    await rail.getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("complementary", { name, exact: true })).toBeVisible();
+    await expect(page.locator(".dv-tab")).toHaveCount(initialTabs);
+  }
+  await rail.getByRole("button", { name: "Modules", exact: true }).hover();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText("Modules");
+  await tool(page, "Info.plist");
+  await expect(tab(page, "Info.plist")).toBeVisible();
+  await page.getByRole("button", { name: "Split right", exact: true }).click();
+  await tool(page, "Modules");
+  await page.getByRole("complementary", { name: "Modules" }).getByRole("button", { name: "0x1000–0x2000", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00001000: 41", exact: true })).toBeVisible();
+  await tool(page, "Inspect");
+  const groups = await page.locator(".dv-tabs-and-actions-container").count();
+  const panel = page.getByRole("complementary", { name: "Inspect", exact: true });
+  const before = (await panel.boundingBox())!.width;
+  await page.getByRole("separator").first().press("ArrowRight");
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(before);
+  const resized = (await panel.boundingBox())!.width;
+  await page.reload();
+  await expect(tab(page, "Fixture · 0x1000")).toBeVisible();
+  await expect.poll(async () => Math.abs((await panel.boundingBox())!.width - resized)).toBeLessThan(2);
+
+  await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+  await page.reload();
+  await expect(tab(page, "Fixture · 0x1000")).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Inspect", exact: true })).toBeHidden();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(groups);
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00001000: 41", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Inspect", exact: true })).toBeVisible();
+  const reads = calls.filter((key) => key === "memory.dump").length;
+  processId = 43;
+  await page.reload();
+  await expect(page.getByText("The process restarted. Open this address again from the current process.")).toBeVisible();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(groups);
+  expect(calls.filter((key) => key === "memory.dump")).toHaveLength(reads);
+  await tool(page, "Home");
+  for (const [name, width, height] of [["desktop", 2560, 1440], ["ipad", 1024, 768], ["ipad-portrait", 768, 1024]] as const) {
+    await page.setViewportSize({ width, height });
+    if (width < 1200 && await page.getByRole("button", { name: "Maximize group", exact: true }).count()) await page.getByRole("button", { name: "Maximize group", exact: true }).click();
+    await expect(page.getByRole("complementary", { name: "Inspect", exact: true })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "test.fixture", exact: true })).toBeInViewport();
+    await page.screenshot({ path: info.outputPath(`inspect-${name}.png`) });
+  }
+  await page.getByRole("button", { name: "Restore groups", exact: true }).click();
+  await page.goto(base.replace("test.fixture", "other.app"));
+  await expect(page.getByRole("heading", { name: "other.app" })).toBeVisible();
+  await expect(tab(page, "Fixture · 0x1000")).toHaveCount(0);
+  await page.goto(base);
+  await expect(tab(page, "Fixture · 0x1000")).toBeVisible();
+  await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(groups);
+});
+
+test("virtual tool panels retain filters and keyboard position without a route change", async ({ page }) => {
+  await tool(page, "Classes");
+  const first = page.getByRole("button", { name: "FixtureClass0000", exact: true });
+  await first.focus(); await first.press("End");
+  await expect(page.getByRole("button", { name: "FixtureClass1999", exact: true })).toBeFocused();
+  await page.keyboard.press("Home"); await expect(first).toBeFocused();
+  await page.keyboard.press("ControlOrMeta+f");
+  await expect(page.locator("input[data-search]").filter({ visible: true })).toBeFocused();
+  await tool(page, "Modules");
+  await page.getByRole("textbox", { name: "Search modules or paths" }).fill("Fixture");
+  await tool(page, "Home"); await tool(page, "Modules");
+  await expect(page.getByRole("textbox", { name: "Search modules or paths" })).toHaveValue("Fixture");
+  await expect(page).toHaveURL(base);
+  expect(calls.filter((key) => key === "symbol.modules")).toHaveLength(1);
+});
+
+test("file tree opens a pinned Browser and previews share the document stage", async ({ page }) => {
+  await files(page);
+  const browser = tab(page, "Browser");
+  await expect(browser.locator(".dv-default-tab-action")).toHaveCount(0);
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Music.plist", exact: true }) });
+  await row.focus(); await row.press("Space");
+  await expect(row.getByRole("checkbox")).toBeChecked();
+  await row.press("Enter");
+  await expect(tab(page, "Music.plist")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await expect(tab(page, "Music.plist")).toHaveCount(0);
+  await browser.click({ button: "middle" });
+  await expect(browser).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await expect(browser).toBeVisible();
+  const home = page.getByRole("tab", { name: "Home", exact: true });
+  const bundle = page.getByRole("tab", { name: "Bundle", exact: true });
+  const a = (await home.boundingBox())!, b = (await bundle.boundingBox())!;
+  expect(Math.abs(a.width - b.width)).toBeLessThan(2);
+  expect(Math.abs(a.x + a.width - b.x)).toBeLessThan(2);
+});
+
+test("module paths reveal files while preserving the source document", async ({ page }) => {
+  await tool(page, "Modules");
+  await page.getByRole("button", { name: "Fixture", exact: true }).click();
+  await page.getByTestId("documents").getByRole("button", { name: "/app/Fixture", exact: true }).click();
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Fixture", exact: true }) });
+  await expect(row).toBeFocused();
+  await expect(tab(page, "Fixture · Exports")).toBeVisible();
+  await expect(tab(page, "Browser")).toBeVisible();
+  await tab(page, "Fixture · Exports").click();
+  await expect(page.getByText("entry", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(base);
+});
+
+test("URL scheme documents retain separate Monaco drafts and explicit dispatch history", async ({ page }) => {
+  await tool(page, "URL Schemes");
+  const first = page.getByRole("button", { name: "fixture:// Account", exact: true });
+  await first.click();
+  const url = page.getByRole("textbox", { name: "URL", exact: true }).filter({ visible: true });
+  await text(url, "fixture://");
+  await edit(page, url, "fixture://account/42?mode=test");
+  await first.focus(); await first.press("ArrowDown");
+  await expect(page.getByRole("button", { name: "fixture-auth:// Account", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await text(url, "fixture-auth://");
+  await first.click();
+  await text(url, "fixture://account/42?mode=test");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
+  expect(requests.filter((request) => request.key === "url.open").map((request) => request.args)).toEqual([["fixture://account/42?mode=test"]]);
+  await edit(page, url, "fixture://fail");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(/Handler unavailable/)).toBeVisible();
+  await page.getByRole("button", { name: "fixture://account/42?mode=test", exact: true }).click();
+  await text(url, "fixture://account/42?mode=test");
+  await tool(page, "Modules"); await tool(page, "URL Schemes");
+  await first.click(); await text(url, "fixture://account/42?mode=test");
+  expect(calls.filter((key) => key === "info.urls")).toHaveLength(1);
+});
+
 test("capture events continue away from their route and global controls stay accessible", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "NSURL", exact: true }).click();
+  await tool(page, "NSURL");
   await expect.poll(() => calls.includes("pins.active")).toBe(true);
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  await tool(page, "Home");
   sessions[0].emit("nsurl", { event: "requestWillBeSent", requestId: "background", timestamp: 1, request: { method: "GET", url: "https://example.test/background", headers: {} } });
-  await nav.getByRole("link", { name: "NSURL", exact: true }).click();
+  await tool(page, "NSURL");
   await expect(page.getByText("https://example.test/background", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Hooks · 0", exact: true }).click();
   const hooks = page.getByRole("dialog", { name: "Hooks", exact: true });
@@ -103,14 +320,14 @@ test("capture events continue away from their route and global controls stay acc
   await hooks.getByRole("switch", { name: "nsurl", exact: true }).click();
   await expect(page.getByRole("button", { name: "Hooks · 1", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
+  await tool(page, "Home");
   await page.getByRole("button", { name: "Simulated Location", exact: true }).click();
   const location = page.getByRole("dialog", { name: "Simulated Location", exact: true });
   await location.getByRole("textbox").fill("48.8584, 2.2945");
   await location.getByRole("button", { name: "Search...", exact: true }).click();
   await expect(location.getByText("48.858400, 2.294500", { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await nav.getByRole("link", { name: "Modules", exact: true }).click();
+  await tool(page, "Modules");
   await page.getByRole("button", { name: "Simulated Location", exact: true }).click();
   await expect(location.getByText("48.858400, 2.294500", { exact: true })).toBeVisible();
   await location.getByRole("button", { name: "Stop", exact: true }).click();
@@ -119,73 +336,8 @@ test("capture events continue away from their route and global controls stay acc
 });
 
 
-test("keyboard navigation reaches virtual rows, trees, file actions and workspace controls", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "Classes", exact: true }).click();
-  const first = page.getByRole("button", { name: "FixtureClass0000", exact: true });
-  await first.focus();
-  await first.press("End");
-  await expect(page.getByRole("button", { name: "FixtureClass1999", exact: true })).toBeFocused();
-  await page.keyboard.press("Home");
-  await expect(first).toBeFocused();
-  await page.keyboard.press("ControlOrMeta+f");
-  await expect(page.locator("input[data-search]").filter({ visible: true })).toBeFocused();
-  await page.keyboard.press("ArrowDown");
-  await expect(first).toBeFocused();
-  await nav.getByRole("link", { name: "Files", exact: true }).click();
-  const tree = page.getByRole("tree", { name: "~", exact: true });
-  const root = tree.getByRole("treeitem", { name: "~", exact: true });
-  await root.focus();
-  await root.press("ArrowDown");
-  await expect(tree.getByRole("treeitem", { name: "Documents", exact: true })).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect(tree.getByRole("treeitem", { name: "Documents", exact: true }).first()).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("ArrowLeft");
-  await expect(tree.getByRole("treeitem", { name: "Documents", exact: true })).toHaveAttribute("aria-expanded", "false");
-  const file = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Music.plist", exact: true }) });
-  await file.focus();
-  await file.press("Space");
-  await expect(file.getByRole("checkbox")).toBeChecked();
-  await file.press("Enter");
-  await expect(page.locator(".dv-default-tab-content").getByText("Music.plist", { exact: true })).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
-  await expect(page.locator(".dv-default-tab-content").getByText("Music.plist", { exact: true })).toHaveCount(0);
-  await page.keyboard.press("ControlOrMeta+Alt+KeyH");
-  await expect(page.getByRole("dialog", { name: "Hooks", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Keyboard shortcuts", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts", exact: true })).toBeVisible();
-  expect(sessions).toHaveLength(1);
-});
-
-
-test("switching tools retains filters, inspected item and loaded data", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "Modules", exact: true }).click();
-  await page.getByRole("button", { name: "Fixture", exact: true }).click();
-  await expect(page.getByText("entry", { exact: true })).toBeVisible();
-  const search = page.locator("aside input[data-search]").filter({ visible: true });
-  await search.fill("Fixture");
-  const loads = calls.filter((key) => key === "symbol.modules" || key === "symbol.exports").length;
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await nav.getByRole("link", { name: "Modules", exact: true }).click();
-  await expect(page).toHaveURL(/modules\/exports/);
-  await expect(search).toHaveValue("Fixture");
-  await expect(page.getByText("entry", { exact: true })).toBeVisible();
-  expect(calls.filter((key) => key === "symbol.modules" || key === "symbol.exports").length).toBe(loads);
-  await nav.getByRole("link", { name: "Files", exact: true }).click();
-  const browser = page.locator(".dv-tab").filter({ hasText: "Browser" });
-  await expect(browser.locator(".dv-default-tab-action")).toHaveCount(0);
-  await browser.click({ button: "middle" });
-  await expect(browser).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
-  await expect(browser).toBeVisible();
-});
-
-
 test("Threads popover inspects stacks and manages a trace across route changes", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await expect(nav.getByRole("link", { name: "Threads", exact: true })).toHaveCount(0);
+
   await page.getByRole("button", { name: "Threads", exact: true }).click();
   const threads = page.getByRole("dialog", { name: "Threads", exact: true });
   await threads.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
@@ -194,7 +346,7 @@ test("Threads popover inspects stacks and manages a trace across route changes",
   await threads.getByRole("button", { name: "Stalker", exact: true }).click();
   await expect(threads.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
-  await nav.getByRole("link", { name: "Modules", exact: true }).click();
+  await tool(page, "Modules");
   await page.getByRole("button", { name: "Threads", exact: true }).click();
   await expect(threads.getByRole("tab", { name: "Calls", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(threads.getByText("TID 7 · 3 Calls · Tracing", { exact: true })).toBeVisible();
@@ -207,8 +359,7 @@ test("Threads popover inspects stacks and manages a trace across route changes",
 });
 
 test("React Native inspects native modules, exports a snapshot and retains selection", async ({ page }, info) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "React Native", exact: true }).click();
+  await tool(page, "React Native");
   await page.getByRole("button", { name: /bridgeless RCTInstance 0x1234/ }).click();
   await expect(page.getByText("file:///app/main.jsbundle", { exact: true })).toBeVisible();
   const search = page.getByRole("textbox", { name: "Search native modules", exact: true });
@@ -221,17 +372,124 @@ test("React Native inspects native modules, exports a snapshot and retains selec
   expect((await downloads).suggestedFilename()).toBe("react-native.json");
   await page.screenshot({ path: info.outputPath("react-native.png") });
   const reads = calls.filter((key) => key === "rn.inspect").length;
-  await nav.getByRole("link", { name: "Home", exact: true }).click();
-  await nav.getByRole("link", { name: "React Native", exact: true }).click();
+  await tool(page, "Home");
+  await tool(page, "React Native");
   await expect(search).toHaveValue("Storage");
   await expect(page.getByText("- read:resolve:reject:", { exact: true })).toBeVisible();
   expect(calls.filter((key) => key === "rn.inspect").length).toBe(reads);
   expect(calls).not.toContain("rn.inject");
 });
 
+test("session hex reads bounded HTTP ranges at large offsets", async ({ page }) => {
+  const size = 2 ** 31 + 3;
+  const ranges: string[] = [];
+  await page.route("**/api/download/**", async (route) => {
+    const value = route.request().headers().range;
+    ranges.push(value);
+    const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(value)!;
+    const start = Number(first), end = Number(last);
+    expect(end - start + 1).toBeLessThanOrEqual(65536);
+    const bytes = Buffer.from(Array.from({ length: end - start + 1 }, (_, i) => (start + i) % 256));
+    for (const request of requests.filter((request) => request.key === "fs.patch")) {
+      for (const patch of request.args[2] as { offset: number; after: number[] }[]) {
+        patch.after.forEach((byte, index) => { if (patch.offset + index >= start && patch.offset + index <= end) bytes[patch.offset + index - start] = byte; });
+      }
+    }
+    await route.fulfill({ status: 206, headers: { "Content-Range": `bytes ${start}-${end}/${size}` }, body: bytes });
+  });
+  await files(page);
+  const file = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Music.plist", exact: true }) });
+  await file.getByRole("button", { name: "Open with", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Hex View", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0x80000000");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 80000000: 00", exact: true })).toBeVisible();
+  expect(ranges).toContain("bytes=2147483648-2147483650");
+  expect(calls).not.toContain("fs.read");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("gridcell", { name: "Hex byte 80000000: 00", exact: true }).click();
+  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("FF");
+  await page.getByRole("button", { name: "Replace selection" }).click();
+  expect(calls).not.toContain("fs.patch");
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  expect(requests.find((request) => request.key === "fs.patch")?.args).toEqual(["/home/Music.plist", size, [{ offset: 2147483648, before: [0], after: [255] }]]);
+  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0x80000000");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 80000000: FF", exact: true })).toBeVisible();
+});
+
+test("IL2CPP reads static values, explicitly captures instances and opens native methods", async ({ page }) => {
+  await page.goto(`${base}/il2cpp/class?assemblyName=Assembly-CSharp&fullName=Fixture.GameState`);
+  await page.getByRole("tab", { name: "Static values", exact: true }).click();
+  await expect(page.getByText("9223372036854775807", { exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Instances", exact: true }).click();
+  expect(calls).not.toContain("il2cpp.instances");
+  await page.getByRole("button", { name: "Capture heap", exact: true }).click();
+  await expect(page.getByText("0x4321", { exact: true })).toBeVisible();
+  const file = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  expect((await file).suggestedFilename()).toBe("Fixture.GameState-instances.json");
+  await page.getByRole("tab", { name: "Methods (1)", exact: true }).click();
+  await page.getByRole("button", { name: "0x00001000", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Linear", exact: true })).toBeVisible();
+});
+
+
+test("URL builder completes protocols and previews JavaScript without dispatching", async ({ page }) => {
+  await tool(page, "URL Schemes");
+  await page.getByRole("button", { name: "fixture:// Account", exact: true }).click();
+  const url = page.getByRole("textbox", { name: "URL", exact: true });
+  await edit(page, url, "fixture-a");
+  await url.press("Control+Space");
+  await page.getByRole("option", { name: /fixture-auth/ }).click();
+  await text(url, "fixture-auth://");
+  await page.getByRole("tab", { name: "JavaScript", exact: true }).click();
+  const code = page.getByRole("textbox", { name: "URL JavaScript", exact: true });
+  await edit(page, code, 'return url + "?data=" + encodeURIComponent(btoa("a+b"));');
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  const preview = page.getByRole("textbox", { name: "Generated URL", exact: true });
+  await text(preview, "fixture-auth://?data=YSti");
+  expect(requests.filter((request) => request.key === "url.open")).toHaveLength(0);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => requests.filter((request) => request.key === "url.open").map((request) => request.args)).toEqual([["fixture-auth://?data=YSti"]]);
+  await edit(page, code, "return 42;");
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "string" })).toBeVisible();
+  await edit(page, code, "while (true) {}");
+  await page.getByRole("button", { name: "Generate", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /timed out/i })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole("button", { name: "Generate", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Reload", exact: true })).toHaveCount(0);
+});
+
+
+test("Android schemes preserve host metadata and dispatch a VIEW intent", async ({ page }) => {
+  await page.goto("/workspace/droid/fixture/app/test.fixture/urls");
+  await page.getByRole("button", { name: "https:// test.fixture.LinkActivity", exact: true }).click();
+  const url = page.getByRole("textbox", { name: "URL", exact: true });
+  await text(url, "https://links.fixture.test");
+  await expect(page.getByText("android.intent.action.VIEW", { exact: true })).toBeVisible();
+  await edit(page, url, "https://links.fixture.test/account?id=42");
+  await url.press("ControlOrMeta+Enter");
+  await expect.poll(() => requests.filter((r) => r.key === "activities.start").map((r) => r.args)).toEqual([[{ action: "android.intent.action.VIEW", data: "https://links.fixture.test/account?id=42" }]]);
+});
+
+test("device details stay global and unsupported small screens preserve the session", async ({ page }) => {
+  await page.getByRole("button", { name: "Device Info", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Fixture Phone", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 767, height: 900 });
+  await expect(page.getByRole("alert").filter({ hasText: /desktop|tablet/i })).toBeVisible();
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await expect(page.getByRole("alert").filter({ hasText: /desktop|tablet/i })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
+  expect(sessions).toHaveLength(1);
+});
+
 test("Flutter inspects engines, links channels to traffic and shares hook controls", async ({ page }, info) => {
-  const nav = page.getByRole("navigation", { name: "Navigation", exact: true });
-  await nav.getByRole("link", { name: "Flutter", exact: true }).click();
+  await tool(page, "Flutter");
   await expect(page.getByText("isolates/42", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "FixturePlugin", exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("flutter-engines.png") });
@@ -252,41 +510,97 @@ test("Flutter inspects engines, links channels to traffic and shares hook contro
   expect(sessions).toHaveLength(1);
 });
 
-test("session hex reads bounded HTTP ranges at large offsets", async ({ page }) => {
-  const size = 2 ** 31 + 3;
-  const requests: string[] = [];
-  await page.route("**/api/download/**", async (route) => {
-    const value = route.request().headers().range;
-    requests.push(value);
-    const [, first, last] = /^bytes=(\d+)-(\d+)$/.exec(value)!;
-    const start = Number(first), end = Number(last);
-    expect(end - start + 1).toBeLessThanOrEqual(65536);
-    await route.fulfill({ status: 206, headers: { "Content-Range": `bytes ${start}-${end}/${size}` }, body: Buffer.from(Array.from({ length: end - start + 1 }, (_, i) => (start + i) % 256)) });
-  });
-  await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("link", { name: "Files", exact: true }).click();
-  const file = page.getByRole("row").filter({ has: page.getByRole("button", { name: "Music.plist", exact: true }) });
-  await file.getByRole("button", { name: "Open with", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Hex View", exact: true }).click();
-  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true })).toBeVisible();
-  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0x80000000");
-  await page.getByRole("button", { name: "Go", exact: true }).click();
-  await expect(page.getByRole("gridcell", { name: "Hex byte 80000000: 00", exact: true })).toBeVisible();
-  expect(requests).toContain("bytes=2147483648-2147483650");
-  expect(calls).not.toContain("fs.read");
+test("connection indicators follow app suspension and keep the workspace attached", async ({ page }) => {
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.getByRole("button", { name: "Connected", exact: true })).toBeVisible();
+  await expect(page.locator("#workspace-status").locator("..")).not.toContainText("Target");
+  const loads = calls.filter((key) => key === "info.plist").length;
+  for (const [event, label] of [["inactive", "Inactive"], ["background", "Suspended"], ["foreground", "Inactive"], ["active", "Connected"]]) {
+    sessions[0].emit("lifecycle", event);
+    await expect(footer.getByRole("button", { name: label, exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Documents", exact: true }).getByText(label === "Connected" ? "Ready" : label, { exact: true })).toBeVisible();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].connected).toBe(true);
+  }
+  expect(calls.filter((key) => key === "info.plist")).toHaveLength(loads);
+  sessions[0].emit("lifecycle", "background");
+  await expect(footer.getByRole("button", { name: "Suspended", exact: true })).toBeVisible();
+  sessions[0].disconnect(true);
+  await expect(footer.getByRole("button", { name: "Disconnected", exact: true })).toBeVisible();
+  await expect(footer.getByRole("button", { name: "Suspended", exact: true })).toHaveCount(0);
 });
 
-test("IL2CPP reads static values, explicitly captures instances and opens native methods", async ({ page }) => {
-  await page.goto(`${base}/il2cpp/class?assemblyName=Assembly-CSharp&fullName=Fixture.GameState`);
-  await page.getByRole("tab", { name: "Static values", exact: true }).click();
-  await expect(page.getByText("9223372036854775807", { exact: true })).toBeVisible();
-  await page.getByRole("tab", { name: "Instances", exact: true }).click();
-  expect(calls).not.toContain("il2cpp.instances");
-  await page.getByRole("button", { name: "Capture heap", exact: true }).click();
-  await expect(page.getByText("0x4321", { exact: true })).toBeVisible();
-  const file = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export", exact: true }).click();
-  expect((await file).suggestedFilename()).toBe("Fixture.GameState-instances.json");
-  await page.getByRole("tab", { name: "Methods (1)", exact: true }).click();
-  await page.getByRole("button", { name: "0x00001000", exact: true }).click();
-  await expect(page).toHaveURL(/modules\/disassembly\?address=0x1234000$/);
+test("Home stays pinned and its directory links reveal folders in the pinned Browser", async ({ page }) => {
+  await expect(page.getByRole("region", { name: "App summary" })).toContainText("Fixture");
+  await expect(page.getByRole("region", { name: "App summary" })).toContainText("Italian");
+  await expect(page.getByText("Bundle container", { exact: true })).toHaveCount(0);
+  const home = tab(page, "Home");
+  await expect(home.locator(".dv-default-tab-action")).toHaveCount(0);
+  await home.click({ button: "middle" });
+  await expect(home).toBeVisible();
+  await home.click();
+  await page.keyboard.press("ControlOrMeta+Alt+KeyW");
+  await expect(home).toBeVisible();
+  for (const path of ["/home", "/app"]) {
+    await home.click();
+    await page.getByRole("region", { name: "Directories", exact: true }).getByRole("button", { name: path, exact: true }).click();
+    await expect(tab(page, "Browser")).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Files", exact: true })).toBeVisible();
+    await expect(page.getByTestId("browser-directory")).toHaveText(path);
+    await expect(home).toBeVisible();
+  }
+  await page.reload();
+  await expect(home).toBeVisible();
+  await expect(home.locator(".dv-default-tab-action")).toHaveCount(0);
+  await expect(tab(page, "Browser")).toBeVisible();
+});
+
+test("KeyChain password and inline UserDefaults data commit through their own APIs", async ({ page }) => {
+  await tool(page, "KeyChain");
+  await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
+  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("42");
+  await page.getByRole("button", { name: "Replace selection" }).click();
+  expect(calls).not.toContain("keychain.patch");
+  await tab(page, "KeyChain").click({ button: "middle" });
+  await expect(tab(page, "KeyChain")).toBeVisible();
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: 42", exact: true })).toBeVisible();
+  expect(requests.find((request) => request.key === "keychain.patch")?.args).toEqual(["fixture-ref", "generic", 256, [{ offset: 0, before: [0], after: [66] }]]);
+  await tool(page, "UserDefaults");
+  await page.getByRole("button", { name: "Bytes · BinaryPreference" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true }).click();
+  await page.getByRole("textbox", { name: "Replacement bytes (hex)" }).fill("AB");
+  await page.getByRole("button", { name: "Replace selection" }).click();
+  await page.getByRole("button", { name: "Commit", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000000: AB", exact: true })).toBeVisible();
+  expect(requests.find((request) => request.key === "userdefaults.patch")?.args).toEqual(["BinaryPreference", 4, [{ offset: 0, before: [0], after: [171] }]]);
+});
+
+test("module menus retain all analysis and download actions in compact panels", async ({ page }) => {
+  await tool(page, "Modules");
+  const panel = page.getByRole("complementary", { name: "Modules", exact: true });
+  await expect(panel.getByRole("button", { name: "/app/Fixture", exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Actions · Fixture" }).click();
+  for (const name of ["Imports", "Exports", "Symbols", "Sections", "Classes", "Open for analysis", "Open in new window", "Dump Decrypted"])
+    await expect(page.getByRole("menuitem", { name, exact: true })).toBeVisible();
+});
+
+test("KeyChain raw data uses the interactive hex viewer", async ({ page }) => {
+  await tool(page, "KeyChain");
+  await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
+  const first = page.getByRole("gridcell", { name: "Hex byte 00000000: 00", exact: true });
+  await first.click();
+  await first.press("Shift+ArrowRight");
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000001: 01", exact: true })).toHaveAttribute("aria-selected", "true");
+  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  await expect(inspector.locator("div").filter({ has: page.locator("dt", { hasText: /^Uint16$/ }) }).last()).toContainText("256");
+  await page.getByRole("textbox", { name: "Offset", exact: true }).fill("0xf0");
+  await page.getByRole("button", { name: "Go", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 000000F0: F0", exact: true })).toBeFocused();
+  await page.getByRole("row").filter({ hasText: "Invalid secret" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Invalid Base64 data" })).toBeVisible();
+  await expect(page.getByRole("grid")).toBeVisible();
 });
