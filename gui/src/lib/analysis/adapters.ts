@@ -33,13 +33,24 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
       const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name || `function ${f.id}`, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
       const strings = data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind }));
       const refs = index(functions, strings, data.xrefs);
-      const disassemble = async (item: Item) => (await rpc.call<string>({ type: "disassemble", funcId: Number(item.id) })).split("\n").filter((line) => !/^\s*(?:@ offset |Bytecode listing|={3,})/.test(line)).join("\n").trim();
+      const cache = new Map<string, Promise<string>>();
+      const code = (type: "disassemble" | "decompile", item: Item) => {
+        const key = `${type}:${item.id}`;
+        const existing = cache.get(key);
+        if (existing) return existing;
+        const result = rpc.call<string>({ type, funcId: Number(item.id) });
+        cache.set(key, result);
+        if (cache.size > 64) cache.delete(cache.keys().next().value!);
+        void result.catch(() => { if (cache.get(key) === result) cache.delete(key); });
+        return result;
+      };
+      const disassemble = async (item: Item) => (await code("disassemble", item)).split("\n").filter((line) => !/^\s*(?:@ offset |Bytecode listing|={3,})/.test(line)).join("\n").trim();
       return {
         language: "javascript",
         info: { format: "Hermes", ...data.info },
         lists: { functions, strings },
         disassemble,
-        decompile: (item) => rpc.call<string>({ type: "decompile", funcId: Number(item.id) }),
+        decompile: (item) => code("decompile", item),
         graph: async (item) => buildCfg(parse(await disassemble(item))),
         uses: refs.uses,
         references: async (item, section) => refs.references(item, section),

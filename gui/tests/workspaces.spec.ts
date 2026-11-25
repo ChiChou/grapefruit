@@ -164,3 +164,28 @@ test("Hermes inner tabs retain xref context, graph scale and code mode across na
   await page.setViewportSize({ width: 2560, height: 1440 });
   await page.screenshot({ path: info.outputPath("hermes-tabs-desktop.png") });
 });
+
+test("restoring Hermes documents only analyzes the active function", async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = Worker.prototype.postMessage;
+    (window as any).analysisRequests = [];
+    Worker.prototype.postMessage = function (message: any, ...args: any[]) {
+      if (["disassemble", "decompile"].includes(message.type)) (window as any).analysisRequests.push(message);
+      return original.call(this, message, ...args as [Transferable[]]);
+    };
+  });
+  const { hermes } = await import("../scripts/fixtures/hermes");
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "lazy.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "second"], [[110, 0, 1, 92, 0], [110, 0, 42, 92, 0]])) });
+  await page.getByRole("button", { name: /^Functions/ }).click();
+  await page.getByRole("button", { name: /0x.* main$/ }).click();
+  await page.getByRole("button", { name: "Decompiled", exact: true }).click();
+  await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
+  await page.getByRole("button", { name: /0x.* second$/ }).click();
+  await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
+  await page.reload();
+  await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
+  expect(await page.evaluate(() => (window as any).analysisRequests)).toEqual([{ type: "decompile", funcId: 1, id: 2 }]);
+  await page.getByRole("tab", { name: "main", exact: true }).click();
+  await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
+});

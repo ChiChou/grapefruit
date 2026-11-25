@@ -1,4 +1,4 @@
-import { useId, useRef, useEffect, type ReactNode } from "react";
+import { useId, useRef, useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { canLeave } from "@/lib/close-document";
 import { key } from "@/lib/analysis/model";
@@ -11,6 +11,8 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const activeKey = key(active);
+  const [visited, setVisited] = useState(() => new Set([activeKey]));
+  useEffect(() => { setVisited((previous) => previous.has(activeKey) ? previous : new Set([...previous, activeKey])); }, [activeKey]);
   const tabId = (tab: Location) => `${id}:${key(tab)}`;
   const closeTab = (tab: Location) => {
     const panel = root.current?.querySelector<HTMLElement>(`[id="${CSS.escape(`${tabId(tab)}:panel`)}"]`);
@@ -47,6 +49,6 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
       })}
     </div>}
     <div hidden={active.section !== "overview"} className="min-h-0 flex-1 overflow-auto">{children({ section: "overview" })}</div>
-    {tabs.map((tab) => <div key={key(tab)} id={`${tabId(tab)}:panel`} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={0} hidden={key(tab) !== activeKey} className="min-h-0 flex-1 overflow-hidden outline-none">{children(tab)}</div>)}
+    {tabs.map((tab) => <div key={key(tab)} id={`${tabId(tab)}:panel`} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={0} hidden={key(tab) !== activeKey} className="min-h-0 flex-1 overflow-hidden outline-none">{(visited.has(key(tab)) || key(tab) === activeKey) && children(tab)}</div>)}
   </div>;
 }

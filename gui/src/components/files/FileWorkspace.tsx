@@ -3,7 +3,7 @@ import { RuntimeEvidence } from "./RuntimeEvidence";
 import { findings, type Finding } from "@/lib/analysis/findings";
 import { Code } from "../shared/Code";
 import { plain } from "@/lib/syntax/highlight";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -80,7 +80,8 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   };
   const navigate = (next: Location) => update(visit(state, next));
   const allFunctions = useMemo(() => [...(analysis?.lists.functions ?? []), ...(analysis?.lists.types ?? []).flatMap((type) => type.members ?? [])], [analysis]);
-  const items = analysis?.lists[section] ?? [];
+  const deferredSearch = useDeferredValue(search.toLowerCase());
+  const items = useMemo(() => (analysis?.lists[section] ?? []).filter((item) => `${item.name} #${item.id} ${item.address === undefined ? "" : address(item.address)}`.toLowerCase().includes(deferredSearch)), [analysis, section, deferredSearch]);
   const itemAt = (entry: Location) => analysis?.lists[entry.section]?.find((item) => item.id === entry.item)
     ?? (entry.section === "functions" ? allFunctions.find((item) => item.id === entry.item)
       ?? (/^0x[\da-f]+$/i.test(entry.item ?? "") ? { id: entry.item!, name: entry.item!, address: Number(entry.item) } : undefined) : undefined);
@@ -130,7 +131,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
         <div className="flex h-full flex-col bg-sidebar/30">
           <nav className="grid shrink-0 grid-cols-2 gap-0.5 border-b p-1" aria-label={t("file_sections")}>{sections.map((entry) => <button key={entry} type="button" aria-current={section === entry ? "page" : undefined} onClick={() => { if (entry === "overview" || entry === "bytes") navigate({ section: entry }); else update({ ...state, section: entry }); }} className={`flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${section === entry ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{t(`file_section_${entry}`)}{analysis?.lists[entry] && <span className="ml-1 text-[10px] text-muted-foreground">{analysis.lists[entry]!.length}</span>}</button>)}</nav>
           {analysis?.lists[section] && <><div className="relative m-2"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" /><Input data-search
-              className="h-7 pl-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div><Listing items={items.filter((item) => `${item.name} #${item.id} ${item.address === undefined ? "" : address(item.address)}`.toLowerCase().includes(search.toLowerCase()))} selected={location.section === section ? location.item : undefined} onSelect={(item) => navigate({ section, item: item.id })} /></>}
+              className="h-7 pl-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div><Listing items={items} selected={location.section === section ? location.item : undefined} onSelect={(item) => navigate({ section, item: item.id })} /></>}
         </div>
       </ResizablePanel>
       <ResizableHandle />
@@ -161,7 +162,8 @@ function Detail({ file, analysis, item, location, navigate, extract, busy }: { f
   const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0, staleTime: Infinity });
   const edges = useMemo(() => graph.data?.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" })) ?? [], [graph.data]);
   const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references(referenceItem, finding ? "strings" : location.section), enabled: ["functions", "strings", "findings"].includes(location.section), gcTime: 0, staleTime: Infinity });
-  const text = location.section === "functions" ? plain(code.data ?? "") : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
+  const codeText = useMemo(() => plain(code.data ?? ""), [code.data]);
+  const text = location.section === "functions" ? codeText : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
   const references = <div className="flex max-h-64 shrink-0 flex-col border-t"><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} · {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}<div className="overflow-auto">{refs.data?.map((ref, i) => <button type="button" key={`${ref.id}:${i}`} className="block w-full truncate px-3 py-1.5 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: ref.id })}>{ref.address === undefined ? "" : `${address(ref.address)}  `}{ref.name || `function ${ref.id}`}</button>)}</div></div>;
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1 text-xs">
