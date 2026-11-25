@@ -1,4 +1,4 @@
-import { Platform, useSession } from "@/context/SessionContext";
+import { Platform, Status, useSession } from "@/context/SessionContext";
 import type { AsyncFruityRPC, AsyncDroidRPC, CommonRPC } from "@/lib/rpc";
 import {
   useQuery,
@@ -18,14 +18,15 @@ function createRpcQuery<API>(
     options?: Omit<UseQueryOptions<T, Error>, "queryKey" | "queryFn">,
   ) {
     const api = getApi();
+    const { device, identifier, socket, status } = useSession();
 
     return useQuery({
-      queryKey: [platformKey, ...key],
+      queryKey: [platformKey, ...key, device, identifier, socket?.id],
       queryFn: () => queryFn(api!),
-      enabled: !!api && (options?.enabled ?? true),
-      staleTime: 0,
+      staleTime: Infinity,
       gcTime: 0,
       ...options,
+      enabled: !!api && status === Status.Ready && (options?.enabled ?? true),
     });
   };
 }

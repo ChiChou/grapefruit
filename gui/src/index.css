@@ -4,6 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --text-sm: 0.8125rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -42,7 +43,7 @@
 }
 
 :root {
-  --radius: 0.65rem;
+  --radius: 0.4rem;
   color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
@@ -63,6 +64,7 @@
   --r2-c95: #9540b8;
   --r2-c96: #0b6878;
   --r2-c97: #1a1a1e;
+  --syntax-comment: #64748b;
   --r2-cfg-canvas: oklch(0.96 0.002 286);
   --r2-cfg-node: oklch(0.99 0 0);
   --r2-cfg-border: oklch(0.88 0.004 286);
@@ -91,7 +93,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.852 0.199 91.936);
+  --ring: oklch(0.55 0.015 286);
   --chart-1: oklch(0.905 0.182 98.111);
   --chart-2: oklch(0.795 0.184 86.047);
   --chart-3: oklch(0.681 0.162 75.834);
@@ -128,6 +130,7 @@
   --r2-c95: #d291e4;
   --r2-c96: #7ec8d8;
   --r2-c97: #f0f0f4;
+  --syntax-comment: #8a94a7;
   --r2-cfg-canvas: oklch(0.16 0.005 286);
   --r2-cfg-node: oklch(0.2 0.006 286);
   --r2-cfg-border: oklch(0.32 0.008 286);
@@ -156,7 +159,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.421 0.095 57.708);
+  --ring: oklch(0.7 0.015 286);
   --chart-1: oklch(0.905 0.182 98.111);
   --chart-2: oklch(0.795 0.184 86.047);
   --chart-3: oklch(0.681 0.162 75.834);
@@ -187,6 +190,8 @@
     font-family:
       -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI",
       system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.5;
     font-synthesis-weight: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
@@ -264,3 +269,28 @@
 .r2-c96 { color: var(--r2-c96); }
 .r2-c97 { color: var(--r2-c97); }
 .r2-bold { font-weight: bold; }
+
+.syntax .hljs-keyword, .syntax .hljs-literal { color: var(--r2-c35); }
+.syntax .hljs-type, .syntax .hljs-built_in, .syntax .hljs-variable { color: var(--r2-c36); }
+.syntax .hljs-string, .syntax .hljs-regexp { color: var(--r2-c32); }
+.syntax .hljs-number, .syntax .hljs-meta { color: var(--r2-c33); }
+.syntax .hljs-title, .syntax .hljs-symbol, .syntax .hljs-property { color: var(--r2-c94); }
+.syntax .hljs-comment { color: var(--syntax-comment); }
+
+.tree-row:focus-visible {
+  outline: 1px solid var(--muted-foreground);
+  outline-offset: -1px;
+}
+.tool-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 5px 16px 5px 24px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  outline: none;
+}
+.tool-link:hover { background: color-mix(in oklch, var(--accent) 60%, transparent); color: var(--foreground); }
+.tool-link[aria-current="page"] { background: var(--accent); color: var(--foreground); box-shadow: inset 2px 0 var(--primary); }
+.tool-link:focus-visible { outline: 1px solid var(--muted-foreground); outline-offset: -1px; }
