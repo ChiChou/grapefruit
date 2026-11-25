@@ -138,11 +138,10 @@ describe("API tests", () => {
     const r1 = await app.request(`/api/download/${udid}/1234`);
     assert.strictEqual(r1.status, 400, "Should return 400 for missing path");
 
-    // Test range request not implemented
-    const r2 = await app.request(`/api/download/${udid}/1234?path=/test`, {
+    const r2 = await app.request(`/api/download/${udid}/invalid?path=/test`, {
       headers: { Range: "bytes=0-100" },
     });
-    assert.strictEqual(r2.status, 501, "Should return 501 for range requests");
+    assert.strictEqual(r2.status, 400, "Should validate the PID before reading a range");
   });
 
   it("should handle upload request validation", async () => {

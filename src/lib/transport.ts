@@ -12,6 +12,7 @@ type TransportScript = {
 };
 
 export class Transport {
+  private closing: Promise<void> | null = null;
   public readonly script: TransportScript;
   public readonly session: { detach: () => Promise<void> };
   public readonly controller: RemoteStreamController;
@@ -26,33 +27,56 @@ export class Transport {
     this.controller = controller;
   }
 
-  async close(): Promise<void> {
-    await this.script.unload();
-    await this.session.detach();
+  close(): Promise<void> {
+    return (this.closing ??= (async () => {
+      try {
+        await this.script.unload();
+      } finally {
+        await this.session.detach();
+      }
+    })());
   }
 
   /** Pull a remote stream and pipe it into a Hono streaming response. */
   async pipe(streamer: StreamingApi, pull: () => Promise<void>): Promise<void> {
-    await Promise.all([
-      new Promise<void>((resolve) => {
-        this.controller.events.on("stream", async (incoming: Readable) => {
-          for await (const chunk of incoming) {
-            await streamer.write(chunk);
-          }
-          await this.close();
-          resolve();
-        });
-      }),
-      pull(),
-    ]);
+    let incoming: Readable | undefined;
+    let receive: (value: Readable) => void = () => {};
+    const done = new Promise<void>((resolve, reject) => {
+      receive = (value) => {
+        incoming = value;
+        (async () => {
+          for await (const chunk of value) await streamer.write(chunk);
+        })().then(resolve, reject);
+      };
+      this.controller.events.once("stream", receive);
+      const abort = () => {
+        incoming?.destroy();
+        reject(new Error("Download cancelled"));
+      };
+      streamer.onAbort(abort);
+      if (streamer.aborted) abort();
+    });
+    try {
+      await Promise.all([done, streamer.aborted ? Promise.resolve() : pull()]);
+    } finally {
+      this.controller.events.off("stream", receive);
+      incoming?.destroy();
+      await this.close();
+    }
   }
 }
 
 export async function create(device: Device, pid: number): Promise<Transport> {
   const agentSource = await agent("transport");
   const session = await device.attach(pid);
-  const script = await session.createScript(agentSource);
-  await script.load();
+  let script;
+  try {
+    script = await session.createScript(agentSource);
+    await script.load();
+  } catch (error) {
+    await session.detach();
+    throw error;
+  }
 
   const controller = new RemoteStreamController();
   controller.events.on("send", ({ stanza, data }) => {

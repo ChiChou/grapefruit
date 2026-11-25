@@ -7,18 +7,12 @@ import { mkdirp as javaMkdirp } from "./droid/modules/fs.js";
 import { parseMachO, readEncryptionInfo } from "./fruity/parser/macho.js";
 
 import fs from "fs";
+import { createReadStream } from "frida-fs";
 import path from "path";
 import RemoteStreamController, { type Packet } from "frida-remote-stream";
 
 rpc.exports.len = function (path: string) {
   return fs.statSync(path).size;
-};
-
-rpc.exports.pullRange = function (filePath: string, start: number, end: number) {
-  send({ event: "info", size: end - start + 1 });
-  waitForAck();
-  streamFromDisk(filePath, start, end - start + 1);
-  send({ event: "end" });
 };
 
 /**
@@ -320,7 +314,7 @@ rpc.exports.dump = function (filePath: string): void {
  * @param path source path
  */
 
-rpc.exports.pull = function (path: string) {
+rpc.exports.pull = function (path: string, start = 0, end?: number) {
   const label = `${Process.id}:${path}`;
   const controller = new RemoteStreamController();
   controller.events.on("send", ({ stanza, data }: Packet) => {
@@ -345,9 +339,15 @@ rpc.exports.pull = function (path: string) {
   }
 
   recv("+stream", onStreamMessage);
-  fs.createReadStream(path).pipe(
-    controller.open(label, { meta: { type: "data" } }),
-  );
+  const input = createReadStream(path, { start, end, highWaterMark: 256 * 1024 });
+  const output = controller.open(label, { meta: { type: "data" } });
+  return new Promise<void>((resolve, reject) => {
+    input.on("error", (error) => { output.destroy(); reject(error); });
+    output.on("error", (error) => { input.destroy(); reject(error); });
+    output.on("close", () => input.destroy());
+    output.on("finish", resolve);
+    input.pipe(output);
+  });
 };
 
 function mkdirp(path: string) {

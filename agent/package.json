@@ -38,6 +38,7 @@
     "patch-package": "^8.0.1"
   },
   "dependencies": {
+    "frida-fs": "8.1.2",
     "frida-il2cpp-bridge": "^0.13.0",
     "frida-java-bridge": "^7.0.13",
     "frida-objc-bridge": "^8.0.6",
