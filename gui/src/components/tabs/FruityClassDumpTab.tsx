@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { Copy, Download, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import Editor, { loader } from "@monaco-editor/react";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -22,7 +22,7 @@ export interface ClassDumpParams {
 
 export function FruityClassDumpTab({
   params,
-}: IDockviewPanelProps<ClassDumpParams>) {
+}: ViewProps<ClassDumpParams>) {
   const { t } = useTranslation();
   const { theme } = useTheme();
 

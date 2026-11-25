@@ -505,7 +505,7 @@ export function FruityXPCTab() {
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 p-2 border-b shrink-0">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
         {hookEnabled ? (
           <Button
             variant="outline"

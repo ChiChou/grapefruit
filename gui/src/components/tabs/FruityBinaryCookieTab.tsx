@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useList } from "@/lib/use-list";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -44,6 +45,8 @@ function formatDate(date: Date | null): string {
 
 export function FruityBinaryCookieTab() {
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const keys = useList(list, { selector: "tbody > tr[data-item]" });
   const { fruity } = useSession();
   const queryClient = useQueryClient();
 
@@ -66,7 +69,7 @@ export function FruityBinaryCookieTab() {
     (api) => api.cookies.clear(),
     {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["cookies"] });
+        queryClient.invalidateQueries({ queryKey: ["fruity", "cookies"] });
       },
     },
   );
@@ -75,7 +78,7 @@ export function FruityBinaryCookieTab() {
     (api, predicate) => api.cookies.remove(predicate),
     {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["cookies"] });
+        queryClient.invalidateQueries({ queryKey: ["fruity", "cookies"] });
       },
     },
   );
@@ -130,7 +133,7 @@ export function FruityBinaryCookieTab() {
         editValue,
       );
       if (success) {
-        queryClient.invalidateQueries({ queryKey: ["cookies"] });
+        queryClient.invalidateQueries({ queryKey: ["fruity", "cookies"] });
         setEditingCookie(null);
         setEditValue("");
       }
@@ -167,7 +170,7 @@ export function FruityBinaryCookieTab() {
         expiresDate.getTime(),
       );
       if (success) {
-        queryClient.invalidateQueries({ queryKey: ["cookies"] });
+        queryClient.invalidateQueries({ queryKey: ["fruity", "cookies"] });
         setEditingExpiresCookie(null);
         setIsExpiresPopoverOpen(false);
       }
@@ -457,22 +460,22 @@ export function FruityBinaryCookieTab() {
   });
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+    <div ref={list} {...keys} className="flex flex-col h-full">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={isLoading}
         >
-          <RefreshCw className="w-4 h-4 mr-2" />
+          <RefreshCw className="w-4 h-4 " />
           {t("reload")}
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
-                variant="destructive"
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
                 size="sm"
                 disabled={isLoading || cookies.length === 0}
               />
@@ -512,7 +515,7 @@ export function FruityBinaryCookieTab() {
                   {headerGroup.headers.map((header) => (
                     <th
                       key={header.id}
-                      className="relative text-left font-medium p-2 select-none"
+                      className="relative text-left text-xs text-muted-foreground font-medium p-2 select-none"
                       style={{ width: header.getSize() }}
                     >
                       {header.isPlaceholder
@@ -539,7 +542,7 @@ export function FruityBinaryCookieTab() {
               {table.getRowModel().rows.map((row) => (
                 <tr
                   key={`${row.original.domain}${row.original.path}${row.original.name}`}
-                  className="border-b hover:bg-muted/50"
+                  className="tree-row border-b border-border/50 hover:bg-muted/50"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td

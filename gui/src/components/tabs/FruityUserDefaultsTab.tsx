@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useList } from "@/lib/use-list";
+import { useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -41,27 +42,10 @@ interface UserDefaultsItem extends UserDefaultsEntry {
   key: string;
 }
 
-function getTypeBadgeColor(type: string): string {
-  switch (type) {
-    case "string":
-      return "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200";
-    case "number":
-      return "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200";
-    case "date":
-      return "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200";
-    case "data":
-      return "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200";
-    case "array":
-      return "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200";
-    case "dict":
-      return "bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200";
-    default:
-      return "bg-muted text-muted-foreground";
-  }
-}
-
 export function FruityUserDefaultsTab() {
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const keys = useList(list, { selector: "tbody > tr[data-item]" });
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -182,7 +166,7 @@ export function FruityUserDefaultsTab() {
         minSize: 60,
         cell: ({ row }) => (
           <span
-            className={`px-2 py-1 text-xs rounded ${getTypeBadgeColor(row.original.type)}`}
+            className="font-mono text-[11px] text-muted-foreground"
           >
             {row.original.type}
           </span>
@@ -195,7 +179,7 @@ export function FruityUserDefaultsTab() {
         minSize: 150,
         cell: ({ row }) => (
           <span
-            className="font-mono text-sm break-all"
+            className="block truncate font-mono text-xs"
             title={row.original.key}
           >
             {row.original.key}
@@ -404,21 +388,21 @@ export function FruityUserDefaultsTab() {
   });
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+    <div ref={list} {...keys} className="flex flex-col h-full">
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={isLoading}
         >
-          <RefreshCw className="w-4 h-4 mr-2" />
+          <RefreshCw className="w-4 h-4 " />
           {t("reload")}
         </Button>
         <div className="flex-1 max-w-sm ml-auto">
           <div className="relative">
             <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
+              data-search
               placeholder={t("search")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -451,7 +435,7 @@ export function FruityUserDefaultsTab() {
                   {headerGroup.headers.map((header) => (
                     <th
                       key={header.id}
-                      className="relative text-left font-medium p-2 select-none"
+                      className="relative text-left text-xs text-muted-foreground font-medium p-2 select-none"
                       style={{ width: header.getSize() }}
                     >
                       {header.isPlaceholder
@@ -477,8 +461,8 @@ export function FruityUserDefaultsTab() {
             <tbody>
               {table.getRowModel().rows.map((row) => (
                 <tr
-                  key={row.original.key}
-                  className="border-b hover:bg-muted/50"
+                  key={row.original.key} data-item
+                  className="tree-row border-b border-border/50 hover:bg-muted/50"
                 >
                   {row.getVisibleCells().map((cell) => (
                     <td

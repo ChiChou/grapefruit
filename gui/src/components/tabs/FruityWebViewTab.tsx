@@ -206,14 +206,13 @@ document.title`);
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={isLoading}
         >
-          <RefreshCw className="w-4 h-4 mr-2" />
+          <RefreshCw className="w-4 h-4 " />
           {t("reload")}
         </Button>
         <span className="text-sm text-muted-foreground ml-auto">
@@ -429,7 +428,7 @@ document.title`);
                           onClick={() => executeJs(selectedEntry)}
                           disabled={evaluateMutation.isPending}
                         >
-                          <Play className="w-4 h-4 mr-2" />
+                          <Play className="w-4 h-4 " />
                           {t("run")}
                         </Button>
                       </div>

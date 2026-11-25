@@ -1,5 +1,6 @@
+import { useList } from "@/lib/use-list";
 import { activate, fold } from "@/lib/keyboard";
-import { useState, useMemo } from "react";
+import { useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   RefreshCw,
@@ -83,6 +84,8 @@ function hexDump(base64Data: string | undefined): string {
 
 export function FruityKeychainTab() {
   const { t } = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const keys = useList(list, { selector: "tbody > tr[data-item]" });
   const queryClient = useQueryClient();
   const [withBiometricId, setWithBiometricId] = useState(false);
   const [expanded, setExpanded] = useState<ExpandedState>({});
@@ -299,7 +302,7 @@ export function FruityKeychainTab() {
             <PopoverTrigger
               render={<Button variant="ghost" size="sm" className="h-8 px-1" />}
             >
-              <Server className="w-4 h-4 inline mr-1" />
+              <Server className="w-4 h-4 inline " />
               {t("prot")}
               {selectedProts.size > 0 && (
                 <span className="ml-1 text-xs bg-primary text-primary-foreground rounded-full px-1.5">
@@ -490,26 +493,25 @@ export function FruityKeychainTab() {
     typeof expanded === "object" && Object.keys(expanded).length > 0;
 
   return (
-    <div className="flex flex-col h-full" onKeyDown={e => {
+    <div ref={list} {...keys} className="flex flex-col h-full" onKeyDown={e => {
+      keys.onKeyDown(e);
       const open = fold(e);
       if (open === true) expandAll();
       if (open === false) collapseAll();
     }}>
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+      <div className="flex min-h-9 flex-wrap items-center gap-1 border-b px-3 py-1">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={isLoading}
         >
-          <RefreshCw className="w-4 h-4 mr-2" />
+          <RefreshCw className="size-3.5" />
           {t("reload")}
         </Button>
-        <div className="flex">
+        <div className="flex gap-0.5 border-l pl-1">
           <Button
-            variant="outline"
-            size="sm"
-            className="rounded-r-none border-r-0"
+            variant="ghost"
+            size="icon-sm"
             aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" onClick={expandAll}
             disabled={isLoading || filteredItems.length === 0}
             aria-label={t("expand_all")} title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`}
@@ -517,9 +519,8 @@ export function FruityKeychainTab() {
             <ChevronsUpDown className="w-4 h-4" />
           </Button>
           <Button
-            variant="outline"
-            size="sm"
-            className="rounded-l-none"
+            variant="ghost"
+            size="icon-sm"
             aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" onClick={collapseAll}
             disabled={isLoading || !hasExpanded}
             aria-label={t("collapse_all")} title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`}
@@ -528,7 +529,7 @@ export function FruityKeychainTab() {
           </Button>
         </div>
         <div className="flex items-center gap-2 ml-auto">
-          <label className="text-sm flex items-center gap-2">
+          <label className="text-xs flex items-center gap-2">
             <input
               type="checkbox"
               checked={withBiometricId}
@@ -560,7 +561,7 @@ export function FruityKeychainTab() {
                   {headerGroup.headers.map((header) => (
                     <th
                       key={header.id}
-                      className="relative text-left font-medium p-2 select-none"
+                      className="relative text-left text-xs text-muted-foreground font-medium p-2 select-none"
                       style={{ width: header.getSize() }}
                     >
                       {header.isPlaceholder
@@ -587,8 +588,8 @@ export function FruityKeychainTab() {
               {table.getRowModel().rows.map((row) => (
                 <>
                   <tr
-                    key={row.id}
-                    className="border-b hover:bg-muted/50 cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                    key={row.id} data-item
+                    className="tree-row border-b border-border/50 hover:bg-muted/50 cursor-pointer tree-row"
                     tabIndex={0} aria-expanded={row.getIsExpanded()} onKeyDown={activate}
                     onClick={() => row.toggleExpanded()}
                   >

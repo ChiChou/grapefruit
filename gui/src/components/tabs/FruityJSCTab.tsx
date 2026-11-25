@@ -337,15 +337,14 @@ export function FruityJSCTab() {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 p-2 border-b">
-        <Button
-          variant="outline"
+      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
+        <Button variant="ghost"
           size="sm"
-          onClick={() => refetch()}
+          data-action="refresh" onClick={() => refetch()}
           disabled={isLoading}
         >
           <RefreshCw
-            className={`w-4 h-4 mr-2 ${isLoading ? "animate-spin" : ""}`}
+            className={`w-4 h-4  ${isLoading ? "animate-spin" : ""}`}
           />
           {t("reload")}
         </Button>
@@ -469,7 +468,7 @@ export function FruityJSCTab() {
                             onClick={() => executeJs(selectedEntry.handle)}
                             disabled={runMutation.isPending}
                           >
-                            <Play className="w-4 h-4 mr-2" />
+                            <Play className="w-4 h-4 " />
                             {t("run")}
                           </Button>
                         </div>

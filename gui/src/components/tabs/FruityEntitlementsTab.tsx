@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 
 import { PlistView, type PlistValue } from "@/components/shared/UnifiedPlistViewer";
@@ -11,7 +11,7 @@ export interface EntitlementsTabParams {
 
 export function FruityEntitlementsTab({
   params,
-}: IDockviewPanelProps<EntitlementsTabParams>) {
+}: ViewProps<EntitlementsTabParams>) {
   const { t } = useTranslation();
 
   const { data, isLoading } = useFruityQuery(

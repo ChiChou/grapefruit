@@ -199,11 +199,10 @@ export function FruityUIDumpTab() {
               className="min-w-24 flex-1 h-8 rounded border px-2 text-sm" value={search} onChange={e => setSearch(e.target.value)} />
         <ButtonGroup className="shrink-0">
           <Tooltip>
-            <TooltipTrigger render={<Button
-                variant="ghost"
+            <TooltipTrigger render={<Button variant="ghost"
                 size="icon-xs"
                 aria-label={t("reload")}
-                onClick={() => refetch()}
+                data-action="refresh" onClick={() => refetch()}
                 disabled={isFetching || edit.isPending}
               />}>
                 <RefreshCw

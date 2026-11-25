@@ -1,13 +1,13 @@
+import { control } from "@/lib/workspace";
 import { useMemo, useRef, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import { toast } from "sonner";
-import type { IDockviewPanelProps } from "dockview";
+import type { ViewProps } from "@/lib/workspace";
 import { Anchor, Code, FileCode, Loader2, Search } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { useDock } from "@/context/DockContext";
-import { useSession, Status, Mode } from "@/context/SessionContext";
+import { useSession, Status } from "@/context/SessionContext";
 import { useRepl } from "@/context/useRepl";
 import {
   Table,
@@ -38,14 +38,12 @@ const METHOD_ROW_HEIGHT = 32;
 
 export function FruityClassDetailTab({
   params,
-}: IDockviewPanelProps<ClassDetailParams>) {
+}: ViewProps<ClassDetailParams>) {
   const { openFilePanel } = useDock();
   const { t } = useTranslation();
-  const { fruity, status, platform, mode, device, bundle, pid } = useSession();
+  const { fruity, status } = useSession();
   const { appendCode } = useRepl();
-  const navigate = useNavigate();
 
-  const hooksPath = `/workspace/${platform}/${device}/${mode}/${mode === Mode.App ? bundle : pid}/hooks`;
   const [showInherited, setShowInherited] = useState(false);
   const [methodSearch, setMethodSearch] = useState("");
   const [selectedMethods, setSelectedMethods] = useState<Set<string>>(
@@ -125,7 +123,7 @@ export function FruityClassDetailTab({
       if (!fruity || status !== Status.Ready || !classInfo) return;
       try {
         await fruity.objc.swizzle(classInfo.name, methodName);
-        navigate(hooksPath);
+        control("hooks");
         toast.success(t("hook_added"), {
           description: formatObjCMethod(classInfo.name, methodName),
         });
@@ -135,7 +133,7 @@ export function FruityClassDetailTab({
         toast.error(t("hook_failed"));
       }
     },
-    [fruity, status, classInfo, navigate, hooksPath, t],
+    [fruity, status, classInfo, t],
   );
 
   const handleGenerateCode = useCallback(
@@ -205,7 +203,7 @@ export function FruityClassDetailTab({
         }
       }
       if (successCount > 0) {
-        navigate(hooksPath);
+        control("hooks");
         toast.success(t("hook_added_count", { count: successCount }));
         window.dispatchEvent(new CustomEvent("hooks:refresh"));
         setSelectedMethods(new Set());
@@ -213,7 +211,7 @@ export function FruityClassDetailTab({
     } finally {
       setIsHooking(false);
     }
-  }, [fruity, status, classInfo, selectedMethods, navigate, hooksPath, t]);
+  }, [fruity, status, classInfo, selectedMethods, t]);
 
   const selectedCount = selectedMethods.size;
 
@@ -283,7 +281,8 @@ export function FruityClassDetailTab({
             <div className="relative w-48 shrink-0">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder={t("search")}
+                data-search
+              placeholder={t("search")}
                 value={methodSearch}
                 onChange={(e) => setMethodSearch(e.target.value)}
                 className="pl-9 h-8 text-sm"
@@ -356,7 +355,7 @@ export function FruityClassDetailTab({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                           onClick={() => handleHookMethod(method)}
                           disabled={status !== Status.Ready}
                           title={t("hook_add")}
@@ -366,7 +365,7 @@ export function FruityClassDetailTab({
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="h-6 w-6 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity"
                           onClick={() => handleGenerateCode(method)}
                           title={t("hook_generate_code")}
                         >
