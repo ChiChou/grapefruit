@@ -1,5 +1,5 @@
 import { WorkspaceActions } from "./WorkspaceActions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
@@ -35,6 +35,13 @@ export function StatusBar() {
   const current = activity(status, lifecycle);
   const [deviceOpen, setDeviceOpen] = useState(false);
   const [deviceMounted, setDeviceMounted] = useState(false);
+  useEffect(() => {
+    const open = (event: Event) => {
+      if ((event as CustomEvent<string>).detail === "device") { setDeviceMounted(true); setDeviceOpen(true); }
+    };
+    window.addEventListener("workspace:control", open);
+    return () => window.removeEventListener("workspace:control", open);
+  }, []);
   const getStatusClass = () => {
     switch (current) {
       case Status.Ready:

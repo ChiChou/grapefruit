@@ -1029,3 +1029,14 @@ test("reset restores a single pinned Home group and persists the default workspa
   await expect(page.locator(".dv-tab")).toHaveCount(1);
   await expect(tab(page, "Home")).toBeVisible();
 });
+
+test("command palette reaches global popovers without adding documents", async ({ page }) => {
+  for (const label of ["Device Info", "Threads", "Active hooks"]) {
+    await page.getByRole("button", { name: "Command Palette", exact: true }).click();
+    await page.getByRole("dialog").getByRole("combobox").fill(label);
+    await page.getByRole("option", { name: label, exact: true }).click();
+    await expect(page.locator('[data-slot="popover-content"]:visible')).toBeVisible();
+    await expect(page.locator(".dv-tab")).toHaveCount(1);
+    await page.keyboard.press("Escape");
+  }
+});

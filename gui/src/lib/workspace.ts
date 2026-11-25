@@ -1,6 +1,6 @@
 export interface ViewProps<P = Record<string, never>> { params: P }
 
-export function control(name: "hooks" | "location" | "threads") {
+export function control(name: "hooks" | "location" | "threads" | "device") {
   window.dispatchEvent(new CustomEvent("workspace:control", { detail: name }));
 }
 
