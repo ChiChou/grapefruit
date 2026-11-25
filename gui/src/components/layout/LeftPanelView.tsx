@@ -1,57 +1,90 @@
+import { ErrorBoundary } from "../shared/ErrorBoundary";
+import { FilesPanel } from "../panels/FilesPanel";
 import { useRef, useState } from "react";
-import { NavLink, useLocation, useParams } from "react-router";
+import { FolderSearch, ScanLine, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ChevronRight, FolderOpen } from "lucide-react";
 import { useSession } from "@/context/SessionContext";
 import { useRuntimes } from "@/context/RuntimeContext";
-import { getRouteFeatures, getPanelFeatures, type FeatureIcon } from "@/lib/features";
+import { getRouteFeatures, getPanelFeatures } from "@/lib/features";
 import { useDock } from "@/context/DockContext";
-import { destination, documents } from "@/lib/workspace";
 import { useList } from "@/lib/use-list";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ModulesPanel } from "../panels/ModulesPanel";
+import { FruityClassesPanel } from "../panels/FruityClassesPanel";
+import { DroidClassesPanel } from "../panels/DroidClassesPanel";
+import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
+import { DroidURLSchemesPanel } from "../panels/DroidURLSchemesPanel";
+import { FruityPluginsPanel } from "../panels/FruityPluginsPanel";
+import { DroidComponentsPanel } from "../panels/DroidComponentsPanel";
+import { Il2CppPanel } from "../panels/Il2CppPanel";
 
-type Item = { id: string; label: string; icon: FeatureIcon; href?: string; open?: () => void };
-const runtime = new Set(["classes", "modules", "threads", "il2cpp", "jsc", "webview", "droidWebview", "reactNative"]);
+const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders", "handles", "droidHandles"]);
-const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "flutterChannels", "memoryScan", "uiDump"]);
+const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "memoryScan", "uiDump"]);
+export const groupFor = (tool: string) => runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : instruments.has(tool) ? "instrumentation" : "target";
 
-export function ActivityBar({ last }: { last: Record<string, string> }) {
+export function ActivityBar({ selected, visible, select }: { selected: string; visible: boolean; select(tool: string): void }) {
   const { t } = useTranslation();
-  const { openFilePanel } = useDock();
-  const { device, platform, mode } = useSession();
-  const { target } = useParams();
-  const { pathname } = useLocation();
-  const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target ?? "")}`;
+  const { platform, mode } = useSession();
   const runtimes = useRuntimes();
-  const host = useRef<HTMLElement>(null);
-  const keys = useList(host, { selector: "[data-tool]" });
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const items: Item[] = [
-    ...getRouteFeatures(platform, mode, runtimes).map((item) => ({ id: item.route, label: item.label, icon: item.icon, href: last[item.route] ?? `${base}/${item.route}` })),
-    { id: "files", label: "files", icon: FolderOpen, href: `${base}/files` },
-    ...getPanelFeatures(platform, mode, runtimes).filter((item) => item.component !== "files").map((item) => ({
-      id: item.component, label: item.label, icon: item.icon,
-      ...(documents.has(item.component) ? { open: () => openFilePanel({ id: item.id, component: item.component, title: t(item.label), params: item.params }) } : { href: destination(base, item.component, item.params) }),
-    })),
+  const ref = useRef<HTMLElement>(null);
+  const keys = useList(ref, { selector: "button" });
+  const items = [
+    { route: "inspect", label: "home_inspect", icon: ScanLine },
+    { route: "files", label: "files", icon: FolderSearch },
+    ...getRouteFeatures(platform, mode, runtimes).filter((item) => item.route !== "home"),
   ];
-  const group = (item: Item) => runtime.has(item.id) ? "nav_runtime" : storage.has(item.id) ? "nav_storage" : instruments.has(item.id) ? "nav_instrumentation" : "nav_target";
-  const render = (item: Item) => {
-    const content = <><item.icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="truncate">{t(item.label)}</span></>;
-    return item.href ? <NavLink data-tool key={item.id} to={item.href} className="tool-link" title={t(item.label)}>{content}</NavLink> : <button data-tool key={item.id} type="button" onClick={item.open} className="tool-link w-full" title={t(item.label)}>{content}</button>;
-  };
-  return <nav ref={host} {...keys} aria-label={t("navigation")} className="native-chrome w-[196px] shrink-0 overflow-y-auto border-r bg-sidebar/50 py-1">
-    {items.filter((item) => item.id === "home").map(render)}
-    {["nav_target", "nav_runtime", "nav_storage", "nav_instrumentation"].map((name) => {
-      const members = items.filter((item) => item.id !== "home" && group(item) === name);
-      if (!members.length) return null;
-      const active = members.some((item) => item.href && (pathname === item.href || pathname.startsWith(item.href + "/")));
-      const open = !collapsed.has(name);
-      return <section key={name} className="mt-2">
-        <button data-tool type="button" aria-expanded={open} onClick={() => setCollapsed((old) => { const next = new Set(old); if (open) next.add(name); else next.delete(name); return next; })}
-          className="tree-row flex h-7 w-full items-center gap-1 px-2 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-          {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}{t(name)}{!open && active && <span className="ml-auto size-1 rounded-full bg-primary" />}
-        </button>
-        {open && members.map(render)}
+  return <nav ref={ref} {...keys} aria-label={t("navigation")} className="native-chrome flex w-12 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r bg-sidebar py-1">
+    {items.map((item) => <Tooltip key={item.route}><TooltipTrigger
+      aria-label={t(item.label)} aria-pressed={selected === item.route && visible}
+      onClick={() => select(item.route)}
+      className="flex h-12 w-full shrink-0 items-center justify-center border-l-2 border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-l-primary aria-pressed:bg-muted/60 aria-pressed:text-foreground"
+    ><item.icon aria-hidden="true" className="size-6" /></TooltipTrigger><TooltipContent side="right" sideOffset={8} className="font-medium">{t(item.label)}</TooltipContent></Tooltip>)}
+  </nav>;
+}
+
+function InspectPanel({ document }: { document?: string }) {
+  const { t } = useTranslation();
+  const { platform, mode } = useSession();
+  const runtimes = useRuntimes();
+  const { openSingletonPanel } = useDock();
+  const ref = useRef<HTMLDivElement>(null);
+  const keys = useList(ref, { selector: "button" });
+  const features = [
+    { id: "home", component: "home", label: "home", icon: Info, params: undefined },
+    ...getPanelFeatures(platform, mode, runtimes).filter((item) => item.component !== "files"),
+  ];
+  return <div ref={ref} {...keys} className="h-full overflow-auto py-1">
+    {["target", "runtime", "storage", "instrumentation"].map((group) => {
+      const items = features.filter((item) => groupFor(item.component) === group);
+      if (!items.length) return null;
+      return <section key={group} aria-label={t(`nav_${group}`)} className="pb-2">
+        <h3 className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{t(`nav_${group}`)}</h3>
+        {items.map((item) => <button key={item.id} type="button" aria-pressed={document === item.component}
+          onClick={() => openSingletonPanel({ id: item.id, component: item.component, title: t(item.label), params: item.params })}
+          className="flex min-h-8 w-full items-center gap-2.5 px-3 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted/60 aria-pressed:text-foreground"
+        ><item.icon aria-hidden="true" className="size-3.5 shrink-0" /><span className="min-w-0 truncate">{t(item.label)}</span></button>)}
       </section>;
     })}
-  </nav>;
+  </div>;
+}
+
+export function ToolPanel({ tool, filePath, document }: { tool: string; filePath?: string; document?: string }) {
+  const { t } = useTranslation();
+  const { platform, mode } = useSession();
+  const runtimes = useRuntimes();
+  const label = tool === "inspect" ? "home_inspect" : tool === "files" ? "files" : getRouteFeatures(platform, mode, runtimes).find((item) => item.route === tool)?.label;
+  const active = label ? tool : "";
+  const [visited, setVisited] = useState<string[]>([]);
+  if (active && !visited.includes(active)) setVisited((old) => [...old, active]);
+  const panels: Record<string, React.ReactNode> = {
+    inspect: <InspectPanel document={document} />,
+    files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,
+    urls: platform === "droid" ? <DroidURLSchemesPanel /> : <FruityURLSchemesPanel />,
+    extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel />,
+  };
+  return <aside aria-label={t(label ?? "tools")} className="flex h-full min-w-0 flex-col bg-sidebar/30">
+    <header className="native-chrome flex h-9 shrink-0 items-center border-b px-3 text-xs font-medium">{t(label ?? "tools")}</header>
+    {visited.map((name) => <div key={name} hidden={active !== name} className="min-h-0 flex-1 overflow-hidden"><ErrorBoundary>{panels[name]}</ErrorBoundary></div>)}
+  </aside>;
 }

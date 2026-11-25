@@ -15,14 +15,12 @@ import { LogPanel, type LogViewerHandle } from "../shared/LogPanel";
 import { HookResultsView } from "../shared/HookResultsView";
 import { CodeScratchPadTab } from "../tabs/CodeScratchPadTab";
 
-const BOTTOM_PANEL_TAB_STATE = "BOTTOM_PANEL_TAB_STATE";
-
-export function BottomPanelView() {
+export function BottomPanelView({ storageKey }: { storageKey: string }) {
   const { fruity, droid, platform, status, socket, device, identifier } =
     useSession();
   const [activeTab, setActiveTab] = useState<string>(() => {
     try {
-      return localStorage.getItem(BOTTOM_PANEL_TAB_STATE) || "logs";
+      return localStorage.getItem(storageKey) || "logs";
     } catch {
       return "logs";
     }
@@ -103,8 +101,8 @@ export function BottomPanelView() {
   }, [socket, status]);
 
   useEffect(() => {
-    localStorage.setItem(BOTTOM_PANEL_TAB_STATE, activeTab);
-  }, [activeTab]);
+    localStorage.setItem(storageKey, activeTab);
+  }, [activeTab, storageKey]);
 
   // Listen for REPL content additions to auto-switch to REPL tab
   useEffect(() => {

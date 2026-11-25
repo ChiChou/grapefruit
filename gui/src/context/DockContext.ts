@@ -4,11 +4,11 @@ import type { DockviewApi, AddPanelOptions } from "dockview";
 export interface DockContextType {
   api: DockviewApi | null;
   /**
-   * Navigate to a session tool, or open a document in Files.
+   * Select a tool panel or focus a singleton document in the shared stage.
    */
   openSingletonPanel: (options: AddPanelOptions) => void;
   /**
-   * Open a document in Files. Runtime inspections navigate to their tool route.
+   * Open a file or runtime inspection in the shared dockable document stage.
    */
   openFilePanel: (options: AddPanelOptions) => void;
   /**

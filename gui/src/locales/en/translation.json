@@ -92,7 +92,7 @@
   "show_inherited": "Show Inherited",
   "bundle": "Bundle",
   "empty_directory": "Empty directory",
-  "show_hidden_files": "Show hidden files",
+  "show_hidden_files": "Hidden Files",
   "modified": "Modified",
   "copy": "Copy",
   "open_with": "Open with",
@@ -803,7 +803,7 @@
   "shortcut_open": "Open item",
   "shortcut_select": "Select row",
   "shortcut_fold": "Expand / collapse branch",
-  "shortcut_files": "Close active file",
+  "shortcut_files": "Close active tab",
   "previous_view": "Previous view",
   "next_view": "Next view",
   "scroll_bottom": "Scroll to bottom",
@@ -866,5 +866,14 @@
   "modules_memory": "Inspect memory",
   "modules_reveal": "Reveal in Files",
   "extensions_point": "Extension point",
-  "memory_range": "Memory range"
+  "memory_range": "Memory range",
+  "workspace_process_changed": "The process restarted. Open this address again from the current process.",
+  "screen_small_title": "A larger screen is required",
+  "screen_small_body": "Use a desktop or tablet with a viewport at least 768 px wide. Rotate your tablet to landscape or enlarge this window.",
+  "maximize_group": "Maximize group",
+  "restore_group": "Restore groups",
+  "split_right": "Split right",
+  "split_down": "Split down",
+  "documents": "Documents",
+  "hex_unsaved": "Commit or discard the edited bytes before closing this tab."
 }

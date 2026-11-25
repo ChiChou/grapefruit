@@ -13,7 +13,6 @@ import {
   Code,
   Settings,
   Network,
-  Smartphone,
   KeyRound,
   Database,
   Cpu,
@@ -87,14 +86,12 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("extensions", Blocks, "Extensions"),
-    rf("device", Smartphone, "device_info"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "fruity:daemon": [
     rf("home", Info, "home"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
-    rf("device", Smartphone, "device_info"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "droid:app": [
@@ -103,7 +100,6 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("components", Puzzle, "components"),
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
-    rf("device", Smartphone, "device_info"),
     rf("il2cpp", SiUnity, "IL2CPP"),
   ],
   "droid:daemon": [

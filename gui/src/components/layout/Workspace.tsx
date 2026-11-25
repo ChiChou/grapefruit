@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { AddPanelOptions, DockviewApi, DockviewReadyEvent } from "dockview";
 import type { PanelImperativeHandle } from "react-resizable-panels";
@@ -8,14 +8,14 @@ import { RuntimeProvider, useRuntimes } from "@/context/RuntimeContext";
 import { useSession } from "@/context/SessionContext";
 import { DockContext } from "@/context/DockContext";
 import { R2Provider } from "@/context/R2Context";
-import { documents, destination, routes } from "@/lib/workspace";
-import { getPanelFeatures, getRouteFeatures } from "@/lib/features";
+import { required, routes } from "@/lib/workspace";
+import { getPanelFeatures } from "@/lib/features";
 import SessionProvider from "../providers/SessionProvider";
 import { useTitle } from "./Shell";
-import { ActivityBar } from "./LeftPanelView";
+import { ActivityBar, ToolPanel } from "./LeftPanelView";
 import { BottomPanelView } from "./BottomPanelView";
 import { StatusBar } from "./StatusBar";
-import { WorkspaceActions, WorkspaceActionsContext } from "./WorkspaceActions";
+import { WorkspaceActionsContext } from "./WorkspaceActions";
 import { WorkspaceControls } from "./WorkspaceControls";
 import { CommandPalette } from "./CommandPalette";
 import { Shortcuts } from "./Shortcuts";
@@ -24,33 +24,99 @@ import { Documents } from "./Documents";
 function WorkspaceContent() {
   const { t } = useTranslation();
   const { bundle, device, mode, pid, platform } = useSession();
-  const params = useParams();
-  const target = params.target!;
-  const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target)}`;
-  const { pathname, search } = useLocation();
+  const { target, "*": route = "" } = useParams();
+  const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target!)}`;
+  const { search } = useLocation();
   const navigate = useNavigate();
-  const route = pathname.slice(base.length + 1);
-  const fileView = route === "files";
   const runtimes = useRuntimes();
-  const component = Object.entries(routes).find(([, path]) => path === route)?.[0];
-  const feature = getPanelFeatures(platform, mode, runtimes).find((item) => item.component === component);
-  const primary = getRouteFeatures(platform, mode, runtimes).find((item) => route === item.route || route.startsWith(item.route + "/"));
-  const title = route === "home" || route === "general" || !route ? t("home") : fileView ? t("files") : feature ? t(feature.label) : primary ? t(primary.label) : component ?? route;
   useTitle(bundle || String(pid ?? target));
-  useEffect(() => { document.title = `Grapefruit - ${bundle || target}`; }, [bundle, target]);
-  const [sidebarVisible, setSidebarVisible] = useState(() => localStorage.getItem("workspace-sidebar-visible") !== "false");
-  const [bottomPanelVisible, setBottomPanelVisible] = useState(() => localStorage.getItem("workspace-bottom-panel-visible") === "true");
-  const last = useRef<Record<string, string>>({});
-  if (["modules", "classes", "il2cpp"].includes(route.split("/")[0])) last.current[route.split("/")[0]] = pathname + search;
+  const storageKey = `workspace-stage-v2:${platform}:${device}:${mode}:${target}`;
+  const [tool, setTool] = useState(() => localStorage.getItem(`${storageKey}:tool`) || "inspect");
+  const [activeDocument, setActiveDocument] = useState("home");
+  const [sidebarVisible, setSidebarVisible] = useState(() => localStorage.getItem(`${storageKey}:sidebar`) !== "false");
+  const [bottomPanelVisible, setBottomPanelVisible] = useState(() => localStorage.getItem(`${storageKey}:output`) === "true");
   const [palette, setPalette] = useState(false);
+  const [dock, setDock] = useState<DockviewApi | null>(null);
+  const [maximized, setMaximized] = useState(false);
+  const [filePath, setFilePath] = useState<string | undefined>(() => localStorage.getItem(`${storageKey}:folder`) ?? undefined);
+  const [canSplit, setCanSplit] = useState(false);
+  const sidebar = useRef<PanelImperativeHandle>(null);
   const bottom = useRef<PanelImperativeHandle>(null);
-  useEffect(() => { localStorage.setItem("workspace-sidebar-visible", String(sidebarVisible)); }, [sidebarVisible]);
+  const pending = useRef<AddPanelOptions[]>([]);
+  const lastPid = useRef(pid);
+  if (pid !== undefined) lastPid.current = pid;
+  const selectTool = useCallback((name: string) => {
+    setTool(name); setSidebarVisible(true);
+  }, []);
+  const open = useCallback((input: AddPanelOptions) => {
+    if (["memory", "disassembly", "xrefGraph"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
+    const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
+    if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
+    if (["modules", "classes", "il2cpp", "urls", "extensions", "components"].includes(options.component)) { selectTool(options.component); return; }
+    if (dock) {
+      const existing = dock.getPanel(options.id);
+      if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
+      else dock.addPanel(options);
+    } else pending.current.push(options);
+  }, [dock, selectTool]);
+  const onReady = useCallback(({ api }: DockviewReadyEvent) => {
+    try {
+      const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
+      if (saved) api.fromJSON(JSON.parse(saved));
+    } catch { api.clear(); }
+    if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
+    for (const options of pending.current.splice(0)) {
+      const existing = api.getPanel(options.id);
+      if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
+      else api.addPanel(options);
+    }
+    const save = () => {
+      const layout = api.toJSON();
+      for (const panel of Object.values(layout.panels)) {
+        if (["memory", "disassembly", "xrefGraph"].includes(panel.contentComponent ?? "")) {
+          panel.params = { workspacePid: lastPid.current, ...panel.params };
+        }
+      }
+      localStorage.setItem(storageKey, JSON.stringify(layout));
+      setCanSplit((api.activeGroup?.panels.length ?? 0) > 1);
+      setActiveDocument(api.activePanel?.api.component ?? "");
+      setMaximized(api.activePanel?.api.isMaximized() ?? false);
+    };
+    save();
+    api.onDidLayoutChange(save);
+    api.onDidActivePanelChange(save);
+    setDock(api);
+  }, [storageKey, device, mode, target, t]);
   useEffect(() => {
-    localStorage.setItem("workspace-bottom-panel-visible", String(bottomPanelVisible));
+    if (!dock || !route) return;
+    if (["classes", "modules", "urls", "extensions", "components", "il2cpp"].includes(route)) selectTool(route);
+    else {
+      const component = route === "files" ? "files" : route === "general" || route === "device" || route === "threads" ? "home" : Object.entries(routes).find(([, path]) => path === route)?.[0];
+      const values = Object.fromEntries(new URLSearchParams(search));
+      if (component && !(required[component] ?? []).some((key) => !values[key])) {
+        const feature = getPanelFeatures(platform, mode, runtimes).find((item) => item.component === component);
+        const params: Record<string, unknown> = { ...feature?.params, ...values };
+        if (values.size) params.size = Number(values.size);
+        open({ id: search ? `${component}:${search}` : feature?.id ?? component, component, title: values.name || values.className || values.fullName || values.path?.split("/").pop() || (component === "files" ? t("file_browser") : t(feature?.label ?? component)), params });
+      }
+    }
+    navigate(base, { replace: true });
+  }, [dock, route, search, selectTool, open, base, navigate, platform, mode, runtimes, t]);
+  useEffect(() => { localStorage.setItem(`${storageKey}:tool`, tool); }, [storageKey, tool]);
+  useEffect(() => { if (filePath) localStorage.setItem(`${storageKey}:folder`, filePath); }, [storageKey, filePath]);
+  useEffect(() => {
+    document.title = `Grapefruit - ${bundle || target}`;
+  }, [bundle, target]);
+  useEffect(() => {
+    localStorage.setItem(`${storageKey}:sidebar`, String(sidebarVisible));
+    if (sidebarVisible) sidebar.current?.expand(); else sidebar.current?.collapse();
+  }, [sidebarVisible, storageKey]);
+  useEffect(() => {
+    localStorage.setItem(`${storageKey}:output`, String(bottomPanelVisible));
     if (bottomPanelVisible) bottom.current?.expand(); else bottom.current?.collapse();
-  }, [bottomPanelVisible]);
+  }, [bottomPanelVisible, storageKey]);
   useEffect(() => {
-    function keydown(e: KeyboardEvent) {
+    const keydown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || e.repeat || e.altKey || e.shiftKey || !(e.metaKey || e.ctrlKey)) return;
       const key = e.key.toLowerCase();
       if (!["k", "b", "j"].includes(key)) return;
@@ -58,79 +124,51 @@ function WorkspaceContent() {
       if (key === "k") setPalette((v) => !v);
       if (key === "b") setSidebarVisible((v) => !v);
       if (key === "j") setBottomPanelVisible((v) => !v);
-    }
+    };
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, []);
-
-  const [dock, setDock] = useState<DockviewApi | null>(null);
-  const pending = useRef<AddPanelOptions[]>([]);
-  const storageKey = `workspace-files-v2:${device}:${mode}:${target}`;
-  const [filesMounted, setFilesMounted] = useState(fileView);
-  useEffect(() => { if (fileView) setFilesMounted(true); }, [fileView]);
-  const open = useCallback((options: AddPanelOptions) => {
-    if (documents.has(options.component)) {
-      if (dock) {
-        const existing = dock.getPanel(options.id);
-        if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
-        else dock.addPanel(options);
-      } else pending.current.push(options);
-    }
-    navigate(destination(base, options.component, options.params));
-  }, [dock, navigate, base]);
-  const onReady = useCallback(({ api }: DockviewReadyEvent) => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) api.fromJSON(JSON.parse(saved));
-    } catch { api.clear(); }
-    if (!api.getPanel("files_tab")) api.addPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: platform === "fruity" && mode === "app" ? "~" : "/" } });
-    for (const options of pending.current.splice(0)) {
-      const existing = api.getPanel(options.id);
-      if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
-      else api.addPanel(options);
-    }
-    setDock(api);
-    api.onDidLayoutChange(() => { localStorage.setItem(storageKey, JSON.stringify(api.toJSON())); });
-  }, [storageKey, t, platform, mode]);
   const reset = useCallback(() => {
     setSidebarVisible(true); setBottomPanelVisible(false);
-    navigate(`${base}/home`);
-  }, [navigate, base]);
+    sidebar.current?.resize("300px");
+    open({ id: "home", component: "home", title: t("home") });
+  }, [open, t]);
+  const split = (position: "right" | "bottom") => {
+    const panel = dock?.activePanel;
+    if (panel && panel.api.group.panels.length > 1) panel.api.moveTo({ group: panel.api.group, position });
+  };
   const context = useMemo(() => ({ api: dock, openSingletonPanel: open, openFilePanel: open, resetLayout: reset }), [dock, open, reset]);
   return <R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}>
-    <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset }}>
+    <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset, canSplit, onSplit: split, maximized, onMaximize: () => { const panel = dock?.activePanel; if (!panel) return; if (panel.api.isMaximized()) panel.api.exitMaximized(); else panel.api.maximize(); setMaximized(panel.api.isMaximized()); } }}>
       <WorkspaceControls />
       <div className="flex h-full min-h-0">
-        {sidebarVisible && <ActivityBar last={last.current} />}
-        <div className="flex min-w-0 flex-1 flex-col">
-          {!fileView && <header className="native-chrome flex h-9 shrink-0 items-center gap-3 border-b px-3">
-            <h1 className="truncate text-[13px] font-medium">{title}</h1>
-            <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{new URLSearchParams(search).get("path") ?? new URLSearchParams(search).get("className") ?? new URLSearchParams(search).get("name") ?? ""}</span>
-            <WorkspaceActions />
-          </header>}
-          <ResizablePanelGroup orientation="vertical" className="min-h-0 flex-1" autoSaveId="workspace-bottom-split">
-            <ResizablePanel id="view">
-              <div hidden={fileView} className="h-full"><Outlet /></div>
-              <div hidden={!fileView} className="h-full">{filesMounted && <Documents onReady={onReady} />}</div>
-            </ResizablePanel>
-            <ResizableHandle />
-            <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "0%"} minSize="10%" collapsible collapsedSize={0} onResize={(size) => setBottomPanelVisible(size.asPercentage > 0)}>
-              <BottomPanelView />
-            </ResizablePanel>
-          </ResizablePanelGroup>
-        </div>
+        <ActivityBar selected={tool} visible={sidebarVisible} select={selectTool} />
+        <ResizablePanelGroup orientation="horizontal" autoSaveId={`${storageKey}:sidebar-size`}>
+          <ResizablePanel id="tools" panelRef={sidebar} defaultSize={sidebarVisible ? "300px" : "0px"} minSize="240px" maxSize="45%" collapsible collapsedSize={0} onResize={(size) => setSidebarVisible(size.inPixels > 0)}>
+            <div hidden={!sidebarVisible} className="h-full"><ToolPanel tool={tool} filePath={filePath} document={activeDocument} /></div>
+          </ResizablePanel>
+          <ResizableHandle />
+          <ResizablePanel id="stage" minSize="35%">
+            <ResizablePanelGroup orientation="vertical" autoSaveId={`${storageKey}:output-size`}>
+              <ResizablePanel id="documents" minSize="20%">
+                <section aria-label={t("documents")} className="h-full min-w-0">{lastPid.current !== undefined && <Documents key={storageKey} onReady={onReady} />}</section>
+              </ResizablePanel>
+              <ResizableHandle />
+              <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "0%"} minSize="10%" collapsible collapsedSize={0} onResize={(size) => setBottomPanelVisible(size.asPercentage > 0)}>
+                <div hidden={!bottomPanelVisible} className="h-full"><BottomPanelView storageKey={`${storageKey}:output-tab`} /></div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          </ResizablePanel>
+        </ResizablePanelGroup>
       </div>
       <StatusBar />
       <CommandPalette open={palette} onOpenChange={setPalette} />
-      <Shortcuts dock={dock} fileView={fileView} />
+      <Shortcuts dock={dock} />
     </WorkspaceActionsContext.Provider>
   </DockContext.Provider></R2Provider>;
 }
 
 export function Workspace() {
-  const { platform, device, mode, target, "*": view } = useParams();
-  return <SessionProvider key={`${platform}:${device}:${mode}:${target}`}><RuntimeProvider>
-    {!view && <Navigate to="home" replace />}
-    <WorkspaceContent />
-  </RuntimeProvider></SessionProvider>;
+  const { platform, device, mode, target } = useParams();
+  return <SessionProvider key={`${platform}:${device}:${mode}:${target}`}><RuntimeProvider><WorkspaceContent /></RuntimeProvider></SessionProvider>;
 }

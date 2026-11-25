@@ -1,6 +1,5 @@
 import { useRuntimes } from "@/context/RuntimeContext";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import {
   RotateCcw,
   Sun,
@@ -27,7 +26,7 @@ import {
   CommandItem,
   CommandSeparator,
 } from "@/components/ui/command";
-import { useSession, Mode } from "@/context/SessionContext";
+import { useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
 import { getRouteFeatures, getPanelFeatures } from "@/lib/features";
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -53,13 +52,9 @@ interface CommandPaletteProps {
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const { t } = useTranslation();
   const runtimes = useRuntimes();
-  const { platform, mode, device, bundle, pid } = useSession();
+  const { platform, mode } = useSession();
   const { openSingletonPanel, resetLayout } = useDock();
   const { theme, setTheme } = useTheme();
-  const navigate = useNavigate();
-
-  const target = mode === Mode.App ? bundle : pid;
-  const basePath = `/workspace/${platform}/${device}/${mode}/${target}`;
 
   const routes = getRouteFeatures(platform, mode, runtimes);
   const panels = getPanelFeatures(platform, mode, runtimes);
@@ -82,7 +77,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   <CommandItem
                     key={r.route}
                     onSelect={() => {
-                      navigate(`${basePath}/${r.route}`);
+                      openSingletonPanel({ id: r.route, component: r.route, title: label });
                       close();
                     }}
                   >

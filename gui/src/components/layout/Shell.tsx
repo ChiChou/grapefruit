@@ -18,6 +18,13 @@ export function Shell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const [title, setTitle] = useState("");
+  const [small, setSmall] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const media = matchMedia("(max-width: 767px)");
+    const update = () => setSmall(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const target = pathname.startsWith("/workspace/");
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -44,7 +51,7 @@ export function Shell() {
   }, []);
   return (
     <Title.Provider value={setTitle}>
-      <div className="flex h-dvh min-w-[640px] flex-col overflow-hidden bg-background text-foreground">
+      <div inert={small} className="flex h-dvh min-w-[768px] flex-col overflow-hidden bg-background text-foreground">
         <header className="native-chrome flex h-10 shrink-0 items-center gap-3 border-b bg-sidebar px-3">
           <Link to="/" aria-label="Grapefruit" title={t("home")} className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><img src={logo} alt="" className="h-5 w-5" /></Link>
           <span className="text-xs font-medium">Grapefruit</span>
@@ -65,10 +72,11 @@ export function Shell() {
         </header>
         <main className="min-h-0 min-w-0 flex-1"><Outlet /></main>
         <div className="native-chrome flex h-6 shrink-0 items-center border-t bg-sidebar text-[11px] text-muted-foreground">
-          <span className="px-3">{target ? t("file_target") : pathname.startsWith("/files/") ? t("file_snapshot") : t("ready")}</span>
+          {!target && <span className="px-3">{pathname.startsWith("/files/") ? t("file_snapshot") : t("ready")}</span>}
           <div id="workspace-status" className="min-w-0 flex-1" />
         </div>
       </div>
+      {small && <div role="alert" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 bg-background p-8 text-center"><MonitorSmartphone className="size-8 text-muted-foreground" /><h1 className="text-lg font-medium">{t("screen_small_title")}</h1><p className="max-w-sm text-sm text-muted-foreground">{t("screen_small_body")}</p></div>}
     </Title.Provider>
   );
 }

@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Platform, useSession } from "@/context/SessionContext";
+import { useSession } from "@/context/SessionContext";
+import { useDock } from "@/context/DockContext";
+import { Button } from "../ui/button";
+import { ModuleHeader } from "../panels/ModulesPanel";
 import { RuntimeGate } from "@/context/RuntimeContext";
-import { routes, required } from "@/lib/workspace";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { FruityHandlesTab } from "../tabs/FruityHandlesTab";
 import { FruityInfoPlistTab } from "../tabs/FruityInfoPlistTab";
@@ -55,19 +55,7 @@ import { BookmarksTab } from "../tabs/BookmarksTab";
 import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
-import { ModulesPanel } from "../panels/ModulesPanel";
-import { FruityClassesPanel } from "../panels/FruityClassesPanel";
-import { DroidClassesPanel } from "../panels/DroidClassesPanel";
-import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
-import { DroidURLSchemesPanel } from "../panels/DroidURLSchemesPanel";
-import { FruityDevicePanel } from "../panels/FruityDevicePanel";
-import { DroidDevicePanel } from "../panels/DroidDevicePanel";
-import { DroidComponentsPanel } from "../panels/DroidComponentsPanel";
-import { FruityPluginsPanel } from "../panels/FruityPluginsPanel";
-import { Navigate } from "react-router";
-import { Il2CppPanel } from "../panels/Il2CppPanel";
-
-const views = {
+export const views = {
     home: HomeTab,
     handles: FruityHandlesTab,
     infoPlist: FruityInfoPlistTab,
@@ -117,57 +105,16 @@ const views = {
     r2Hex: R2HexTab,
     r2Disasm: R2DisasmTab,
 };
-const fruityOnly = new Set(["handles", "infoPlist", "entitlements", "classDetail", "classDump", "binaryCookie", "keychain", "uiDump", "webview", "jsc", "userdefaults", "nsurl", "xpc"]);
-const droidOnly = new Set(["javaClassDetail", "droidHandles", "keystore", "droidManifest", "droidProviders", "droidHttp", "droidResources", "droidWebview", "jni"]);
-
-interface Entry { path: string; search: string }
-const family = (path: string) => ["modules", "classes", "il2cpp"].includes(path.split("/")[0]) ? path.split("/")[0] : path;
-
-function Retained({ active, children, className = "" }: { active: boolean; children: React.ReactNode; className?: string }) {
-  const root = useRef<HTMLDivElement>(null);
-  const scroll = useRef<Array<[HTMLElement, number, number]>>([]);
-  useLayoutEffect(() => {
-    const host = root.current;
-    if (active) {
-      for (const [element, top, left] of scroll.current) { element.scrollTop = top; element.scrollLeft = left; }
-    }
-    return () => {
-      if (active && host) scroll.current = [host, ...host.querySelectorAll<HTMLElement>("*")].filter((element) => element.scrollTop || element.scrollLeft).map((element) => [element, element.scrollTop, element.scrollLeft]);
-    };
-  }, [active]);
-  return <div ref={root} hidden={!active} className={`h-full min-h-0 ${className}`}>{children}</div>;
-}
-
-function View({ entry }: { entry: Entry }) {
+export function SessionDocument({ component, params }: { component: string; params: Record<string, unknown> }) {
+  const { pid } = useSession();
   const { t } = useTranslation();
-  const { platform } = useSession();
-  const { path } = entry;
-  const search = new URLSearchParams(entry.search);
-  const params: Record<string, string | number> = Object.fromEntries(search);
-  if (search.has("size")) params.size = Number(search.get("size"));
-  const match = Object.entries(routes).find(([, route]) => route === path)?.[0];
-  const component = match && !(platform === Platform.Droid ? fruityOnly : droidOnly).has(match) ? match : undefined;
-  const droid = platform === Platform.Droid;
-  const primary = path === "home" || path === "general" ? <HomeTab /> : path === "urls" ? droid ? <DroidURLSchemesPanel /> : <FruityURLSchemesPanel /> : path === "device" ? droid ? <DroidDevicePanel /> : <FruityDevicePanel /> : path === "extensions" && !droid ? <FruityPluginsPanel /> : path === "components" && droid ? <DroidComponentsPanel /> : path === "threads" ? <Navigate to="../home" replace /> : null;
-  const Component = component && component in views ? views[component as keyof typeof views] : undefined;
-  const missing = (required[component ?? ""] ?? []).some((key) => !params[key]);
-  return <ErrorBoundary>{primary ?? (Component && !missing ? <Component params={params as never} /> : ["modules", "classes", "il2cpp"].includes(path) ? <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("select_item")}</div> : <div className="p-4 text-sm text-muted-foreground">{t("no_content")} · <Link to="../home" className="underline">{t("home")}</Link></div>)}</ErrorBoundary>;
-}
-
-export function SessionViews() {
-  const { platform } = useSession();
-  const path = useParams()["*"] ?? "home";
-  const [search] = useSearchParams();
-  const value = search.toString();
-  const key = `${path}?${value}`;
-  const [entries, setEntries] = useState<Record<string, Entry>>({});
-  if (path !== "files" && !entries[key]) setEntries((old) => ({ ...old, [key]: { path, search: value } }));
-  const sections = [...new Set(Object.values(entries).map((entry) => family(entry.path)))];
-  return <>{sections.map((section) => {
-    const picker = section === "modules" ? <ModulesPanel /> : section === "classes" ? platform === Platform.Droid ? <DroidClassesPanel /> : <FruityClassesPanel /> : section === "il2cpp" ? <RuntimeGate runtime="il2cpp"><Il2CppPanel /></RuntimeGate> : null;
-    return <Retained key={section} active={family(path) === section} className="flex">
-      {picker && <aside className="w-80 max-w-[40%] shrink-0 overflow-hidden border-r bg-sidebar/20">{picker}</aside>}
-      <div className="min-w-0 flex-1">{Object.entries(entries).filter(([, entry]) => family(entry.path) === section).map(([id, entry]) => <Retained key={id} active={id === key} className="overflow-auto"><View entry={entry} /></Retained>)}</div>
-    </Retained>;
-  })}</>;
+  const { openSingletonPanel } = useDock();
+  if (params.workspacePid !== undefined && pid !== undefined && params.workspacePid !== pid) {
+    return <div className="flex h-full flex-col items-start justify-center gap-3 p-6 text-sm">
+      <p className="text-muted-foreground">{t("workspace_process_changed")}</p>
+      <Button size="sm" variant="secondary" onClick={() => openSingletonPanel({ id: "modules", component: "modules", title: t("modules") })}>{t("modules")}</Button>
+    </div>;
+  }
+  const Component = views[component as keyof typeof views];
+  return <ErrorBoundary><div className="flex h-full min-h-0 flex-col">{component.startsWith("module") && typeof params.path === "string" && <ModuleHeader path={params.path} active={component} />}<div className="min-h-0 flex-1 overflow-auto"><Component params={params as never} /></div></div></ErrorBoundary>;
 }

@@ -4,8 +4,6 @@ export function control(name: "hooks" | "location" | "threads") {
   window.dispatchEvent(new CustomEvent("workspace:control", { detail: name }));
 }
 
-export const documents = new Set(["file", "files", "apkBrowser", "imagePreview", "audioPreview", "hexPreview", "textEditor", "plistPreview", "sqliteEditor", "fontPreview", "hermesFile", "hermesAnalysis", "dexViewer", "assetCatalog", "xcprivacy"]);
-
 export const routes: Record<string, string> = {
   home: "home",
   handles: "handles", droidHandles: "handles/android",
@@ -24,13 +22,3 @@ export const required: Record<string, string[]> = {
   il2cppClassDetail: ["assemblyName", "fullName"], il2cppClassDump: ["assemblyName", "fullName"],
   memory: ["address", "size"], disassembly: ["address"],
 };
-
-export function destination(base: string, component: string, params?: Record<string, unknown>) {
-  const route = documents.has(component) ? "files" : routes[component];
-  if (!route) return `${base}/home`;
-  const query = new URLSearchParams();
-  if (!documents.has(component)) for (const [key, value] of Object.entries(params ?? {})) {
-    if (value !== undefined && value !== null) query.set(key, String(value));
-  }
-  return `${base}/${route}${query.size ? `?${query}` : ""}`;
-}

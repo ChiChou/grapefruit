@@ -1,3 +1,4 @@
+import { close } from "@/lib/close-document";
 import { useEffect, useState } from "react";
 import type { DockviewApi } from "dockview";
 import { useTranslation } from "react-i18next";
@@ -5,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useSession } from "@/context/SessionContext";
 import { control } from "@/lib/workspace";
 
-export function Shortcuts({ dock, fileView }: { dock: DockviewApi | null; fileView: boolean }) {
+export function Shortcuts({ dock }: { dock: DockviewApi | null }) {
   const { t } = useTranslation();
   const { platform } = useSession();
   const [open, setOpen] = useState(false);
@@ -20,16 +21,32 @@ export function Shortcuts({ dock, fileView }: { dock: DockviewApi | null; fileVi
         event.preventDefault(); setOpen(true); return;
       }
       if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return;
+      const current = dock;
       switch (event.code) {
         case "KeyH": event.preventDefault(); control("hooks"); break;
         case "KeyL": if (platform === "fruity") { event.preventDefault(); control("location"); } break;
-        case "KeyW": if (fileView && dock?.activePanel && dock.activePanel.id !== "files_tab") { event.preventDefault(); dock.activePanel.api.close(); } break;
+        case "PageUp":
+        case "PageDown": {
+          const panel = current?.activePanel;
+          if (!panel) break;
+          const panels = panel.api.group.panels;
+          const index = panels.indexOf(panel);
+          event.preventDefault();
+          panels[(index + (event.code === "PageDown" ? 1 : panels.length - 1)) % panels.length].api.setActive();
+          break;
+        }
+        case "KeyW": {
+          if (!current?.activePanel) break;
+          event.preventDefault();
+          if (!["home", "files_tab"].includes(current.activePanel.id)) close(current.activePanel);
+          break;
+        }
       }
     };
     window.addEventListener("keydown", key);
     window.addEventListener("workspace:shortcuts", show);
     return () => { window.removeEventListener("keydown", key); window.removeEventListener("workspace:shortcuts", show); };
-  }, [dock, fileView, platform]);
+  }, [dock, platform]);
   const rows = [
     ["command_palette", `${mod} K`], ["shortcut_search", `${mod} F / /`], ["shortcut_refresh", "F5"],
     ["toggle_sidebar", `${mod} B`], ["toggle_panel", `${mod} J`],

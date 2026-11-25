@@ -92,7 +92,7 @@
   "show_inherited": "显示继承",
   "bundle": "应用包",
   "empty_directory": "空目录",
-  "show_hidden_files": "显示隐藏文件",
+  "show_hidden_files": "隐藏文件",
   "modified": "修改时间",
   "copy": "复制",
   "open_with": "打开方式",
@@ -795,7 +795,7 @@
   "shortcut_open": "打开项目",
   "shortcut_select": "选择行",
   "shortcut_fold": "展开 / 收起分支",
-  "shortcut_files": "关闭当前文件",
+  "shortcut_files": "关闭当前标签页",
   "previous_view": "上一视图",
   "next_view": "下一视图",
   "scroll_bottom": "滚动到底部",
@@ -858,5 +858,14 @@
   "modules_memory": "检查内存",
   "modules_reveal": "在文件浏览器中显示",
   "extensions_point": "扩展点",
-  "memory_range": "内存范围"
+  "memory_range": "内存范围",
+  "workspace_process_changed": "进程已重新启动。请从当前进程重新打开此地址。",
+  "screen_small_title": "需要更大的屏幕",
+  "screen_small_body": "请使用视口宽度至少为 768 px 的电脑或平板。可将平板旋转为横屏或扩大窗口。",
+  "maximize_group": "最大化分组",
+  "restore_group": "恢复分组",
+  "split_right": "向右拆分",
+  "split_down": "向下拆分",
+  "documents": "文档",
+  "hex_unsaved": "关闭标签前请提交或放弃字节修改。"
 }

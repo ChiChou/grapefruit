@@ -13,7 +13,10 @@ export interface TreeNode {
 export type RootType = "!" | "~";
 
 export interface FilesTabParams {
+  tree?: boolean;
   path: string;
+  reveal?: string;
+  request?: string;
 }
 
 export interface UploadFile {

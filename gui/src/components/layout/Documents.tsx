@@ -1,5 +1,7 @@
-import { DockviewReact, DockviewDefaultTab, type IDockviewPanelHeaderProps, type DockviewReadyEvent } from "dockview";
-import { WorkspaceActions } from "./WorkspaceActions";
+import { close } from "@/lib/close-document";
+import { URLDocument } from "../shared/URLSchemes";
+import { views, SessionDocument } from "./SessionViews";
+import { DockviewReact, DockviewDefaultTab, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type DockviewReadyEvent } from "dockview";
 import { useTranslation } from "react-i18next";
 import { HermesAnalysisTab } from "../tabs/HermesAnalysisTab";
 import { FileTab } from "../files/FileWorkspace";
@@ -17,6 +19,8 @@ import { XCPrivacyTab } from "../tabs/XCPrivacyTab";
 import { AssetCatalogTab } from "../tabs/AssetCatalogTab";
 import { DexViewerTab } from "../tabs/DexViewerTab";
 const components = {
+    ...Object.fromEntries(Object.keys(views).map((component) => [component, function Document({ params }: IDockviewPanelProps) { return <SessionDocument component={component} params={params} />; }])),
+    urlScheme: URLDocument,
     file: FileTab,
     apkBrowser: ApkBrowserTab,
     files: FilesTab,
@@ -36,9 +40,12 @@ const components = {
 function Tab(props: IDockviewPanelHeaderProps) {
   const { t } = useTranslation();
   const browser = props.api.id === "files_tab";
-  if (browser) return <div className="dv-default-tab" title={t("file_browser")}><span className="dv-default-tab-content">{t("file_browser")}</span></div>;
-  return <DockviewDefaultTab {...props} />;
+  if (browser || props.api.id === "home") {
+    const title = t(browser ? "file_browser" : "home");
+    return <div className="dv-default-tab" title={title}><span className="dv-default-tab-content">{title}</span></div>;
+  }
+  return <DockviewDefaultTab {...props} closeActionOverride={() => { const panel = props.containerApi.getPanel(props.api.id); if (panel) close(panel); }} />;
 }
 export function Documents({ onReady }: { onReady(event: DockviewReadyEvent): void }) {
-  return <DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} onReady={onReady} components={components} defaultRenderer="always" defaultTabComponent={Tab} rightHeaderActionsComponent={WorkspaceActions} />;
+  return <DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} onReady={onReady} components={components} defaultRenderer="always" defaultTabComponent={Tab} />;
 }

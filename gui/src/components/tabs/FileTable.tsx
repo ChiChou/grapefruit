@@ -52,6 +52,8 @@ import type { MetaData } from "@agent/fruity/modules/fs";
 import { formatSize, formatDate, typeFor } from "@/lib/explorer.ts";
 
 interface FileTableProps {
+  reveal?: string;
+  request?: string;
   controls?: ReactNode;
   items: MetaData[];
   isLoading: boolean;
@@ -68,6 +70,8 @@ interface FileTableProps {
 }
 
 export function FileTable({
+  reveal,
+  request,
   controls,
   items,
   isLoading,
@@ -91,6 +95,31 @@ export function FileTable({
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [showBatchDeleteDialog, setShowBatchDeleteDialog] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const root = useRef<HTMLDivElement>(null);
+  const revealed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (isLoading) { revealed.current = undefined; return; }
+    if (!reveal) return;
+    const key = `${cwd}:${reveal}:${request ?? ""}`;
+    if (revealed.current === key) return;
+    const row = [...(root.current?.querySelectorAll<HTMLElement>("[data-file-name]") ?? [])].find((row) => row.dataset.fileName === reveal);
+    if (!row) return;
+    let frame = 0;
+    const focus = () => {
+      if (!row.getClientRects().length || revealed.current === key) return;
+      row.focus();
+      row.scrollIntoView({ block: "center" });
+      revealed.current = key;
+    };
+    const observer = new IntersectionObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(focus);
+    });
+    observer.observe(root.current!);
+    frame = requestAnimationFrame(focus);
+    return () => { cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [cwd, reveal, request, items, isLoading]);
 
   // Preserve scroll position across dockview tab switches.
   // Dockview hides inactive panels with display:none which resets scrollTop.
@@ -257,7 +286,7 @@ export function FileTable({
             {controls}
             {!isReadOnly && onUpload && (
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 className="h-7 text-xs"
                 onClick={onUpload}
@@ -268,9 +297,8 @@ export function FileTable({
             )}
             {onRefresh && (
               <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
+                variant="ghost"
+                size="icon-sm"
                 data-action="refresh" onClick={onRefresh}
                   aria-label={t("reload")} title={t("reload")}
               >
@@ -292,7 +320,7 @@ export function FileTable({
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div ref={root} className="flex flex-col h-full">
       {(controls || (!isReadOnly && (selectedFiles.size > 0 || onUpload || onRefresh))) && (
         <div className="flex h-9 items-center gap-2 px-3 border-b shrink-0">
           {controls}
@@ -348,7 +376,7 @@ export function FileTable({
             <div className="flex items-center gap-2 ml-auto">
               {onUpload && (
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
                   className="h-7 text-xs"
                   onClick={onUpload}
@@ -359,9 +387,8 @@ export function FileTable({
               )}
               {onRefresh && (
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
+                  variant="ghost"
+                  size="icon-sm"
                   data-action="refresh" onClick={onRefresh}
                   aria-label={t("reload")} title={t("reload")}
                 >
@@ -392,7 +419,7 @@ export function FileTable({
               const isDeleting = deletingFile === item.name;
 
               return (
-                <TableRow key={item.name} className="group">
+                <TableRow key={item.name} data-file-name={item.name} tabIndex={-1} className="group focus:bg-muted">
                   {!isReadOnly && (
                     <TableCell>
                       <Checkbox
@@ -616,7 +643,7 @@ export function FileTable({
         </Table>
       </div>
       {cwd && (
-        <div className="px-2 py-1 text-xs text-muted-foreground border-t shrink-0">
+        <div data-testid="browser-directory" className="px-2 py-1 text-xs text-muted-foreground border-t shrink-0">
           {cwd}
         </div>
       )}

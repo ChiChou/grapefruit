@@ -154,11 +154,14 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   const renameMutation = isDroid ? droidRenameMutation : fruityRenameMutation;
   const deleteMutation = isDroid ? droidDeleteMutation : fruityDeleteMutation;
 
+  const directoryRequest = useRef(0);
   const handleDirectorySelect = useCallback(
     (path: string) => {
+      const request = ++directoryRequest.current;
       setIsLoading(true);
       loadDirectory(path)
         .then(({ cwd, writable, list }) => {
+          if (request !== directoryRequest.current) return;
           const data = [...list].sort((a, b) => {
             if (a.dir !== b.dir) return a.dir ? -1 : 1;
             return a.name.localeCompare(b.name);
@@ -168,9 +171,9 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           setItems(data);
         })
         .catch(() => {
-          setItems([]);
+          if (request === directoryRequest.current) setItems([]);
         })
-        .finally(() => setIsLoading(false));
+        .finally(() => { if (request === directoryRequest.current) setIsLoading(false); });
     },
     [loadDirectory],
   );
@@ -416,32 +419,22 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   }, [apiReady, fsApi]);
 
   useEffect(() => {
-    if (!apiReady || !roots) return;
-
-    // On first load, restore saved directory from localStorage
-    if (!restoredRef.current && initialSavedCwd) {
-      restoredRef.current = true;
-      handleDirectorySelect(initialSavedCwd);
-      return;
-    }
+    if (!apiReady || !roots || restoredRef.current || params?.path?.startsWith("/")) return;
     restoredRef.current = true;
+    handleDirectorySelect(initialSavedCwd || (activeTab === "bundle" ? roots.bundle : roots.home));
+  }, [apiReady, roots, activeTab, handleDirectorySelect, initialSavedCwd, params?.path]);
 
-    handleDirectorySelect(activeTab === "bundle" ? roots.bundle : roots.home);
-  }, [apiReady, roots, activeTab, handleDirectorySelect, initialSavedCwd]);
-
-  // Navigate to absolute path from params (e.g. opened from lsof)
   const handledParamsRef = useRef<string | null>(null);
   useEffect(() => {
     if (!apiReady || !roots || !params?.path?.startsWith("/")) return;
-    if (handledParamsRef.current === params.path) return;
-    handledParamsRef.current = params.path;
-    if (params.path.startsWith(roots.bundle)) {
-      setActiveTab("bundle");
-    } else {
-      setActiveTab("home");
-    }
+    const key = `${params.path}:${params.request ?? ""}`;
+    if (handledParamsRef.current === key) return;
+    handledParamsRef.current = key;
+    restoredRef.current = true;
+    setActiveTab(params.path === roots.bundle || params.path.startsWith(roots.bundle + "/") ? "bundle" : "home");
+    if (params.reveal?.startsWith(".")) setShowHidden(true);
     handleDirectorySelect(params.path);
-  }, [apiReady, roots, params?.path, handleDirectorySelect]);
+  }, [apiReady, roots, params?.path, params?.request, params?.reveal, handleDirectorySelect]);
 
   // Persist files state to localStorage
   useEffect(() => {
@@ -471,13 +464,16 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         onChange={handleFileInputChange}
       />
       <ResizablePanelGroup orientation="horizontal" autoSaveId="files-split">
-        <ResizablePanel defaultSize="15%" minSize="5%" maxSize="80%">
+        {params.tree !== false && <ResizablePanel defaultSize="15%" minSize="5%" maxSize="80%">
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "bundle" | "home")}
+            onValueChange={(v) => {
+              setActiveTab(v as "bundle" | "home");
+              if (roots) handleDirectorySelect(v === "bundle" ? roots.bundle : roots.home);
+            }}
             className="h-full flex flex-col gap-0"
           >
-            <TabsList className="mx-2 my-1 h-7 shrink-0">
+            <TabsList variant="line" className="h-9 w-full shrink-0 border-b">
               <TabsTrigger value="home" className="flex-1">
                 {t("home")}
               </TabsTrigger>
@@ -519,9 +515,9 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
               )}
             </TabsContent>
           </Tabs>
-        </ResizablePanel>
-        <ResizableHandle withHandle />
-        <ResizablePanel defaultSize="85%">
+        </ResizablePanel>}
+        {params.tree !== false && <ResizableHandle withHandle />}
+        <ResizablePanel defaultSize={params.tree === false ? "100%" : "85%"}>
           <div
             className="h-full relative flex flex-col"
             onDragOver={(e) => {
@@ -547,6 +543,8 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
               />
               {t("show_hidden_files")}
             </label>}
+                reveal={fullCwd === params.path ? params.reveal : undefined}
+                request={params.request}
                 items={visibleItems}
                 isLoading={isLoading}
                 cwd={fullCwd!}
