@@ -72,6 +72,7 @@ export interface Analysis {
   graph?: (item: Item) => Promise<Graph | null>;
   references(item: Item, section: Section): Promise<Item[]>;
   uses?: (item: Item) => { section: Section; item: Item }[];
+  export?: (mode: "disassembly" | "decompiled") => Promise<string>;
   extract?: (item: Item) => Promise<ArrayBuffer>;
   dispose(): void;
 }

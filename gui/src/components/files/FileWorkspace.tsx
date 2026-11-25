@@ -59,6 +59,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   const [searches, setSearches] = useState<Record<string, string>>({});
   const [go, setGo] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const kind = state.kind ?? file.kind;
   const location = state.history[state.cursor] ?? { section: "overview" };
@@ -92,6 +93,13 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
   const tabs = documents(state);
   const active = tabs.find((tab) => key(tab) === key(location)) ?? { section: "overview" as const };
 
+  async function exportFile(mode: "disassembly" | "decompiled") {
+    if (!analysis?.export || exporting) return;
+    setExporting(true);
+    try { download(await analysis.export(mode), `${file.name.replace(/\.[^.]+$/, "")}.${mode === "disassembly" ? "asm" : "js"}`); }
+    catch (error) { toast.error(String(error)); }
+    finally { setExporting(false); }
+  }
   async function refetch() {
     setBusy(true);
     try { const next = await fetchFile(file.name, file.source); onOpen(next.id, next.name); }
@@ -127,7 +135,11 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
         <Button size="icon-sm" variant="ghost" title="Open Hex" aria-label="Open Hex" onClick={() => navigate({ section: "bytes" })}><Binary className="size-4" /></Button>
         <Popover><PopoverTrigger render={<Button variant="ghost" size="icon-sm" aria-label="File info" title="File info" />}><InfoIcon className="size-4" /></PopoverTrigger><PopoverContent align="end" className="max-h-[80vh] w-[32rem] max-w-[calc(100vw-2rem)] overflow-auto gap-3 text-xs"><PopoverTitle className="break-all">{file.name}</PopoverTitle><dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2"><dt className="text-muted-foreground">Size</dt><dd>{formatSize(file.data.byteLength)}</dd><dt className="text-muted-foreground">Saved</dt><dd><time>{new Date(file.addedAt).toLocaleString()}</time></dd><dt className="text-muted-foreground">Source</dt><dd>{file.source.session ? <Link className="hover:underline" to={sessionPath(file.source.session)}>{file.source.session.label}</Link> : t("file_local")}</dd>{file.source.path && <><dt className="text-muted-foreground">Path</dt><dd className="break-all font-mono">{file.source.path}</dd></>}{file.source.parent && <><dt className="text-muted-foreground">Container</dt><dd><Link target={embedded ? "_blank" : undefined} rel="noopener" className="underline" to={`/files/${file.source.parent}`}>{t("file_container")}</Link></dd></>}</dl>{analysis && <Info info={analysis.info} navigate={navigate} />}</PopoverContent></Popover>
         {file.source.type === "session" && <Button size="icon-sm" variant="ghost" disabled={busy} title={t("file_fetch_again")} aria-label={t("file_fetch_again")} onClick={() => void refetch()}><RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} /></Button>}
-        <Button size="icon-sm" variant="ghost" title={t("download")} aria-label={t("download")} onClick={() => download(file.data, file.name)}><Download className="h-4 w-4" /></Button>
+        {analysis?.export ? <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" title={t("download")} aria-label={t("download")} disabled={exporting} />}>{exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}</DropdownMenuTrigger><DropdownMenuContent align="end">
+          <DropdownMenuItem onClick={() => download(file.data, file.name)}>Original bytecode</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void exportFile("disassembly")}>Disassembly (.asm)</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => void exportFile("decompiled")}>JavaScript (.js)</DropdownMenuItem>
+        </DropdownMenuContent></DropdownMenu> : <Button size="icon-sm" variant="ghost" title={t("download")} aria-label={t("download")} onClick={() => download(file.data, file.name)}><Download className="h-4 w-4" /></Button>}
         {embedded && <Button size="icon-sm" variant="ghost" title={t("file_new_window")} aria-label={t("file_new_window")} onClick={() => window.open(`/files/${file.id}`, "_blank", "noopener")}><ExternalLink className="h-4 w-4" /></Button>}
       </div>
     </header>

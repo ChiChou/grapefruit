@@ -217,3 +217,21 @@ test("Hermes resolves operands, draws branches and opens closure targets without
   await expect(page.getByRole("tab", { name: "main", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "child", exact: true })).toHaveAttribute("aria-selected", "true");
 });
+
+test("exports the entire Hermes bundle as assembly and JavaScript", async ({ page }) => {
+  const { hermes } = await import("../scripts/fixtures/hermes");
+  const { readFile } = await import("node:fs/promises");
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "bundle.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "child"], [[110, 0, 42, 92, 0], [110, 0, 7, 92, 0]])) });
+  await expect(page.getByRole("button", { name: /^Functions/ })).toBeVisible();
+  for (const [label, extension] of [["Disassembly (.asm)", "asm"], ["JavaScript (.js)", "js"]]) {
+    await page.getByRole("button", { name: "Download", exact: true }).click();
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+    const file = await downloaded;
+    expect(file.suggestedFilename()).toBe(`bundle.${extension}`);
+    const text = await readFile((await file.path())!, "utf8");
+    expect(text).toContain("42");
+    expect(text).toContain("7");
+  }
+});

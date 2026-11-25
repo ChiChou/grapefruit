@@ -48,6 +48,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal): Promise
       return {
         language: "javascript",
         hermes: { functions: data.functions, strings: data.strings },
+        export: (mode) => rpc.call<string>({ type: mode === "disassembly" ? "disassemble" : "decompile" }),
         info: { format: "Hermes", ...data.info },
         lists: { functions, strings },
         disassemble,
