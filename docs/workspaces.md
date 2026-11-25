@@ -1,0 +1,196 @@
+# Browser workspaces
+
+Start the server with `igf serve`. Targets and Files share the same application
+frame. The target toolbar keeps Apps and Processes beside search; switching them
+preserves the device navigation and each view's search query.
+
+## Live targets
+
+An app or process has its own session workspace. Home shows process metadata,
+visible Info.plist or manifest insights, and grouped inspection tools. React
+Native, Flutter, and IL2CPP tools appear when their runtime is detected, including
+runtimes loaded after attachment.
+
+The tool outline groups target metadata, runtime inspection, storage, and
+instrumentation. Each tool has a URL; visited views stay mounted for the session.
+Filters, scroll positions, selected items, editors, and captures survive switching
+tools. Modules and Classes return to the last inspected item. Refresh explicitly
+reloads data. Changing targets ends the old session and releases its retained views.
+
+**Targets** in the session header opens a device and Apps/Processes picker. Browsing
+or dismissing it leaves the session attached. Choosing a different target switches
+the session. Clicking the Grapefruit logo returns home and detaches. Standalone
+Files navigation is available outside the live session.
+
+Files has a pinned **Browser** tab and closable document tabs. The browser cannot
+be closed with its tab, middle-click, or the close-file shortcut. File documents can
+still be split and rearranged. Leaving Files preserves the entire document area.
+
+Location, Hooks, and Threads are session controls in the header. Location accepts
+coordinates, place search, map clicks, and marker dragging. Hooks manages built-in
+pins and user hooks. Threads provides stack snapshots and bounded Stalker call
+summaries for a selected thread. Traces run for 1–30 seconds, stop automatically,
+and retain at most 4,096 targets / 1,000,000 calls. Explicit Stop and JSON export are
+available; the active trace indicator remains visible across routes. Stalker results
+are aggregate call counts, not an ordered instruction trace.
+
+Keyboard navigation supports arrows, Home/End, Page Up/Down, Enter to open, and
+Space to select table rows. Trees use Left/Right to collapse/expand. Use Ctrl/⌘ F or
+`/` for search, F5 for the current view's refresh, Ctrl/⌘ K for commands, Ctrl/⌘ B for
+the outline, and Ctrl/⌘ J for output. Ctrl/⌘ Alt H opens Hooks, Ctrl/⌘ Alt L opens
+Location, and Ctrl/⌘ Alt W closes the active file. `?` opens the shortcut reference.
+
+## Runtime inspectors
+
+React Native lists legacy and bridgeless instances. Selecting one shows its bundle
+URL, loaded JavaScript engine libraries, and native modules with their initialization
+state. Search modules, inspect native method signatures, or open the implementation
+in Classes. Android shows `@ReactMethod` methods; iOS shows Objective-C instance
+methods. The existing JavaScript console and captured bundles remain available.
+Inspection does not initialize lazy modules. Android bridgeless inventory includes
+instantiated Java modules; C++-only modules are not included.
+
+Flutter has Engines, Channels, and Traffic views. Engines shows isolate IDs,
+execution state, views, plugin registrations, and loaded Flutter libraries.
+Channels lists live method, basic-message, and event channel objects with their
+codec and messenger. Selecting a channel opens its traffic filter. Start/Stop
+capture is shared with the global Hooks control. Inventories are snapshots of live
+native objects, not a complete registry of Dart handlers or Dart heap objects.
+
+Both inspectors support explicit refresh and JSON export, retain their selection
+across route changes, and report unavailable runtime metadata. Runtime internals
+vary by framework version and obfuscation; unavailable fields are not proof that
+a module, plugin, or channel does not exist.
+
+## IL2CPP inspection
+
+The class workspace includes Static values and Instances alongside metadata and
+C# declarations. Static values reads primitive values and strings (up to 4,096
+characters), displays reference addresses without invoking managed `ToString`,
+and reports field-specific errors. Thread-static fields require a script on the
+owning thread. Selecting this view reads values; it does not write fields.
+
+Instances uses an explicit **Capture heap** action. It includes derived classes,
+reports the total matches, and shows at most 128 addresses (RPC limit 512). The
+snapshot is released in a `finally` block. Addresses describe the capture instant;
+objects are not retained and addresses must not be reused as durable identities.
+Capturing scans the managed heap and can pause a large target. Both views support
+filtering, refresh, and JSON export. Method RVAs open native disassembly at the
+resolved address; uncompiled methods have no navigation target.
+
+The Unity harness from main is available as `npm run test:unity`. After building
+the agent, use `npm run test:unity -- --device SIMULATOR_UDID --inspect` to add
+Frida checks for runtime info, repeated RPC calls, assemblies, game classes,
+method addresses, static strings, and a bounded GameObject heap snapshot. It
+retains logs and JSON reports under `.cache/decantra/run-*`. This harness targets
+an Apple Silicon iOS Simulator; it does not validate Android or physical iOS.
+
+## Saved files
+
+Files opens native binaries, DEX, Hermes bytecode, Flutter AOT snapshots, and ZIP/APK
+containers in one workspace. Functions, strings, types, references, bytes, and
+imports/exports/sections are available where the format supports them. Function
+views offer disassembly, offline decompilation, and graphs according to the engine.
+The format menu allows a manual override.
+
+Upload or drop files into Files. From session files, modules, APK members, or
+Hermes captures, choose **Open for analysis** to embed the saved snapshot in the
+session, or **Open in new window** to inspect it separately.
+
+Snapshots are stored in this browser's IndexedDB, including their source target,
+path, and fetch time. Analysis remains available after the target disconnects.
+**Fetch again** saves a new snapshot; a failed fetch preserves the original.
+Archive members open as snapshots with a link to their parent container. Download
+exports the original bytes, while function export saves the displayed code.
+
+Navigation history, selected views, and bookmarks survive reloads and synchronize
+between windows. Files saved by the former standalone tools are imported without
+deleting their original stores. Clearing browser site data removes these local
+snapshots; download files you need to retain elsewhere.
+
+## Hex inspection
+
+File, saved-snapshot, and memory hex views use the row-based renderer adapted from
+the `scroll` prototype. The renderer reads only visible rows and selected bytes. The
+remote file cache fetches 64 KiB pages and handles selections crossing page
+boundaries. The row scrollbar can reach the end of multi-gigabyte sources without
+a giant DOM or relying on browser pixel-height limits.
+
+Remote pages use HTTP `Range` on `/api/download/:device/:pid?path=...`. Single closed,
+open-ended, and suffix byte ranges return `206` with `Content-Range`; unsatisfiable
+ranges return `416`. HEAD returns file metadata without reading the body. Multipart
+ranges and unvalidated `If-Range` requests fall back to the full representation.
+The agent uses upstream `frida-fs` 8.1.2 read streams with inclusive start/end bounds
+and 256 KiB chunks. HTTP backpressure is awaited and cancellation closes the agent
+stream and transport session. The hex viewer rejects full-file or mismatched range
+responses instead of buffering them. Files changing during inspection require a
+fresh view; these reads do not provide a frozen file snapshot.
+
+Click, drag, Shift-click, or Shift+arrows to select bytes. Home/End move within a row;
+Ctrl/⌘ Home/End reach the beginning/end of the source. Page Up/Down move by a viewport.
+Rows support 8, 16, 32, or 64 bytes without losing the current offset or selection.
+The offset field accepts decimal and `0x` hexadecimal addresses. The inspector
+provides LE/BE integer, float, text, and binary interpretations; insufficient bytes
+are shown as unavailable. The Copy button and Ctrl/⌘ C copy hex selections up to 1 MiB. Text previews
+are limited to 64 bytes and numeric interpretations to 8 bytes.
+
+## Mobile analysis engines
+
+The bundled native CPU families are x86/x64, ARM/Thumb, and ARM64/ARM64e for
+iOS and Android devices, emulators, and simulators. Kuna packages only the
+little-endian SLEIGH languages for these families, with mobile compiler ABIs.
+Its generic decompiler is shared across architectures; processor tables are
+selected by `scripts/build-kuna.ts`.
+
+Radare2's static CPU/assembly plugins are selected in `scripts/r2-plugins.cfg`.
+Capstone is compiled only for ARM, AArch64, and x86. DEX/Dalvik and Hermes bytecode
+plugins remain enabled, along with Flutter snapshot analysis. Native pseudo-C
+comes from Kuna; DEX uses DDC and Hermes uses r2hermes.
+
+When changing the radare2 profile, bump the build revision in
+`scripts/build-r2-wasm.ts` and the browser cache version in
+`gui/src/lib/r2/worker.ts`. CI keys include the profile, so cached full builds
+cannot replace the reduced bundle. Both package workflows verify the retained
+architectures and bytecode engines before packaging.
+
+## Verification
+
+After the normal setup and with the server running on port 31337:
+
+```sh
+cd gui
+npm run test:files
+node --test tests/hex.test.ts
+npm run test:workspaces
+```
+
+The browser suite uses installed Google Chrome and starts a Vite server on port
+5174 when needed. It exercises the shared frame, target switching, Home, runtime gating, plist
+collections, native/DEX/Hermes engines, saved state, and session-to-file transfers.
+Set `FLUTTER_FIXTURE` to a Dart AOT sample to include the Flutter engine check.
+
+Agent trace limits and lifecycle tests: `node --test agent/tests/threads.test.ts`.
+
+Live stack retrieval passed on an arm64 iPhone with iOS 16.7.16 and Frida 17.17.0.
+Starting Stalker terminated the test fixture on that device; this remains an
+unresolved runtime validation failure. The browser tests use a mock trace service
+and do not establish Stalker compatibility on a device.
+
+Runtime inspection after launch passed on the same iPhone: 38 React Native modules
+and a Flutter engine with 18 live channels. HTTP range checks passed on a temporary
+sparse file above 2 GiB, including suffix reads and a streamed 4 MiB range. The
+explicit `frida-fs` import is used for read streams; bundled filesystem metadata
+helpers remain in use to preserve compatibility with this older device runtime.
+Android inspectors have build and source compatibility checks but have not yet
+been validated against a connected Android device.
+Loading the full agent during React Native fixture startup still terminates that
+fixture; this also reproduces with the existing main-repository agent. Attaching
+after launch works. The new inspection checks do not establish startup-hook
+compatibility on that device.
+
+The initial IL2CPP validation run passed agent compilation, frontend lint/build,
+unit checks for snapshot cleanup and serialization, and the browser inspection
+workflow. Live Decantra validation remains incomplete: CoreSimulator timed out
+installing on the existing device and booting the isolated test device. These
+checks must be rerun with `test:unity -- --device UDID --inspect` before claiming
+Unity runtime compatibility for the new inspection APIs.

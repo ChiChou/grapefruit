@@ -67,7 +67,8 @@ Command-line flags take precedence over environment variables when both are set.
 
 For the coding-agent workflow, see [CLI and Daemon](docs/cli.md). Agents use
 Frida directly for custom scripts; IGF manages reusable captures and their saved
-evidence. Bare `igf` shows help. Existing browser workflows start with `igf serve`.
+evidence. Bare `igf` shows help. Browser workflows start with `igf serve`; see
+[Browser workspaces](docs/workspaces.md).
 
 ## Features
 
