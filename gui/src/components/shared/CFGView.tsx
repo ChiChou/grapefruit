@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Minus, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dagre from "@dagrejs/dagre";
 import { highlight, plain } from "@/lib/syntax/highlight";
 
@@ -102,7 +102,7 @@ function downloadSvg(svgEl: SVGSVGElement, name: string) {
   URL.revokeObjectURL(url);
 }
 
-export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
+export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [zoom, setZoom] = useState(1);
@@ -128,7 +128,7 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
     const laidOutNodes = nodes.map((node) => {
       const n = g.node(node.id);
       const { w, h } = measureNode(node);
-      return { ...node, x: n.x - w / 2, y: n.y - h / 2, w, h };
+      return { ...node, lines: node.lines.map((line) => highlight(line, "assembly").replace(/<span class="hljs-([\w-]+)">/g, (_, scope: string) => `<tspan fill="var(${({ keyword: "--r2-c35", variable: "--r2-c36", number: "--r2-c33", symbol: "--r2-c94", string: "--r2-c32", comment: "--syntax-comment" } as Record<string, string>)[scope] ?? "--r2-cfg-text"})">`).replace(/<\/span>/g, "</tspan>")), x: n.x - w / 2, y: n.y - h / 2, w, h };
     });
 
     const laidOutEdges = edges.map((edge) => {
@@ -161,12 +161,17 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
   useEffect(() => {
     const element = containerRef.current;
     if (!element) return;
-    let initialized = false;
+    let previous: { width: number; height: number } | undefined;
     const observer = new ResizeObserver(() => {
-      if (!initialized && element.clientWidth && element.clientHeight) {
-        initialized = true;
-        position();
+      const width = element.clientWidth;
+      const height = element.clientHeight;
+      if (!width || !height) return;
+      if (!previous) position();
+      else if (width !== previous.width || height !== previous.height) {
+        const dx = (width - previous.width) / 2;
+        setPan((value) => ({ x: value.x + dx, y: value.y }));
       }
+      previous = { width, height };
     });
     observer.observe(element);
     return () => observer.disconnect();
@@ -313,7 +318,7 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
                   xmlSpace="preserve"
                   fontFamily="ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace"
                 >
-                  <tspan dangerouslySetInnerHTML={{ __html: highlight(line, "assembly").replace(/<span class="hljs-([\w-]+)">/g, (_, scope: string) => `<tspan fill="var(${({ keyword: "--r2-c35", variable: "--r2-c36", number: "--r2-c33", symbol: "--r2-c94", string: "--r2-c32", comment: "--syntax-comment" } as Record<string, string>)[scope] ?? "--r2-cfg-text"})">`).replace(/<\/span>/g, "</tspan>") }} />
+                  <tspan dangerouslySetInnerHTML={{ __html: line }} />
                 </text>
               ))}
             </g>
@@ -322,4 +327,4 @@ export function CFGView({ nodes, edges, fnName }: CFGViewProps) {
       </div>
     </div>
   );
-}
+});
