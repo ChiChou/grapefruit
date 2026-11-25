@@ -1,66 +1,74 @@
-import { useState, useEffect, useRef } from "react";
-import { useTranslation } from "react-i18next";
+import { useState, useEffect, useRef, useMemo } from "react";
+import type { editor as MonacoEditor, Position } from "monaco-editor";
+import Editor, { type OnMount } from "@monaco-editor/react";
 import { Plus, X, Loader2 } from "lucide-react";
-
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSession, Platform } from "@/context/SessionContext";
+import { useTheme } from "@/components/providers/ThemeProvider";
 import * as signatures from "@/lib/signatures";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { parse, types, cTypes, type Aliases } from "@/lib/prototype";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-const NATIVE_TYPES = signatures.types;
-
-const ARG_TYPES = NATIVE_TYPES.filter((t) => t !== "void");
-
-interface NativeHookDialogProps {
+interface Props {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange(open: boolean): void;
   functionName: string;
   modulePath: string | null;
-  onConfirm: (sig: { args: string[]; returns: string }) => void;
+  onConfirm(sig: { args: string[]; returns: string; prototype?: string }): void;
 }
 
-export function NativeHookDialog({
-  open,
-  onOpenChange,
-  functionName,
-  modulePath,
-  onConfirm,
-}: NativeHookDialogProps) {
-  const { t } = useTranslation();
+function TypeSelect({ value, change, returns = false }: { value: string; change(value: string): void; returns?: boolean }) {
+  return <Select value={value} onValueChange={(value) => { if (value) change(value); }}>
+    <SelectTrigger className="h-7 w-full font-mono text-xs"><SelectValue /></SelectTrigger>
+    <SelectContent>{signatures.types.filter((type) => returns || type !== "void").map((type) => <SelectItem key={type} value={type}>{type === "char *" ? "pointer → UTF-8" : type === "id" ? "pointer → ObjC" : type}</SelectItem>)}</SelectContent>
+  </Select>;
+}
+
+export function NativeHookDialog({ open, onOpenChange, functionName, modulePath, onConfirm }: Props) {
+  const { platform, fruity, droid } = useSession();
+  const api = platform === Platform.Droid ? droid : fruity;
+  const { theme } = useTheme();
   const [args, setArgs] = useState<string[]>([]);
   const [returns, setReturns] = useState("void");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState("");
   const [template, setTemplate] = useState<signatures.Template | null>(null);
-  const [rawArgs, setRawArgs] = useState<string[]>([]);
+  const [mode, setMode] = useState("parameters");
+  const [source, setSource] = useState("");
   const dirty = useRef(false);
-  const { platform, fruity, droid } = useSession();
-  const api = platform === Platform.Droid ? droid : fruity;
+  const editor = useRef<Parameters<OnMount>[0] | null>(null);
+  const monaco = useRef<Parameters<OnMount>[1] | null>(null);
+  const completion = useRef<{ dispose(): void } | null>(null);
+  const aliases = useMemo<Aliases>(() => Object.fromEntries(template ? [template.returns, ...template.args]
+    .filter((type) => !type.approximate && typeof type.frida === "string")
+    .map((type) => [type.c, signatures.display(type)]) : []), [template]);
+  const result = useMemo(() => parse(source, aliases, functionName), [source, aliases, functionName]);
+  const latest = useRef({ aliases, result, functionName });
+  latest.current = { aliases, result, functionName };
+
+  function diagnostics() {
+    const model = editor.current?.getModel();
+    const api = monaco.current;
+    if (!model || !api) return;
+    const error = latest.current.result.error;
+    const start = model.getPositionAt(error?.start ?? 0), end = model.getPositionAt(error?.end ?? 0);
+    api.editor.setModelMarkers(model, "native-prototype", error ? [{
+      message: error.message, severity: api.MarkerSeverity.Error,
+      startLineNumber: start.lineNumber, startColumn: start.column,
+      endLineNumber: end.lineNumber, endColumn: start.lineNumber === end.lineNumber ? Math.max(start.column + 1, end.column) : end.column,
+    }] : []);
+  }
+  useEffect(diagnostics, [result]);
+  useEffect(() => () => completion.current?.dispose(), []);
 
   useEffect(() => {
     if (!open) return;
     const abort = new AbortController();
     dirty.current = false;
-    setArgs([]);
-    setRawArgs([]);
-    setReturns("void");
-    setTemplate(null);
-    setError(null);
-    setLoading(true);
+    setArgs([]); setReturns("void"); setTemplate(null); setError(""); setLoading(true);
+    setMode("parameters"); setSource(`void ${functionName}(void);`);
     async function load() {
       try {
         const info = await Promise.race([
@@ -73,159 +81,87 @@ export function NativeHookDialog({
         if (abort.signal.aborted) return;
         setTemplate(match);
         if (match && !dirty.current) {
-          setArgs(match.args.map(signatures.display));
-          setRawArgs(match.args.map((arg) => arg.c));
-          setReturns(signatures.display(match.returns));
+          setArgs(match.args.map(signatures.display)); setReturns(signatures.display(match.returns));
+          setSource(`${match.returns.c} ${functionName}(${[...match.args.map((arg) => arg.c), ...(match.variadic ? ["..."] : [])].join(", ") || "void"});`);
         }
-      } catch (error) {
-        if (!abort.signal.aborted) setError(error instanceof Error ? error.message : String(error));
-      } finally {
-        if (!abort.signal.aborted) setLoading(false);
-      }
+      } catch (error) { if (!abort.signal.aborted) setError(error instanceof Error ? error.message : String(error)); }
+      finally { if (!abort.signal.aborted) setLoading(false); }
     }
     void load();
     return () => abort.abort();
   }, [open, platform, api, functionName, modulePath]);
 
-  const addParam = () => {
+  const mount: OnMount = (instance, api) => {
+    editor.current = instance; monaco.current = api;
+    completion.current?.dispose();
+    completion.current = api.languages.registerCompletionItemProvider("c", {
+      provideCompletionItems(model: MonacoEditor.ITextModel, position: Position) {
+        if (model !== instance.getModel()) return { suggestions: [] };
+        const word = model.getWordUntilPosition(position);
+        const range = new api.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn);
+        return { suggestions: [
+          ...Object.entries({ ...types, ...latest.current.aliases }).map(([label, type]) => ({ label, insertText: label, detail: `Frida: ${type}`, range, kind: api.languages.CompletionItemKind.TypeParameter })),
+          ...["const", "volatile", "struct", "union", "enum"].map((label) => ({ label, insertText: label, range, kind: api.languages.CompletionItemKind.Keyword })),
+          { label: latest.current.functionName, insertText: latest.current.functionName, range, kind: api.languages.CompletionItemKind.Function },
+        ] };
+      },
+    });
+    diagnostics();
+  };
+  const switchMode = (value: string) => {
+    if (value === "parameters" && result.value) {
+      setArgs(result.value.args.map((arg) => arg.type)); setReturns(result.value.returns.type);
+    }
+    setMode(value);
+  };
+  const manual = (nextArgs: string[], nextReturn: string) => {
     dirty.current = true;
-    setArgs((prev) => [...prev, "pointer"]);
-    setRawArgs((prev) => [...prev, ""]);
+    setArgs(nextArgs); setReturns(nextReturn);
+    setSource(`${cTypes[nextReturn] ?? nextReturn} ${functionName}(${nextArgs.map((arg, i) => `${cTypes[arg] ?? arg} arg${i}`).join(", ") || "void"});`);
   };
+  const prototype = mode === "prototype";
+  const valid = !prototype || !!result.value;
+  const current = prototype && result.value ? { args: result.value.args.map((arg) => arg.type), returns: result.value.returns.type } : { args, returns };
+  const editorTheme = theme === "dark" || theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches ? "vs-dark" : "light";
 
-  const removeParam = (index: number) => {
-    dirty.current = true;
-    setArgs((prev) => prev.filter((_, i) => i !== index));
-    setRawArgs((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const updateParam = (index: number, value: string) => {
-    dirty.current = true;
-    setArgs((prev) => prev.map((v, i) => (i === index ? value : v)));
-  };
-
-  const handleConfirm = () => {
-    onConfirm({ args, returns });
-    onOpenChange(false);
-  };
-
-  const label = modulePath ? `${modulePath}!${functionName}` : functionName;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-mono text-sm break-all">
-            {label}
-          </DialogTitle>
-          <DialogDescription>
-            {t(
-              "hook_native_dialog_desc",
-              "Configure parameter types for this native function hook.",
-            )}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Looking up offline template…
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              {error ?? (template
-                ? `Template from ${template.source}${template.nameOnly ? " (matched by symbol name)" : ""}. Review and edit the types below.`
-                : "No known signature. Enter the types below.")}
-              {template?.variadic && " Variadic function: add any additional arguments you want to log."}
-              {template && (template.returns.approximate || template.args.some((arg) => arg.approximate)) && " Some types are approximate."}
-            </p>
-          )}
-
-          {/* Return type */}
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium w-20 shrink-0">Returns</span>
-            <Select
-              value={returns}
-              onValueChange={(v) => { if (v !== null) { dirty.current = true; setReturns(v); } }}
-            >
-              <SelectTrigger className="font-mono text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {NATIVE_TYPES.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t === "char *" ? "pointer → UTF-8 string" : t === "id" ? "pointer → ObjC object" : t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[760px]">
+      <DialogHeader className="border-b px-5 py-4">
+        <DialogTitle className="break-all pr-6 font-mono text-sm">{functionName}</DialogTitle>
+        <DialogDescription className="truncate font-mono text-xs" title={modulePath ?? undefined}>{modulePath ?? "Global export"}</DialogDescription>
+      </DialogHeader>
+      <div className="flex h-11 items-center gap-3 border-b px-4">
+        <Tabs value={mode} onValueChange={switchMode}><TabsList><TabsTrigger value="parameters">Parameters</TabsTrigger><TabsTrigger value="prototype">C prototype</TabsTrigger></TabsList></Tabs>
+        <span className="ml-auto flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground" title={error || template?.header}>
+          {loading ? <><Loader2 className="size-3 animate-spin" />Offline template…</> : error ? "Template unavailable" : template ? `${template.source}${template.nameOnly ? " · name match" : ""}` : "Custom signature"}
+        </span>
+      </div>
+      <div className="min-h-[220px]">
+        {prototype ? <div className="h-[220px] border-b" data-testid="prototype-editor"><Editor language="c" value={source} theme={editorTheme} onMount={mount} onChange={(value) => { dirty.current = true; setSource(value ?? ""); }} options={{
+          ariaLabel: "C prototype", minimap: { enabled: false }, fontSize: 13, lineNumbers: "on", wordWrap: "on", scrollBeyondLastLine: false,
+          automaticLayout: true, padding: { top: 16, bottom: 16 }, folding: false, fixedOverflowWidgets: true, wordBasedSuggestions: "off",
+        }} /></div> : <div className="max-h-[360px] overflow-auto px-5 py-3">
+          <div className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2 border-b pb-3">
+            <span className="text-xs text-muted-foreground">Returns</span><TypeSelect value={returns} returns change={(value) => manual(args, value)} /><span />
           </div>
-
-          {template && <p className="text-xs font-mono text-muted-foreground">C return: {template.returns.c}</p>}
-
-          {/* Arguments */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Arguments</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addParam}
-                className="gap-1 h-7"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add param
-              </Button>
-            </div>
-
-            {args.length === 0 && (
-              <p className="text-xs text-muted-foreground">No parameters</p>
-            )}
-
-            {args.map((arg, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground w-8 shrink-0 text-right">
-                  #{i}
-                </span>
-                <Select
-                  value={arg}
-                  onValueChange={(v) => v !== null && updateParam(i, v)}
-                >
-                  <SelectTrigger className="font-mono text-xs" title={rawArgs[i] || undefined}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ARG_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t === "char *" ? "pointer → UTF-8 string" : t === "id" ? "pointer → ObjC object" : t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {rawArgs[i] && <span className="max-w-40 truncate text-xs font-mono text-muted-foreground" title={rawArgs[i]}>{rawArgs[i]}</span>}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 shrink-0"
-                  onClick={() => removeParam(i)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Dismiss
-          </Button>
-          <Button onClick={handleConfirm}>
-            Confirm
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+          <div className="flex h-10 items-center justify-between"><span className="text-xs text-muted-foreground">Arguments · {args.length}</span><Button size="xs" variant="ghost" onClick={() => manual([...args, "pointer"], returns)}><Plus className="size-3" />Add argument</Button></div>
+          {!args.length && <p className="py-5 text-center text-xs text-muted-foreground">No arguments</p>}
+          {args.map((arg, index) => <div key={index} className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2 py-1">
+            <span className="truncate font-mono text-xs text-muted-foreground" title={template?.args[index]?.c}>{template?.args[index]?.name || `arg${index}`}</span>
+            <TypeSelect value={arg} change={(value) => manual(args.map((arg, i) => i === index ? value : arg), returns)} />
+            <Button variant="ghost" size="icon-xs" aria-label={`Remove argument ${index}`} onClick={() => manual(args.filter((_, i) => i !== index), returns)}><X className="size-3" /></Button>
+          </div>)}
+        </div>}
+      </div>
+      <div className="border-t bg-muted/20 px-5 py-3 text-xs">
+        {prototype && result.error ? <p role="alert" className="text-destructive">{result.error.message}</p> : <div className="flex gap-3"><span className="shrink-0 text-muted-foreground">Frida</span><code className="min-w-0 break-words">{current.returns} ({current.args.join(", ") || "void"})</code></div>}
+        {prototype && result.value?.variadic && <p className="mt-2 text-muted-foreground">Variadic: only the declared fixed arguments will be logged.</p>}
+        {template && (template.returns.approximate || template.args.some((arg) => arg.approximate)) && <p className="mt-2 text-muted-foreground">Template contains approximate types.</p>}
+      </div>
+      <DialogFooter className="border-t px-5 py-3">
+        <Button size="sm" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button size="sm" disabled={!valid} onClick={() => { onConfirm({ ...current, prototype: result.value ? source : undefined }); onOpenChange(false); }}>Add Hook</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }

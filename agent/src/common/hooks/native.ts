@@ -4,6 +4,7 @@ import { getGlobalExport } from "@/lib/polyfill.js";
 import { BaseMessage, bt } from "./context.js";
 
 export interface NativeHookSignature {
+  prototype?: string;
   args: string[];
   returns: string;
 }

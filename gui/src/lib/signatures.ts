@@ -1,5 +1,5 @@
 export const types = [
-  "pointer", "int", "uint", "long", "ulong", "size_t", "ssize_t",
+  "char", "pointer", "int", "uint", "long", "ulong", "size_t", "ssize_t",
   "int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint64",
   "float", "double", "bool", "char *", "id", "void",
 ] as const;

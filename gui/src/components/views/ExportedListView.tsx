@@ -12,5 +12,5 @@ export function ExportedListView({ path }: ExportedListViewProps) {
     (api) => api.symbol.exports(path)
   );
 
-  return <SymbolsTableView symbols={exported ?? null} loading={loading} />;
+  return <SymbolsTableView symbols={exported ?? null} loading={loading} modulePath={path} />;
 }

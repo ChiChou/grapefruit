@@ -37,6 +37,7 @@ test.beforeEach(async ({ page }) => {
     methods("sqlite", () => ["sqlite3_open", "sqlite3_open_v2", "sqlite3_prepare_v2"].map((name) => ({ id: name, label: name, install: () => { active.add(`sqlite/${name}`); return [{ detach: () => { active.delete(`sqlite/${name}`); } }]; } }))),
     ...["nsurl", "flutter"].map((id) => ({ id, capture: true, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => true } })),
   ]);
+  const custom = new Map<string, { type: string; module: string | null; name: string; active: boolean; sig: unknown }>();
   let trace: Record<string, unknown> | null = null;
   const http = createServer();
   io = new Server(http, { transports: ["polling"], pingInterval: 5000 });
@@ -44,6 +45,10 @@ test.beforeEach(async ({ page }) => {
     sessions.push(socket);
     socket.on("rpc", (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
+      if (key === "native.enable") { custom.get(args[1])!.active = args[2]; ack(null, true); return; }
+      if (key === "native.unhook") { custom.delete(args[1]); ack(null, true); return; }
+      if (key === "hook.userHooks") { ack(null, [...custom.values()]); return; }
       if (key === "threads.trace" && oldAgent) { ack("RPC method threads.trace failed: threads.trace not found"); return; }
       if (key === "pins.branch") { setTimeout(() => { if (branchError) ack("Discovery failed"); else ack(null, catalogFixture.branch(args[0])); }, branchDelay); return; }
       if (key === "pins.apply") { ack(null, catalogFixture.apply(args[0])); return; }
@@ -816,4 +821,40 @@ test("hook expansion reports loading and retry, while draft selections can be di
   await expect(panel.getByRole("button", { name: "Apply", exact: true })).toBeDisabled();
   expect(calls).not.toContain("pins.apply");
   expect(calls).not.toContain("pins.set");
+});
+
+
+test("native hook prototypes validate in Monaco, complete types and retain their source when paused", async ({ page }, info) => {
+  await page.route("**/api/signatures?**", (route) => route.fulfill({ json: { match: null } }));
+  await tool(page, "Modules");
+  await page.getByRole("complementary", { name: "Modules" }).getByRole("button", { name: "Fixture", exact: true }).click();
+  await page.getByRole("button", { name: "Hook", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "entry", exact: true });
+  await dialog.getByRole("tab", { name: "C prototype", exact: true }).click();
+  const input = dialog.getByRole("textbox", { name: "C prototype", exact: true });
+  await edit(page, input, "unknown_t entry(void);");
+  await expect(dialog.getByRole("alert")).toContainText("Unknown");
+  await expect(dialog.getByRole("button", { name: "Add Hook", exact: true })).toBeDisabled();
+  await edit(page, input, "int entry(int x,);");
+  await expect(dialog.getByRole("alert")).toContainText("parameter");
+  await edit(page, input, "uint");
+  await input.press("Control+Space");
+  await expect(dialog.getByRole("option").filter({ hasText: "uint32_t" }).first()).toBeVisible();
+  await input.press("Escape");
+  const prototype = "int entry(const char *name, pid_t pid, void *context);";
+  await edit(page, input, prototype);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByText("int (char *, int, pointer)", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: info.outputPath("native-prototype-ipad.png") });
+  await dialog.getByRole("button", { name: "Add Hook", exact: true }).click();
+  await expect.poll(() => requests.filter((request) => request.key === "native.hook").length).toBe(1);
+  expect(requests.find((request) => request.key === "native.hook")?.args).toEqual(["/app/Fixture", "entry", { returns: "int", args: ["char *", "int", "pointer"], prototype }]);
+  const popup = page.getByRole("dialog", { name: "Hooks", exact: true });
+  await popup.getByRole("checkbox", { name: "entry", exact: true }).click();
+  await expect(popup.getByRole("checkbox", { name: "entry", exact: true })).not.toBeChecked();
+  await popup.getByRole("button", { name: "Enable All", exact: true }).click();
+  await expect(popup.getByRole("checkbox", { name: "entry", exact: true })).toBeChecked();
+  await popup.getByRole("button", { name: "Remove entry", exact: true }).click();
+  await expect(popup.getByRole("checkbox", { name: "entry", exact: true })).toHaveCount(0);
 });
