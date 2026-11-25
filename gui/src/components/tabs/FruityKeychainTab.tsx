@@ -47,13 +47,15 @@ export function FruityKeychainTab() {
   };
   const filter = (change: () => void) => { if (canLeave(host.current)) { change(); setSelected(undefined); } };
   return <div ref={host} className="@container flex h-full min-h-0 flex-col">
-    <div className="shrink-0 overflow-x-auto border-b px-3 py-1.5"><Tabs value={category} onValueChange={(value) => filter(() => setCategory(String(value)))}><TabsList>{Object.keys(categories).map((key) => <TabsTrigger key={key} value={key}>{t(`keychain_${key}`)}</TabsTrigger>)}</TabsList></Tabs></div>
-    <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1">
-      <Input data-search aria-label={t("keychain_search")} placeholder={t("keychain_search")} value={search} onChange={(event) => filter(() => setSearch(event.target.value))} className="h-7 min-w-36 flex-1" />
-      <select aria-label={t("prot")} value={protection} onChange={(event) => filter(() => setProtection(event.target.value))} className="h-7 max-w-40 truncate bg-transparent text-xs text-muted-foreground"><option value="">{t("keychain_all_protection")}</option>{[...new Set(items.map((item) => item.prot).filter(Boolean))].map((value) => <option key={value} value={value}>{value}</option>)}</select>
-      <span className="text-[11px] tabular-nums text-muted-foreground">{filtered.length}/{items.length}</span>
-      <Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={query.isFetching} onClick={() => { if (canLeave(host.current)) void query.refetch(); }}><RefreshCw className="size-3.5" /></Button>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={biometric} onCheckedChange={(value) => filter(() => setBiometric(value))} />{t("require_biometric_id")}</label>
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1">
+      <div className="max-w-full overflow-x-auto"><Tabs value={category} onValueChange={(value) => filter(() => setCategory(String(value)))}><TabsList>{Object.keys(categories).map((key) => <TabsTrigger key={key} value={key}>{t(`keychain_${key}`)}</TabsTrigger>)}</TabsList></Tabs></div>
+      <div className="flex min-h-8 min-w-0 flex-1 basis-[32rem] flex-wrap items-center gap-2">
+        <Input data-search aria-label={t("keychain_search")} placeholder={t("keychain_search")} value={search} onChange={(event) => filter(() => setSearch(event.target.value))} className="h-7 min-w-36 flex-1" />
+        <select aria-label={t("prot")} value={protection} onChange={(event) => filter(() => setProtection(event.target.value))} className="h-7 max-w-40 truncate bg-transparent text-xs text-muted-foreground"><option value="">{t("keychain_all_protection")}</option>{[...new Set(items.map((item) => item.prot).filter(Boolean))].map((value) => <option key={value} value={value}>{value}</option>)}</select>
+        <span className="text-[11px] tabular-nums text-muted-foreground">{filtered.length}/{items.length}</span>
+        <Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={query.isFetching} onClick={() => { if (canLeave(host.current)) void query.refetch(); }}><RefreshCw className="size-3.5" /></Button>
+        <label className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={biometric} onCheckedChange={(value) => filter(() => setBiometric(value))} />{t("require_biometric_id")}</label>
+      </div>
     </div>
     {query.error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
     <div className="grid min-h-0 flex-1 grid-rows-[minmax(140px,35%)_minmax(0,1fr)] @min-[1000px]:grid-cols-[minmax(360px,42%)_minmax(0,1fr)] @min-[1000px]:grid-rows-1">

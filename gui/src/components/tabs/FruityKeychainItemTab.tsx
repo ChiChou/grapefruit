@@ -39,16 +39,16 @@ export function ItemInspector({ item, open, missing = false }: { item: KeyChainI
   };
   return <section ref={ref} aria-label={t("keychain_inspector")} className="flex h-full min-h-0 min-w-0 flex-col">
     {missing && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{t("keychain_item_missing")}</p>}
-    <header className="flex shrink-0 items-start gap-3 border-b px-4 py-3">
-      <KeyRound className="mt-0.5 size-7 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1"><h2 className="truncate text-sm font-medium" title={name(item)}>{name(item)}</h2><p className="mt-1 truncate text-xs text-muted-foreground">{t(`keychain_kind_${item.clazz}`, item.clazz ?? "—")}{item.account && ` · ${item.account}`}</p></div>
+    <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1">
+      <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0 flex-1 basis-40"><h2 className="truncate text-sm font-medium" title={name(item)}>{name(item)}</h2><p className="truncate text-[11px] text-muted-foreground">{t(`keychain_kind_${item.clazz}`, item.clazz ?? "—")}{item.account && ` · ${item.account}`}</p></div>
+      <div className="flex shrink-0 items-center gap-1">
+        <Tabs value={view} onValueChange={(value) => setView(String(value))}><TabsList><TabsTrigger value="attributes">{t("keychain_attributes")}</TabsTrigger><TabsTrigger value="data">{t("data")}</TabsTrigger></TabsList></Tabs>
+        <div className="flex items-center gap-1"><Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} disabled={!data} onClick={download}><Download className="size-3.5" /></Button><Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} disabled={!data} onClick={() => void copy()}><Copy className="size-3.5" /></Button></div>
+      </div>
       {open && <Button variant="ghost" size="icon-sm" aria-label={t("keychain_open_item")} title={t("keychain_open_item")} disabled={!item.persistentRef} onClick={() => { if (canLeave(ref.current)) open(); }}><ExternalLink className="size-3.5" /></Button>}
       <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={t("remove")} title={t("remove")} disabled={missing || !item.persistentRef || remove.isPending} />}><Trash2 className="size-3.5" /></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem className="text-destructive" onClick={() => { if (canLeave(ref.current)) remove.mutate(undefined); }}>{t("remove")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
     </header>
-    <div className="flex h-9 shrink-0 items-center gap-1 border-b px-3">
-      <Tabs value={view} onValueChange={(value) => setView(String(value))}><TabsList><TabsTrigger value="attributes">{t("keychain_attributes")}</TabsTrigger><TabsTrigger value="data">{t("data")}</TabsTrigger></TabsList></Tabs>
-      <div className="ml-auto flex items-center gap-1"><Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} disabled={!data} onClick={download}><Download className="size-3.5" /></Button><Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} disabled={!data} onClick={() => void copy()}><Copy className="size-3.5" /></Button></div>
-    </div>
     {(error || remove.error) && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error || remove.error?.message}</p>}
     <div hidden={view !== "attributes"} className="min-h-0 flex-1 overflow-auto p-4">
       <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-5 gap-y-2 text-xs">{Object.entries(item).filter(([key]) => !["raw", "persistentRef"].includes(key)).map(([key, value]) => <div key={key} className="contents"><dt className="text-muted-foreground">{t(fields[key as keyof KeyChainItem] ?? key, key)}</dt><dd className="min-w-0 break-words whitespace-pre-wrap font-mono">{key === "clazz" ? t(`keychain_kind_${String(value)}`, String(value)) : ["creation", "modification"].includes(key) && value ? new Date(value).toLocaleString() : typeof value === "boolean" ? String(value) : String(value ?? "—")}</dd></div>)}</dl>
