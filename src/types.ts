@@ -50,7 +50,7 @@ export interface ServerToClientEvents {
   syslog: (text: string) => void;
   invalid: () => void;
   lifecycle: (
-    event: "inactive" | "active" | "forerground" | "background",
+    event: "inactive" | "active" | "foreground" | "background",
   ) => void;
   hook: (msg: BaseHookMessage) => void;
   flutter: (event: FlutterEvent) => void;

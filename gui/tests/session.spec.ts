@@ -59,3 +59,18 @@ test("leaving a target before ready also closes its connection", async ({ page }
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect.poll(() => sessions.some((s) => s.connected)).toBe(false);
 });
+
+test("lifecycle before ready is retained and switching targets clears it", async ({ page }) => {
+  await expect(page.getByTestId("session-status")).toHaveText("ready");
+  await page.getByRole("link", { name: "Pending target" }).click();
+  await expect(page.getByTestId("session-status")).toHaveText("connecting");
+  await expect.poll(() => sessions.some((s) => s.connected && s.handshake.query.bundle === "pending")).toBe(true);
+  const socket = sessions.find((s) => s.connected && s.handshake.query.bundle === "pending")!;
+  socket.emit("lifecycle", "background");
+  await expect(page.getByTestId("session-activity")).toHaveText("connecting");
+  socket.emit("ready", 43);
+  await expect(page.getByTestId("session-activity")).toHaveText("suspended");
+  await page.getByRole("link", { name: "Second target" }).click();
+  await expect(page.getByTestId("session-reply")).toHaveText("second");
+  await expect(page.getByTestId("session-activity")).toHaveText("ready");
+});

@@ -3,11 +3,11 @@ import { createRoot } from "react-dom/client";
 import { MemoryRouter, Link, Route, Routes, useParams } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import SessionProvider from "../src/components/providers/SessionProvider";
-import { useSession } from "../src/context/SessionContext";
+import { activity, useSession } from "../src/context/SessionContext";
 import { Shell } from "../src/components/layout/Shell";
 
 function Probe() {
-  const { fruity, status, bundle } = useSession();
+  const { fruity, status, lifecycle, bundle } = useSession();
   const [reply, setReply] = useState("");
   useEffect(() => {
     let active = true;
@@ -17,6 +17,7 @@ function Probe() {
     return () => { active = false; };
   }, [fruity]);
   return <>
+    <output data-testid="session-activity">{activity(status, lifecycle)}</output>
     <output data-testid="session-status">{status}</output>
     <output data-testid="session-reply">{reply}</output>
     <span>{bundle}</span>

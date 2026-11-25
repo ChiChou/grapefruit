@@ -867,5 +867,7 @@
   "split_right": "向右拆分",
   "split_down": "向下拆分",
   "documents": "文档",
-  "hex_unsaved": "关闭标签前请提交或放弃字节修改。"
+  "hex_unsaved": "关闭标签前请提交或放弃字节修改。",
+  "suspended": "已挂起",
+  "inactive": "未激活"
 }

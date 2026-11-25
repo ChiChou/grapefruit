@@ -15,6 +15,15 @@ export const Status = {
 
 export type StatusType = (typeof Status)[keyof typeof Status];
 
+export type Lifecycle = Parameters<SessionClientEvents["lifecycle"]>[0];
+
+export function activity(status: StatusType, lifecycle?: Lifecycle) {
+  if (status !== Status.Ready) return status;
+  if (lifecycle === "background") return "suspended";
+  if (lifecycle === "inactive" || lifecycle === "foreground") return "inactive";
+  return status;
+}
+
 export const Platform = {
   Fruity: "fruity",
   Droid: "droid",
@@ -45,6 +54,7 @@ interface SessionContextType {
   /** Typed Android RPC API. Throws if connected to iOS. */
   droid: AsyncDroidRPC | null;
   status: StatusType;
+  lifecycle?: Lifecycle;
   socket: Socket<SessionClientEvents, SessionServerEvents> | null;
   /** Frida major version (16 or 17). Defaults to 17. */
   fridaMajor: number;

@@ -213,6 +213,7 @@ export interface MemoryScanEvent {
 
 export interface SessionClientEvents {
   ready: (pid: number) => void;
+  lifecycle: (event: "inactive" | "active" | "foreground" | "background") => void;
   denied: () => void;
   log: (level: string, text: string) => void;
   syslog: (text: string) => void;

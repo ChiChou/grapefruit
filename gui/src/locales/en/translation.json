@@ -875,5 +875,7 @@
   "split_right": "Split right",
   "split_down": "Split down",
   "documents": "Documents",
-  "hex_unsaved": "Commit or discard the edited bytes before closing this tab."
+  "hex_unsaved": "Commit or discard the edited bytes before closing this tab.",
+  "suspended": "Suspended",
+  "inactive": "Inactive"
 }

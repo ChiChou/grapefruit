@@ -1,14 +1,18 @@
+import { WorkspaceActions } from "./WorkspaceActions";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { useMutation } from "@tanstack/react-query";
 import {
+  Smartphone,
   RefreshCw,
   XCircle,
   Unplug,
   Circle,
   Loader2,
   CircleAlert,
+  Pause,
 } from "lucide-react";
 
 import {
@@ -18,16 +22,25 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { Status, useSession } from "@/context/SessionContext";
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
+import { FruityDevicePanel } from "../panels/FruityDevicePanel";
+import { DroidDevicePanel } from "../panels/DroidDevicePanel";
+
+import { activity, Status, useSession } from "@/context/SessionContext";
 
 export function StatusBar() {
   const { t } = useTranslation();
-  const { status, device, pid, platform } = useSession();
+  const { status, lifecycle, device, pid, platform } = useSession();
   const navigate = useNavigate();
+  const current = activity(status, lifecycle);
+  const [deviceOpen, setDeviceOpen] = useState(false);
+  const [deviceMounted, setDeviceMounted] = useState(false);
   const getStatusClass = () => {
-    switch (status) {
+    switch (current) {
       case Status.Ready:
         return "text-emerald-600 dark:text-emerald-400";
+      case "suspended":
+      case "inactive":
       case Status.Disconnected:
         return "text-orange-600 dark:text-orange-400";
       case Status.Connecting:
@@ -37,9 +50,12 @@ export function StatusBar() {
   };
 
   const getStatusIcon = () => {
-    switch (status) {
+    switch (current) {
       case Status.Ready:
         return <Circle className="h-2.5 w-2.5 fill-current" />;
+      case "suspended":
+      case "inactive":
+        return <Pause className="h-3 w-3" />;
       case Status.Disconnected:
         return <CircleAlert className="h-3.5 w-3.5" />;
       case Status.Connecting:
@@ -92,9 +108,7 @@ export function StatusBar() {
             }
           >
             <span className={getStatusClass()}>{getStatusIcon()}</span>
-            {status === Status.Ready && t("connected")}
-            {status === Status.Connecting && t("connecting")}
-            {status === Status.Disconnected && t("disconnected")}
+            <span aria-live="polite">{t(current === Status.Ready ? "connected" : current)}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem onClick={handleReloadPage}>
@@ -125,8 +139,12 @@ export function StatusBar() {
           </button>
         )}
       </div>
+      <div className="ml-auto mr-3 h-6"><WorkspaceActions /></div>
       <div className="flex items-center gap-3 px-1">
-        {platform && <span>{platform === "fruity" ? "iOS" : "Android"}</span>}
+        {platform && <Popover open={deviceOpen} onOpenChange={(open) => { setDeviceOpen(open); if (open) setDeviceMounted(true); }}>
+          <PopoverTrigger aria-label={t("device_info")} title={t("device_info")} className="flex h-5 items-center gap-1 rounded px-1 hover:bg-muted hover:text-foreground"><Smartphone className="size-3" />{platform === "fruity" ? "iOS" : "Android"}</PopoverTrigger>
+          <PopoverContent keepMounted side="top" align="end" className="max-h-[80vh] w-[380px] overflow-auto p-0"><PopoverTitle className="sr-only">{t("device_info")}</PopoverTitle>{deviceMounted && (platform === "fruity" ? <FruityDevicePanel /> : <DroidDevicePanel />)}</PopoverContent>
+        </Popover>}
         {pid && <span className="tabular-nums">PID {pid}</span>}
       </div>
     </footer>, container,

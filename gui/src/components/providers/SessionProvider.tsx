@@ -7,6 +7,7 @@ import {
   Mode,
   SessionContext,
   type StatusType,
+  type Lifecycle,
   type PlatformType,
   type ModeType,
 } from "@/context/SessionContext";
@@ -36,6 +37,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
   const [processName] = useState(() => mode === Mode.Daemon ? (searchParams.get("name") ?? undefined) : undefined);
 
   const [status, setStatus] = useState<StatusType>(Status.Disconnected);
+  const [lifecycle, setLifecycle] = useState<Lifecycle>();
   const [pid, setPid] = useState<number | undefined>(targetPid);
   const [fridaMajor, setFridaMajor] = useState(17);
   const [crashDetail, setCrashDetail] = useState<CrashDetail | null>(null);
@@ -95,6 +97,9 @@ function SessionProvider({ children }: { children: ReactNode }) {
         setStatus(Status.Ready);
         setPid(newPid);
       })
+      .on("lifecycle", (event) => {
+        if (mode === Mode.App && ["inactive", "active", "foreground", "background"].includes(event)) setLifecycle(event);
+      })
       .on("log", (level: string, message: string) => {
         console.log("agent log", level, message);
       })
@@ -104,6 +109,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       .on("connect", () => {
         console.debug("socket.io connect");
         setStatus(Status.Connecting);
+        setLifecycle(undefined);
       })
       .on("fatal", (detail) => {
         setCrashDetail(detail as CrashDetail);
@@ -111,6 +117,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       .on("disconnect", () => {
         console.debug("socket.io disconnect");
         setStatus(Status.Disconnected);
+        setLifecycle(undefined);
         if (mode === Mode.App) {
           setPid(undefined);
         }
@@ -123,6 +130,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setStatus(socket ? Status.Connecting : Status.Disconnected);
+    setLifecycle(undefined);
     socket?.connect();
     return () => {
       socket?.disconnect();
@@ -140,10 +148,11 @@ function SessionProvider({ children }: { children: ReactNode }) {
       fruity,
       droid,
       status,
+      lifecycle,
       socket,
       fridaMajor,
     }),
-    [platform, mode, device, bundle, pid, identifier, fruity, droid, status, socket, fridaMajor],
+    [platform, mode, device, bundle, pid, identifier, fruity, droid, status, lifecycle, socket, fridaMajor],
   );
 
   // Validate required params
