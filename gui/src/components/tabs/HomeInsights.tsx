@@ -1,9 +1,10 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight } from "lucide-react";
 import { useDock } from "@/context/DockContext";
 import { useFruityQuery, useDroidQuery } from "@/lib/queries";
-import { parse as plist } from "./InfoPlistInsights";
-import { parse as manifest } from "./ManifestInsights";
+import { parse as plist, PermissionRow as PlistPermission } from "./InfoPlistInsights";
+import { parse as manifest, PermissionRow as ManifestPermission } from "./ManifestInsights";
 
 interface Finding {
   id: string;
@@ -43,6 +44,7 @@ function State({ loading, error }: { loading: boolean; error: Error | null }) {
 export function FruityInsights() {
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
+  const [permissions, setPermissions] = useState(false);
   const query = useFruityQuery(["infoPlist"], (api) => api.info.plist());
   const value = query.data?.value;
   const data = value && typeof value === "object" && !Array.isArray(value) ? plist(value, t) : null;
@@ -54,9 +56,10 @@ export function FruityInsights() {
     </div>
     {data ? <>
       <div className="flex flex-wrap gap-4 border-b py-2 text-xs text-muted-foreground">
-        <button type="button" onClick={open} className="hover:text-foreground">{t("home_permissions", { count: data.permissions.length })}</button>
-        <button type="button" onClick={open} className="hover:text-foreground">{t("plist_url_schemes_count", { count: data.urlSchemes.reduce((n, row) => n + row.schemes.length, 0) })}</button>
+        <button type="button" aria-expanded={permissions} onClick={() => setPermissions((open) => !open)} className="hover:text-foreground">{t("home_permissions", { count: data.permissions.length })}</button>
+        <button type="button" onClick={() => openSingletonPanel({ id: "urls", component: "urls", title: t("url_schemes") })} className="hover:text-foreground">{t("plist_url_schemes_count", { count: data.urlSchemes.reduce((n, row) => n + row.schemes.length, 0) })}</button>
       </div>
+      {permissions && <div role="region" aria-label="Declared permissions" className="max-h-80 overflow-auto border-b">{data.permissions.length ? data.permissions.map((perm) => <PlistPermission key={perm.key} perm={perm} />) : <p className="py-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div>}
       <Findings items={data.insights} />
     </> : <State loading={query.isLoading} error={query.error} />}
   </section>;
@@ -65,6 +68,7 @@ export function FruityInsights() {
 export function DroidInsights() {
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
+  const [permissions, setPermissions] = useState(false);
   const query = useDroidQuery(["manifest"], (api) => api.manifest.xml());
   const data = query.data ? manifest(query.data, t) : null;
   const open = () => openSingletonPanel({ id: "droid_manifest_tab", component: "droidManifest", title: "AndroidManifest.xml" });
@@ -74,7 +78,8 @@ export function DroidInsights() {
       <button type="button" onClick={open} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">AndroidManifest.xml<ArrowUpRight className="h-3.5 w-3.5" /></button>
     </div>
     {data ? <>
-      <button type="button" onClick={open} className="py-2 text-xs text-muted-foreground hover:text-foreground">{t("home_permissions", { count: data.permissions.length })}</button>
+      <button type="button" aria-expanded={permissions} onClick={() => setPermissions((open) => !open)} className="py-2 text-xs text-muted-foreground hover:text-foreground">{t("home_permissions", { count: data.permissions.length })}</button>
+      {permissions && <div role="region" aria-label="Declared permissions" className="max-h-80 overflow-auto border-b">{data.permissions.length ? data.permissions.map((perm) => <ManifestPermission key={perm.name} perm={perm} />) : <p className="py-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div>}
       <Findings items={data.insights} />
     </> : <State loading={query.isLoading} error={query.error} />}
   </section>;

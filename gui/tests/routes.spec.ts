@@ -79,7 +79,7 @@ test.beforeEach(async ({ page }) => {
         key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
         key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
         key === "info.processInfo" ? { platform: "darwin", arch: "arm64", pointerSize: 8 } :
-        key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true } } :
+        key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true, NSCameraUsageDescription: "Scan a test code" } } :
         key === "symbol.modules" ? modules :
         key === "classdump.classesForModule" ? Array.from({ length: 12000 }, (_, i) => `UIFixtureClass${String(i).padStart(5, "0")}`) :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
@@ -1006,4 +1006,11 @@ test("bundle findings connect to exact endpoint traffic and registered runtime m
   expect(calls).not.toContain("pins.start");
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.screenshot({ path: info.outputPath("static-runtime-ipad.png") });
+});
+
+ test("Home expands declared permission details without replacing the document", async ({ page }) => {
+  await page.getByRole("button", { name: "Permissions · 1", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Declared permissions" })).toContainText("NSCameraUsageDescription");
+  await expect(page.getByRole("region", { name: "Declared permissions" })).toContainText("Scan a test code");
+  await expect(tab(page, "Info.plist")).toHaveCount(0);
 });

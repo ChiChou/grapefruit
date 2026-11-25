@@ -345,7 +345,7 @@ function InsightCard({ insight }: { insight: Insight }) {
   );
 }
 
-function PermissionRow({ perm }: { perm: PermissionEntry }) {
+export function PermissionRow({ perm }: { perm: PermissionEntry }) {
   const { t } = useTranslation();
   const shortName = perm.name.replace(/^android\.permission\./, "");
   return (

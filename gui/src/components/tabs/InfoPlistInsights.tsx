@@ -377,7 +377,7 @@ function InsightCard({ insight }: { insight: Insight }) {
   );
 }
 
-function PermissionRow({ perm }: { perm: PermissionEntry }) {
+export function PermissionRow({ perm }: { perm: PermissionEntry }) {
   const { t } = useTranslation();
   return (
     <div className="flex items-start gap-3 py-2.5 border-b last:border-b-0">
