@@ -8,6 +8,36 @@ import { client } from "../src/lib/analysis/worker.ts";
 import * as store from "../src/lib/analysis/store.ts";
 import { fetchFile, sessionPath, url } from "../src/lib/analysis/source.ts";
 import type { Source } from "../src/lib/analysis/types.ts";
+import { apply, validate } from "../../agent/src/common/patch.ts";
+import { parse, patches } from "../src/lib/hex-edit.ts";
+
+it("validates bounded byte replacements and preserves the original on conflicts", () => {
+  assert.deepEqual([...parse("aa 00\nFF")], [170, 0, 255]);
+  for (const value of ["f", "0g", "", "0x42"]) assert.throws(() => parse(value));
+  const original = Uint8Array.of(1, 2, 3, 4);
+  const draft = patches(new Map([[3, { before: 4, after: 9 }], [1, { before: 2, after: 8 }], [2, { before: 3, after: 7 }]]));
+  assert.deepEqual(draft, [{ offset: 1, before: [2, 3, 4], after: [8, 7, 9] }]);
+  assert.deepEqual([...apply(original, draft)], [1, 8, 7, 9]);
+  assert.deepEqual([...original], [1, 2, 3, 4]);
+  assert.throws(() => apply(original, [{ offset: 0, before: [1], after: [8] }, { offset: 2, before: [5], after: [6] }]), /changed/);
+  for (const patch of [
+    { offset: -1, before: [1], after: [2] }, { offset: 4, before: [1], after: [2] },
+    { offset: 0, before: [1], after: [2, 3] }, { offset: 0, before: [1], after: [256] },
+  ]) assert.throws(() => validate(4, [patch]));
+  assert.throws(() => validate(4, [draft[0], draft[0]]));
+});
+
+it("commits snapshot bytes transactionally and rejects stale or deleted files", async () => {
+  const saved = await store.save("test.bin", Uint8Array.of(1, 2, 3, 4).buffer, { type: "local" });
+  const patch = [{ offset: 1, before: [2], after: [9] }];
+  const writes = await Promise.allSettled([store.patch(saved.id, 4, patch), store.patch(saved.id, 4, patch)]);
+  assert.equal(writes.filter((write) => write.status === "fulfilled").length, 1);
+  assert.deepEqual([...new Uint8Array((await store.file(saved.id))!.data)], [1, 9, 3, 4]);
+  assert.deepEqual([...new Uint8Array(saved.data)], [1, 2, 3, 4]);
+  await assert.rejects(store.patch(saved.id, 5, patch), /changed/);
+  await store.remove(saved.id);
+  await assert.rejects(store.patch(saved.id, 4, patch), /removed/);
+});
 
 const data = Uint8Array.of(1, 2, 3).buffer;
 it("detects content before filename and offers distinct archive handling", () => {

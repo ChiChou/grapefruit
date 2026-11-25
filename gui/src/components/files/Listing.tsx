@@ -2,7 +2,8 @@ import HexView from "@/components/shared/HexView";
 import { useList } from "@/lib/use-list";
 import { useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import type { Item } from "@/lib/analysis/types";
+import * as store from "@/lib/analysis/store";
+import type { File, Item } from "@/lib/analysis/types";
 import { address } from "@/lib/analysis/model";
 
 export function Listing({ items, selected, onSelect }: { items: Item[]; selected?: string; onSelect(item: Item): void }) {
@@ -20,6 +21,6 @@ export function Listing({ items, selected, onSelect }: { items: Item[]; selected
   </div>;
 }
 
-export function Bytes({ data }: { data: ArrayBuffer }) {
-  return <HexView data={new Uint8Array(data)} />;
+export function Bytes({ file }: { file: File }) {
+  return <HexView data={new Uint8Array(file.data)} onCommit={(patches) => store.patch(file.id, file.data.byteLength, patches)} />;
 }

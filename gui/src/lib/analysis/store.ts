@@ -1,5 +1,6 @@
 import { detect, initial } from "./model.ts";
 import type { File, Metadata, Source, State } from "./types.ts";
+import { apply, type Patch } from "../../../../agent/src/common/patch.ts";
 
 let database: Promise<IDBDatabase> | undefined;
 const events = new EventTarget();
@@ -58,6 +59,28 @@ export async function save(name: string, data: ArrayBuffer, source: Source): Pro
 }
 
 export const file = (id: string) => read<File>("files", id);
+
+export async function patch(id: string, size: number, patches: Patch[]) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("files", "readwrite");
+    const files = tx.objectStore("files");
+    const request = files.get(id);
+    let failure: unknown;
+    request.onsuccess = () => {
+      try {
+        const file = request.result as File | undefined;
+        if (!file || file.data.byteLength !== size) throw new Error("File changed or was removed. Reload before editing again.");
+        const data = apply(new Uint8Array(file.data), patches).buffer;
+        files.put({ ...file, data, kind: detect(file.name, data) });
+      } catch (error) { failure = error; tx.abort(); }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(failure ?? tx.error ?? new Error("Could not save bytes"));
+    tx.onerror = () => reject(tx.error);
+  });
+  changed("files", id);
+}
 export const state = async (id: string): Promise<State> => (await read<State>("state", id)) ?? initial();
 export const saveState = (id: string, value: State) => write("state", value, id);
 

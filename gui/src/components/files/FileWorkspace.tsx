@@ -132,7 +132,7 @@ function Content({ file, state, embedded, onOpen }: { file: File; state: State; 
       </ResizablePanel>
       <ResizableHandle />
       <ResizablePanel minSize="30%">
-        {location.section === "bytes" ? <Bytes data={file.data} /> : error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button></div> : !analysis ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : location.section === "overview" ? <Info info={analysis.info} /> : item ? <Detail key={`${kind}:${location.section}:${item.id}`} file={file} analysis={analysis} item={item} location={location} navigate={navigate} busy={busy} extract={extract} /> : <div className="p-4 text-xs text-muted-foreground">{t(`file_section_${location.section}`)} · {items.length}</div>}
+        {location.section === "bytes" ? <Bytes file={file} /> : error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button></div> : !analysis ? <div className="flex h-full items-center justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : location.section === "overview" ? <Info info={analysis.info} /> : item ? <Detail key={`${kind}:${location.section}:${item.id}`} file={file} analysis={analysis} item={item} location={location} navigate={navigate} busy={busy} extract={extract} /> : <div className="p-4 text-xs text-muted-foreground">{t(`file_section_${location.section}`)} · {items.length}</div>}
       </ResizablePanel>
     </ResizablePanelGroup>
   </div>;
