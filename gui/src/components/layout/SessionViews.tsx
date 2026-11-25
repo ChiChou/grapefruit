@@ -115,9 +115,11 @@ export function SessionDocument({ component, params }: { component: string; para
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
   if (params.workspacePid !== undefined && pid !== undefined && params.workspacePid !== pid) {
+    const tool = component.startsWith("reactNative") ? "react-native" : component === "flutterEngine" ? "flutter" : "modules";
+    const label = tool === "react-native" ? "React Native" : tool === "flutter" ? "Flutter" : t("modules");
     return <div className="flex h-full flex-col items-start justify-center gap-3 p-6 text-sm">
-      <p className="text-muted-foreground">{t("workspace_process_changed")}</p>
-      <Button size="sm" variant="secondary" onClick={() => openSingletonPanel({ id: "modules", component: "modules", title: t("modules") })}>{t("modules")}</Button>
+      <p className="text-muted-foreground">{tool === "modules" ? t("workspace_process_changed") : "The process restarted. Select an instance from the current runtime."}</p>
+      <Button size="sm" variant="secondary" onClick={() => openSingletonPanel({ id: tool, component: tool, title: label })}>{label}</Button>
     </div>;
   }
   const Component = views[component as keyof typeof views];

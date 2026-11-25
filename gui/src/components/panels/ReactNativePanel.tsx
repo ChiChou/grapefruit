@@ -1,3 +1,5 @@
+import { AnalyzeFile } from "@/components/shared/AnalyzeFile";
+import { bundlePath } from "@/lib/runtime-source";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Braces, Code, Download, FileSearch, Info, RefreshCw, Search, Trash2 } from "lucide-react";
@@ -51,6 +53,7 @@ export function ReactNativePanel() {
     title: console ? `Console · ${instance.handle}` : className ?? `React Native · ${instance.handle}`,
     params: { ...instance, module: className },
   });
+  const path = bundlePath(details.data?.bundle);
   const term = search.toLowerCase();
   const modules = (details.data?.modules ?? []).filter((module) => `${module.name} ${module.className}`.toLowerCase().includes(term));
   return <div className="flex h-full min-h-0 flex-col">
@@ -83,12 +86,14 @@ export function ReactNativePanel() {
           <span title={module.initialized === null ? "Unknown initialization" : module.initialized ? "Initialized" : "Not initialized"} className={`size-1.5 shrink-0 rounded-full ${module.initialized ? "bg-emerald-500" : "bg-muted-foreground/40"}`} />
         </>} />}
       </>}
-    </> : <RuntimeList label="Hermes bundles" items={bundles.data?.logs ?? []} row={(bundle, index) => <>
+    </> : <>
+      {path && <div className="border-b p-2"><div className="truncate pb-1 font-mono text-[11px] text-muted-foreground" title={path}>{filename(path)}</div><AnalyzeFile path={path} label="Analyze current bundle" /></div>}
+      <RuntimeList label="Hermes bundles" items={bundles.data?.logs ?? []} row={(bundle, index) => <>
       <button type="button" data-nav-index={index} className="min-w-0 flex-1 text-left" title={bundle.url} onClick={() => openFilePanel({ id: `hermes_analysis_${bundle.id}`, component: "hermesAnalysis", title: `HBC · ${filename(bundle.url)}`, params: { entryId: bundle.id, filename: filename(bundle.url) } })}>
         <span className="flex items-center gap-1 text-xs"><FileSearch className="size-3 shrink-0" /><span className="truncate">{filename(bundle.url)}</span></span><span className="mt-1 block font-mono text-[10px] text-muted-foreground">{bundle.hash.slice(0, 12)} · {(bundle.size / 1024).toFixed(1)} KiB</span>
       </button>
       <Button size="icon-xs" variant="ghost" title="Download" aria-label={`Download ${filename(bundle.url)}`} disabled={action.isPending} onClick={() => action.mutate({ item: bundle, download: true })}><Download /></Button>
       <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label={`Delete ${filename(bundle.url)}`} disabled={action.isPending} />}><Trash2 /></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onClick={() => action.mutate({ item: bundle })}>Delete bundle</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-    </>} />}
+    </>} /></>}
   </div>;
 }

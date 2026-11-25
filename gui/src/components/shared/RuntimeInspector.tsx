@@ -1,3 +1,5 @@
+import { AnalyzeFile } from "./AnalyzeFile";
+import { bundlePath } from "@/lib/runtime-source";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, ExternalLink, RefreshCw } from "lucide-react";
@@ -123,6 +125,7 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
   const { platform } = useSession();
   const [search, setSearch] = useState("");
   const [className, setClassName] = useState(module ?? "");
+  const [methodSearch, setMethodSearch] = useState("");
   const query = usePlatformQuery(
     ["rnInspect", instance.handle, instance.arch],
     (api) => api.rn.inspect(instance.handle, instance.arch),
@@ -132,6 +135,8 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
     (api) => api.rn.methods(className),
     { enabled: !!className },
   );
+  const path = bundlePath(query.data?.bundle);
+  const visibleMethods = (methods.data ?? []).filter((method) => `${method.name} ${method.signature}`.toLowerCase().includes(methodSearch.toLowerCase()));
   const modules = (query.data?.modules ?? []).filter((module) =>
     `${module.name} ${module.className}`
       .toLowerCase()
@@ -158,14 +163,19 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
         />}
       </SnapshotActions>
       <Issues error={query.error} issues={query.data?.issues} />
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 border-b px-3 py-2 text-xs">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-b px-3 py-2 text-xs">
         <dt className="text-muted-foreground">{t("runtime_js_libraries")}</dt>
         <dd className="truncate font-mono">{query.data?.engine ?? "—"}</dd>
+        <dt className="text-muted-foreground">Instance</dt>
+        <dd className="font-mono">{instance.arch} · {instance.handle}</dd>
+        <dt className="text-muted-foreground">Native modules</dt>
+        <dd>{query.data?.modules.length ?? 0} registered · {query.data?.modules.filter((item) => item.initialized).length ?? 0} initialized</dd>
         <dt className="text-muted-foreground">{t("bundle")}</dt>
         <dd className="truncate font-mono" title={query.data?.bundle ?? ""}>
           {query.data?.bundle ?? "—"}
         </dd>
       </dl>
+      {path && <div className="flex min-h-9 shrink-0 items-center border-b px-2"><AnalyzeFile path={path} label="Analyze bundle" /></div>}
       <div className="flex min-h-0 flex-1">
         {!module && <div className="w-[45%] min-w-56 overflow-auto border-r">
           <Table>
@@ -220,17 +230,18 @@ export function ReactInspector({ instance, module }: { instance: RNInstance; mod
               <div className="flex min-h-9 items-center border-b px-3">
                 <ClassLink name={className} />
               </div>
-              <p className="px-3 py-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 border-b px-3 py-1 text-xs text-muted-foreground">
                 {platform === "droid"
                   ? "@ReactMethod"
-                  : t("runtime_native_methods")}
-              </p>
+                  : t("runtime_native_methods")} · {visibleMethods.length}
+                <Input data-search className="ml-auto h-7 max-w-sm text-xs" aria-label="Search native methods" placeholder="Search native methods" value={methodSearch} onChange={(event) => setMethodSearch(event.target.value)} />
+              </div>
               {methods.isFetching ? (
                 <p className="p-3 text-xs">{t("loading")}</p>
               ) : (
                 <Table>
                   <TableBody>
-                    {methods.data?.map((method) => (
+                    {visibleMethods.map((method) => (
                       <TableRow key={method.signature + method.name}>
                         <TableCell className="font-mono text-xs whitespace-normal break-all">
                           <div>{method.name}</div>
@@ -346,6 +357,7 @@ export function FlutterEngines({ data, initial = "" }: { data: FlutterDetails | 
               <TableCell className="font-mono text-xs whitespace-normal break-all">
                 {module.path}
               </TableCell>
+              <TableCell><AnalyzeFile path={module.path} /></TableCell>
             </TableRow>
           ))}
         </TableBody>
