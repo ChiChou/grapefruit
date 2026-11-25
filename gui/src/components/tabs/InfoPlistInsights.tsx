@@ -136,7 +136,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
 const ALL_PERMISSION_KEYS = Object.keys(PERMISSION_LABELS);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function parsePlistInsights(value: Record<string, any>, t: TFunction) {
+export function parse(value: Record<string, any>, t: TFunction) {
   const insights: Insight[] = [];
 
   const ats = value.NSAppTransportSecurity as
@@ -285,6 +285,24 @@ function parsePlistInsights(value: Record<string, any>, t: TFunction) {
     }
   }
 
+  for (const [key, title, severity] of [
+    ["UIFileSharingEnabled", "plist_file_sharing", "medium"],
+    ["LSSupportsOpeningDocumentsInPlace", "plist_documents_in_place", "info"],
+    ["UIApplicationSupportsIndirectInputEvents", "plist_indirect_input", "info"],
+  ] as const) {
+    if (value[key] === true) insights.push({ id: key, severity, title: t(title), description: `${key} = true` });
+  }
+  for (const [key, title] of [
+    ["UIBackgroundModes", "plist_background_modes"],
+    ["LSApplicationQueriesSchemes", "plist_queried_schemes"],
+  ] as const) {
+    const entries = value[key];
+    if (Array.isArray(entries) && entries.length) insights.push({
+      id: key, severity: "info", title: t(title, { count: entries.length }), description: key,
+      list: entries.filter((entry): entry is string => typeof entry === "string"),
+    });
+  }
+
   return { insights, permissions, urlSchemes };
 }
 
@@ -406,8 +424,8 @@ export function InfoPlistInsights({
   setPermsOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const { t } = useTranslation();
-  const { insights, permissions, urlSchemes } = parsePlistInsights(value, t);
-  const [urlsOpen, setUrlsOpen] = useState(false);
+  const { insights, permissions, urlSchemes } = parse(value, t);
+  const [urlsOpen, setUrlsOpen] = useState(true);
 
   const highCount = insights.filter((i) => i.severity === "high").length;
   const mediumCount = insights.filter((i) => i.severity === "medium").length;

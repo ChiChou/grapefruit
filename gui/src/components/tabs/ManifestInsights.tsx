@@ -99,7 +99,7 @@ function normaliseBool(value: string | null): string | null {
   return value;
 }
 
-function parseManifestInsights(
+export function parse(
   xml: string,
   t: TFunction,
 ): {
@@ -386,7 +386,7 @@ function PermissionRow({ perm }: { perm: PermissionEntry }) {
 export function ManifestInsights({ xml }: { xml: string }) {
   const { t } = useTranslation();
   const [permsOpen, setPermsOpen] = useState(false);
-  const { insights, permissions } = parseManifestInsights(xml, t);
+  const { insights, permissions } = parse(xml, t);
 
   const highCount = insights.filter((i) => i.severity === "high").length;
   const mediumCount = insights.filter((i) => i.severity === "medium").length;

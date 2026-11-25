@@ -5,16 +5,13 @@ import Editor from "@monaco-editor/react";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ManifestInsights } from "@/components/tabs/ManifestInsights";
 import { useDroidQuery } from "@/lib/queries";
 
 export function DroidManifestTab() {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const [viewMode, setViewMode] = useState<"xml" | "insight">("xml");
   const [copied, setCopied] = useState(false);
   const {
     data: xml,
@@ -44,44 +41,32 @@ export function DroidManifestTab() {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between p-4 border-b">
-        <Tabs
-          value={viewMode}
-          onValueChange={(v) => setViewMode(v as "xml" | "insight")}
-        >
-          <TabsList variant="line" className="w-auto h-8">
-            <TabsTrigger value="xml" className="px-3">
-              XML
-            </TabsTrigger>
-            <TabsTrigger value="insight" className="px-3">
-              {t("insights")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        {viewMode === "xml" && <div className="flex items-center gap-2">
+      <div className="flex min-h-9 items-center justify-between border-b px-3">
+        <span className="text-xs text-muted-foreground">AndroidManifest.xml</span>
+        <div className="flex items-center gap-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleCopy}
             disabled={!xml}
           >
             {copied ? (
-              <Check className="h-4 w-4 mr-2 text-green-500" />
+              <Check className="size-3.5 text-green-500" />
             ) : (
-              <Copy className="h-4 w-4 mr-2" />
+              <Copy className="size-3.5" />
             )}
             {t("copy")}
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={handleDownload}
             disabled={!xml}
           >
-            <Download className="h-4 w-4 mr-2" />
+            <Download className="size-3.5" />
             {t("download")}
           </Button>
-        </div>}
+        </div>
       </div>
       <div className="flex-1 overflow-hidden">
         {error ? (
@@ -99,13 +84,6 @@ export function DroidManifestTab() {
             <Skeleton className="h-4 w-1/2" />
           </div>
         ) : xml ? (
-          <Tabs
-            value={viewMode}
-            onValueChange={(v) => setViewMode(v as "xml" | "insight")}
-            className="h-full flex flex-col"
-          >
-            <TabsContent value="xml" className="flex-1 m-0 flex flex-col overflow-hidden">
-              <div className="flex-1">
                 <Editor
                   height="100%"
                   language="xml"
@@ -122,12 +100,6 @@ export function DroidManifestTab() {
                     automaticLayout: true,
                   }}
                 />
-              </div>
-            </TabsContent>
-            <TabsContent value="insight" className="flex-1 overflow-hidden m-0">
-              <ManifestInsights xml={xml} />
-            </TabsContent>
-          </Tabs>
         ) : (
           <div className="flex items-center justify-center h-full text-muted-foreground">
             {t("no_content")}
