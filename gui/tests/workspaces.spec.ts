@@ -120,7 +120,7 @@ test("opens a Flutter snapshot with the shared functions, types, strings and byt
   await page.locator('input[type="file"]').setInputFiles(process.env.FLUTTER_FIXTURE!);
   await expect(page.getByRole("button", { name: /^Functions/ })).toBeVisible();
   await page.getByRole("button", { name: /^Functions/ }).click();
-  await page.locator("button[title][aria-pressed]").first().click();
+  await page.locator("button[data-nav-index]").first().click();
   await expect(page.locator("pre")).toContainText(/0x[\da-f]+/);
   await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^Types/ }).click();
@@ -262,4 +262,40 @@ test("native files retain renaming, opcode bytes, minimap and split graph contro
   await expect(page.locator("pre:visible")).toContainText("answer");
   await expect(page.locator("pre:visible")).toContainText("b82a000000");
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
+});
+
+test("Flutter metadata exposes fields, methods, complete reference inventory and component evidence", async ({ page }, info) => {
+  const values = {
+    H: { dart_version: "3.4", hash: "fixture" },
+    f: [{ addr: 4096, name: "run", signature: "void run()" }],
+    c: [{ ref: 16, name: "Example", library: { name: "package:example/main.dart" }, super: { ref: 24, name: "Base" }, fields: [{ name: "token", type: "String", offset: 8 }], methods: [{ name: "run", signature: "void run()", kind: "regular", entry: 4096 }] }, { ref: 24, name: "Base", fields: [], methods: [] }],
+    z: [{ ref: 32, value: "https://example.test", category: "url" }],
+    x: [{ kind: "field", origin: "object-pool", src: { type: "function", name: "run", addr: 4096 }, dst: { type: "string", ref: 32, name: "https://example.test" } }],
+    S: { complete: false, note: "Fixture inventory is partial", components: [{ name: "example", version: "1.2", type: "package", confidence: 0.9, occurrences: 3, evidence: "package:example/main.dart", source: "string-pool" }] },
+  };
+  await page.route("**/src/lib/r2/worker.ts*", (route) => route.fulfill({ contentType: "application/javascript", body: `const values = ${JSON.stringify(values)}; self.onmessage = ({data}) => { const action = data.command?.match(/-j([A-Za-z]+)/)?.[1]; self.postMessage({id:data.id,ok:true,result:data.type === 'cmd' ? action ? JSON.stringify(values[action] ?? []) : data.command.startsWith('pd ') ? '0x1000: ret' : '' : undefined}); };` }));
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "libapp.so", mimeType: "application/octet-stream", buffer: binary });
+  await page.getByRole("button", { name: /^Types/ }).click();
+  await page.getByRole("button", { name: /0x10 Example$/ }).click();
+  await expect(page.getByRole("cell", { name: "token", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "String", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "void run()", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "run", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^References 1$/ }).click();
+  await page.getByRole("button", { name: /run → https:\/\/example.test/ }).click();
+  await expect(page.getByText("object-pool", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "https://example.test", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "https://example.test", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: /^Components 1$/ }).click();
+  await expect(page.getByRole("table", { name: "Components", exact: true }).getByRole("cell", { name: "0.9", exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: "Search...", exact: true }).fill("string-pool");
+  await page.getByRole("button", { name: /^example package/ }).click();
+  await expect(page.getByRole("tabpanel", { name: "example", exact: true }).getByText("Fixture inventory is partial", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "example", exact: true }).getByText("0.9", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "example", exact: true }).getByText("string-pool", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: info.outputPath("flutter-components-ipad.png") });
+  await page.getByRole("tab", { name: "Example", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("flutter-class-ipad.png") });
 });

@@ -19,7 +19,7 @@ export const key = (location: Location) => `${location.section}:${location.item 
 export function documents(state: State): Location[] {
   const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map((item) => [key(item), item]));
   const current = state.history[state.cursor];
-  if (current && (current.item !== undefined || current.section === "bytes")) tabs.set(key(current), current);
+  if (current && (current.item !== undefined || current.section === "bytes" || current.section === "components")) tabs.set(key(current), current);
   return [...tabs.values()];
 }
 

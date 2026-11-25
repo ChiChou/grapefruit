@@ -70,10 +70,13 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
       const functions = data.functions.map((f): Item => ({ id: address(f.addr), name: f.name, address: f.addr, detail: f.signature }));
       const strings = data.strings.map((s, i): Item => ({ id: String(s.ref ?? i), name: s.value ?? "", address: s.addr ?? s.ref, detail: s.category }));
       return {
-        info: { format: "Flutter AOT", ...data.header, components: data.sbom.components },
+        flutter: data,
+        info: { format: "Flutter AOT", ...data.header, components: data.sbom.components?.length ?? 0, componentInventoryComplete: data.sbom.complete, componentInventoryNote: data.sbom.note },
         lists: {
           functions, strings,
-          types: data.classes.map((c) => ({ id: String(c.ref), name: c.name ?? `class ${c.class_id}`, address: c.ref, detail: JSON.stringify(c, null, 2), members: c.methods?.filter((m) => m.entry !== undefined).map((m) => ({ id: address(m.entry!), name: m.name ?? m.signature ?? "method", address: m.entry })) })),
+          components: (data.sbom.components ?? []).map((entry, i) => ({ id: String(i), name: entry.name, detail: [entry.type, entry.version, entry.confidence, entry.evidence, entry.source].filter((value) => value !== undefined && value !== null).join(" · ") })),
+          xrefs: data.xrefs.map((ref, i) => ({ id: String(i), name: `${ref.src.name ?? ref.src.type} → ${ref.dst.name ?? ref.dst.type}`, detail: `${ref.kind} · ${ref.origin}`, address: ref.src.addr })),
+          types: data.classes.map((c) => ({ id: String(c.ref), name: c.name ?? `class ${c.class_id}`, address: c.ref, detail: [c.library?.name, c.super?.name].filter(Boolean).join(" · "), members: c.methods?.filter((m) => m.entry !== undefined).map((m) => ({ id: address(m.entry!), name: m.name ?? m.signature ?? "method", address: m.entry })) })),
         },
         disassemble: (item) => cmd(`pd 64 @ ${hex(item)}`),
         references: async (item) => data.xrefs.filter((ref) => ref.dst.addr === item.address || ref.dst.ref === item.address).map((ref, i) => ({ id: ref.src.addr !== undefined ? address(ref.src.addr) : String(i), name: ref.src.name ?? ref.src.type, address: ref.src.addr, detail: ref.kind })),

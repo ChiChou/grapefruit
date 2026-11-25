@@ -758,6 +758,8 @@
   "file_sections": "File navigation",
   "file_section_findings": "Findings",
   "file_section_overview": "Overview",
+  "file_section_xrefs": "References",
+  "file_section_components": "Components",
   "file_section_functions": "Functions",
   "file_section_strings": "Strings",
   "file_section_types": "Types",

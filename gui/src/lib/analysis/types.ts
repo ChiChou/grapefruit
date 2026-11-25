@@ -1,6 +1,7 @@
+import type { FlutterAnalysis } from "../flutter-aot";
 import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
-export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings";
+export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components";
 export type Mode = "disassembly" | "decompiled" | "graph" | "split";
 
 export interface Session {
@@ -66,6 +67,7 @@ export interface Graph {
 }
 
 export interface Analysis {
+  flutter?: FlutterAnalysis;
   native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };
   hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
