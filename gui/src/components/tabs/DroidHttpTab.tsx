@@ -479,6 +479,7 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
           <Download className="w-3.5 h-3.5" />
           Export HAR
         </a>
+        <TrafficFilter source={params.source} scope={scope} clear={() => setScope("")} search={search} setSearch={setSearch} />
         <span className="text-xs text-muted-foreground ml-auto">
           {requestList.length} request{requestList.length !== 1 ? "s" : ""}
         </span>
@@ -501,7 +502,6 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
           <Trash2 className="w-4 h-4" />
         </Button>
       </CaptureToolbar>
-      <TrafficFilter source={params.source} scope={scope} clear={() => setScope("")} search={search} setSearch={setSearch} />
 
       <ResizablePanelGroup orientation="vertical" className="flex-1">
         <ResizablePanel
