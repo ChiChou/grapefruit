@@ -62,7 +62,7 @@ test.beforeEach(async ({ page }) => {
         ack(null, { node: { id: args[0], name: args[0], kind: "class", owner: "/Fixture", parent, contracts: args[1] ? ["Protocol"] : [] }, partial: false }); return;
       }
       if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
-      if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
+      if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "elf.symtab", name: ".symtab", addr: "0x0", size: 1024, fileSize: 0, protection: "---" }, { id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
       if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
       if (key === "symbol.links") {
         if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
@@ -1780,6 +1780,7 @@ test("Objective-C ancestry loads exact superclasses without enumerating descenda
 
 test("binary layout separates file and memory extents and reads only on explicit action", async ({ page }, info) => {
   await page.goto(`${base}/modules/layout?path=${encodeURIComponent('/app/Fixture')}`);
+  await expect(page.getByRole("button", { name: "Range .symtab", exact: true })).toHaveCount(0);
   const range = page.getByRole("button", { name: "Range __text", exact: true });
   await range.click();
   await expect(page.getByRole("complementary", { name: "Binary range properties" })).toBeVisible();

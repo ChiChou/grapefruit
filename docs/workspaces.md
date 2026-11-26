@@ -358,5 +358,7 @@ runtime navigation to an invented address.
 These five workflows have browser coverage at 2560 px and 1024 px widths, alongside
 parser, graph-identity and native-lifecycle tests. Live Books checks on iOS covered
 UIButton ancestry and declared methods, Foundation's shared-cache binary layout,
-and cache enumeration (2,710 images across 44 backing files). Android hierarchy
-inspection still needs live-device validation.
+and cache enumeration (2,710 images across 44 backing files). Pixel 4a checks covered
+libart dependency expansion and ELF address stacks; sections with no runtime address
+are excluded from runtime coordinates. Android hierarchy inspection still needs
+live-device validation.
