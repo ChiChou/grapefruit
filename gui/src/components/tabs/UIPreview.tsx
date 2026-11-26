@@ -192,12 +192,13 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
   </div>;
 }
 
-export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, parent }: {
+export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, onOpenEvents, parent }: {
   node: UIDumpNode;
   busy: boolean;
   onApply: (changes: UIChanges) => void;
   onDismiss: () => void;
   onOpenClass: (name: string) => void;
+  onOpenEvents: () => void;
   parent: [number, number];
 }) {
   const { t } = useTranslation();
@@ -236,6 +237,7 @@ export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, parent }
       </div>
       <Button type="button" variant="ghost" size="icon-xs" aria-label={t("dismiss")} aria-keyshortcuts="Escape" title={`${t("dismiss")} (Esc)`} onClick={onDismiss}><X /></Button>
     </header>
+    <Button type="button" variant="ghost" size="sm" className="justify-start rounded-none border-b" disabled={busy} onClick={onOpenEvents}>Event handlers</Button>
     <fieldset disabled={busy} className="space-y-4 p-3 disabled:opacity-60">
       {node.text !== undefined && <section className="space-y-2">
         <label className="flex flex-col gap-2">

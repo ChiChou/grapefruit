@@ -1,3 +1,4 @@
+import { UIEventsTab } from "../tabs/UIEventsTab";
 import { DroidComponentMapTab } from "../tabs/DroidComponentMapTab";
 import type { EvidenceSource } from "../shared/EvidenceSource";
 import { useTranslation } from "react-i18next";
@@ -78,6 +79,7 @@ export const views = {
     binaryCookie: FruityBinaryCookieTab,
     keychain: FruityKeychainTab,
     keychainItem: FruityKeychainItemTab,
+    uiEvents: UIEventsTab,
     uiDump: FruityUIDumpTab,
     memory: MemoryPreviewTab,
     memoryScan: MemoryScanTab,

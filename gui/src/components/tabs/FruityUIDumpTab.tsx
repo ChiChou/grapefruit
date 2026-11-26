@@ -244,7 +244,7 @@ export function FruityUIDumpTab() {
           <ResizablePanel id="properties" defaultSize="25%" minSize="15%">
             <ScrollArea className="h-full">
               {stale && <p className="px-3 pt-2 text-xs text-muted-foreground">{t("ui_selection_stale")}</p>}
-              <UIEditor parent={parent?.bounds[1] ?? data?.bounds[1] ?? selected.bounds[1]} onOpenClass={handleOpenClass} key={selected.id} node={selected} busy={edit.isPending || isFetching || stale}
+              <UIEditor onOpenEvents={() => openFilePanel({ id: `ui_events_${selected.id}`, component: "uiEvents", title: `${selected.clazz} events`, params: { id: selected.id } })} parent={parent?.bounds[1] ?? data?.bounds[1] ?? selected.bounds[1]} onOpenClass={handleOpenClass} key={selected.id} node={selected} busy={edit.isPending || isFetching || stale}
                 onDismiss={() => {
                   const row = inspector.current?.querySelector<HTMLElement>('[data-ui-node][data-selected="true"]') ?? inspector.current?.querySelector<HTMLElement>('[data-ui-node]');
                   row?.focus();

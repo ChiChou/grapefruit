@@ -1,3 +1,4 @@
+import { events } from "@/fruity/lib/control-events.js";
 import ObjC from "frida-objc-bridge";
 import { performOnMainThread } from "@/fruity/lib/dispatch.js";
 import { RefTracker } from "@/fruity/lib/weak.js";
@@ -243,3 +244,65 @@ Script.bindWeak(globalThis, () => {
   refs?.release();
   void dismissHighlight();
 });
+
+export interface Handler {
+  event: string;
+  target?: string;
+  method?: string;
+  address?: string;
+  module?: string;
+  note?: string;
+}
+
+export function handlers(id: string) {
+  return performOnMainThread(() => {
+    if (!refs || !id.startsWith(`ui:${generation}:`)) throw new Error("This UI snapshot is stale. Refresh and select the element again.");
+    const view = refs.get(id);
+    if (!view.window()) throw new Error("This element is detached. Refresh the hierarchy.");
+    const items: Handler[] = [];
+    const issues: string[] = [];
+    let truncated = false;
+    const append = (target: ObjC.Object | null, selector: NativePointer, mask: number, action: ObjC.Object | null = null) => {
+      try {
+        const name = selector.isNull() ? undefined : ObjC.selectorAsString(selector);
+        if (!target && name) target = view.targetForAction_withSender_(selector, view);
+        const method = name ? `${target?.$kind === "class" ? "+" : "-"} ${name}` : undefined;
+        const implementation = target && method ? target[method]?.implementation as NativePointer | undefined : undefined;
+        for (const event of events(mask)) {
+          if (items.length >= 128) { truncated = true; return; }
+          items.push({ event: event.name, target: target?.$className, method, address: implementation?.toString(), module: implementation ? Process.findModuleByAddress(implementation)?.name : undefined,
+            note: action ? `UIAction ${action.identifier?.()?.toString() ?? ""}: block handler is not exposed as a selector` : !target ? "Unresolved responder-chain target" : !implementation ? "Implementation unavailable" : undefined });
+        }
+      } catch (error) { issues.push(String(error)); }
+    };
+    if (view.isKindOfClass_(ObjC.classes.UIControl)) {
+      if (typeof view.enumerateEventHandlers_ === "function") {
+        const block = new ObjC.Block({ retType: "void", argTypes: ["pointer", "pointer", "pointer", Process.pointerSize === 8 ? "uint64" : "uint", "pointer"], implementation(action: NativePointer, target: NativePointer, selector: NativePointer, mask: number, stop: NativePointer) {
+          append(target.isNull() ? null : new ObjC.Object(target), selector, Number(mask), action.isNull() ? null : new ObjC.Object(action));
+          if (truncated) stop.writeU8(1);
+        } });
+        view.enumerateEventHandlers_(block);
+      } else {
+        const targets = view.allTargets().allObjects();
+        const count = Math.min(Number(targets.count()), 128);
+        for (let i = 0; i < count && !truncated; i++) {
+          const object = targets.objectAtIndex_(i);
+          const target = object.isKindOfClass_(ObjC.classes.NSNull) ? null : object;
+          for (const event of events(Number(view.allControlEvents()))) {
+            const actions = view.actionsForTarget_forControlEvent_(target, event.mask);
+            if (!actions) continue;
+            for (let j = 0; j < Math.min(Number(actions.count()), 128) && !truncated; j++) append(target, ObjC.selector(actions.objectAtIndex_(j).toString()), event.mask);
+          }
+        }
+        if (Number(targets.count()) > count) truncated = true;
+      }
+    }
+    const recognizers = view.gestureRecognizers();
+    if (recognizers) for (let i = 0; i < Math.min(Number(recognizers.count()), 32); i++) {
+      const gesture = recognizers.objectAtIndex_(i);
+      items.push({ event: "Gesture", target: gesture.$className, note: "Recognizer registered; target/action enumeration is not public." });
+    }
+    if (recognizers && Number(recognizers.count()) > 32) truncated = true;
+    return { capturedAt: Date.now(), view: view.$className, items, truncated, issues: issues.slice(0, 20) };
+  });
+}
