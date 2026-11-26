@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useCallback, useMemo } from "react";
 import { Copy, Download, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -91,7 +92,7 @@ export function FruityClassDumpTab({
         </Button>
       </div>
       <div className="flex-1 min-h-0">
-        <Editor
+        <Editor loading={<Loading className="h-full" />}
           height="100%"
           language="objective-c"
           value={content}

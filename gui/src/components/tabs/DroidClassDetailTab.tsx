@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ViewProps } from "@/lib/workspace";
@@ -52,7 +53,7 @@ export function DroidClassDetailTab({
     (api) => api.classes.inspect(params.className),
   );
 
-  const { data: classConstants } = useDroidQuery<JavaClassConstants>(
+  const { data: classConstants, error: constantsError } = useDroidQuery<JavaClassConstants>(
     ["javaClassConstants", params.className],
     (api) => api.classes.constants(params.className),
     { enabled: activeTab === "constants" },
@@ -389,7 +390,7 @@ export function DroidClassDetailTab({
                 </div>
               ) : (
                 <div className="text-sm text-muted-foreground py-4 text-center border rounded">
-                  {classConstants ? t("no_results") : t("loading")}
+                  {constantsError ? <p role="alert" className="text-destructive">{constantsError.message}</p> : classConstants ? t("no_results") : <Loading />}
                 </div>
               )}
               {classConstants &&

@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -247,7 +248,7 @@ export function PrivacyTab() {
 
   const agent = platform === Platform.Fruity ? fruity : droid;
 
-  const { entries, selectedId, setSelectedId, clear, clearMutation } =
+  const { entries, selectedId, setSelectedId, clear, clearMutation, isLoading: historyLoading, error: historyError } =
     useLogStream<PrivacyEntry>({
       event: "privacy",
       path: "history/privacy",
@@ -341,6 +342,8 @@ export function PrivacyTab() {
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
           <CaptureToolbar>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
             <CaptureToggle active={isActive} busy={toggleMutation.isPending} disabled={notReady || !agent} onChange={(active) => toggleMutation.mutate(active)} />
 
             {/* Severity filters */}

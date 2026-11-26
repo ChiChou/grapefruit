@@ -47,7 +47,7 @@ export function useLogStream<TEntry extends { id: number }>(
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load history
-  const { data: history } = useQuery<Record<string, unknown[]>>({
+  const { data: history, isLoading, error } = useQuery<Record<string, unknown[]>>({
     queryKey: [event + "History", device, identifier],
     queryFn: async () => {
       const res = await fetch(`${baseUrl}?limit=${limit}`);
@@ -151,5 +151,7 @@ export function useLogStream<TEntry extends { id: number }>(
     selectedEntry,
     clear,
     clearMutation,
+    isLoading,
+    error,
   };
 }

@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useState } from "react";
 import { usePlatformQuery } from "@/lib/queries";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ export function Il2CppLive({
       </SnapshotActions>
       <Issues error={query.error} />
       <div className="min-h-0 flex-1 overflow-auto">
+        {query.isLoading && <LoadingRows />}
         {mode === "values" ? (
           <Table>
             <TableHeader>

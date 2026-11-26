@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -121,7 +122,7 @@ export function PlistView({
           </TabsContent>
           <TabsContent value="text" className="flex-1 m-0">
             {xml ? (
-              <Editor
+              <Editor loading={<Loading className="h-full" />}
                 height="100%"
                 language="xml"
                 value={xml}

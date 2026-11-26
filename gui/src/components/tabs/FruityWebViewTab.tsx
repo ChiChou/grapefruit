@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import Editor, { type Monaco } from "@monaco-editor/react";
@@ -433,7 +434,7 @@ document.title`);
                         </Button>
                       </div>
                       <div className="flex-1 min-h-0 border rounded overflow-hidden">
-                        <Editor
+                        <Editor loading={<Loading className="h-full" />}
                           height="100%"
                           language="javascript"
                           value={jsCode}

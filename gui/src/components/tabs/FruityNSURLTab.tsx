@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { TrafficFilter, type TrafficParams } from "@/components/shared/TrafficFilter";
 import { matches } from "@/lib/analysis/findings";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
@@ -374,7 +375,7 @@ export function FruityNSURLTab({ params = {} }: { params?: TrafficParams } = {})
   }, [socket, status, flushPending]);
 
   // Load historical NSURL records from database
-  const { data: nsurlHistory } = useQuery<{
+  const { data: nsurlHistory, isLoading: historyLoading, error: historyError } = useQuery<{
     requests: (CapturedRequest & { size: string | number })[];
   }>({
     queryKey: ["nsurlHistory", device, identifier],
@@ -426,6 +427,8 @@ export function FruityNSURLTab({ params = {} }: { params?: TrafficParams } = {})
     <div className="flex flex-col h-full">
       {/* Toolbar */}
       <CaptureToolbar>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
         <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={status !== Status.Ready} onChange={handleToggleHook} />
         <a
           href={`/api/history/nsurl/${device}/${identifier}/har`}

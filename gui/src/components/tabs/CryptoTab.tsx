@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import HexView from "@/components/shared/HexView";
 import { usePin } from "@/lib/use-pin";
@@ -284,8 +285,7 @@ export function CryptoTab() {
     selectedId,
     setSelectedId,
     selectedEntry,
-    clear,
-  } = useLogStream<CryptoEntry>({
+    clear, isLoading: historyLoading, error: historyError } = useLogStream<CryptoEntry>({
     event: "crypto",
     path: "history/crypto",
     key: "logs",
@@ -426,6 +426,8 @@ export function CryptoTab() {
     <div className="h-full flex flex-col">
       {/* Header with single toggle + filter */}
       <CaptureToolbar>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
         <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={isDisabled} onChange={handleToggleHook} />
         <Input
           data-search

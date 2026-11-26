@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useState, useEffect, useRef, useMemo } from "react";
 import type { editor as MonacoEditor, Position } from "monaco-editor";
 import Editor, { type OnMount } from "@monaco-editor/react";
@@ -137,7 +138,7 @@ export function NativeHookDialog({ open, onOpenChange, functionName, modulePath,
         </span>
       </div>
       <div className="min-h-[220px]">
-        {prototype ? <div className="h-[220px] border-b" data-testid="prototype-editor"><Editor language="c" value={source} theme={editorTheme} onMount={mount} onChange={(value) => { dirty.current = true; setSource(value ?? ""); }} options={{
+        {prototype ? <div className="h-[220px] border-b" data-testid="prototype-editor"><Editor loading={<Loading className="h-full" />} language="c" value={source} theme={editorTheme} onMount={mount} onChange={(value) => { dirty.current = true; setSource(value ?? ""); }} options={{
           ariaLabel: "C prototype", minimap: { enabled: false }, fontSize: 13, lineNumbers: "on", wordWrap: "on", scrollBeyondLastLine: false,
           automaticLayout: true, padding: { top: 16, bottom: 16 }, folding: false, fixedOverflowWidgets: true, wordBasedSuggestions: "off",
         }} /></div> : <div className="max-h-[360px] overflow-auto px-5 py-3">

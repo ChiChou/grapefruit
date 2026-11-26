@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useMemo, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useTranslation } from "react-i18next";
@@ -35,6 +36,6 @@ export function HexPreviewTab({ params }: IDockviewPanelProps<HexPreviewTabParam
     return { name: path.split("/").pop() ?? path, size, read: (offset, length) => cache.read(offset, length) };
   }, [fs, path, size, device, pid, revision]);
   if (query.error) return <p role="alert" className="p-4 text-xs text-destructive">{query.error.message}</p>;
-  if (!source) return <p className="p-4 text-xs text-muted-foreground">{t("loading")}</p>;
+  if (!source) return <Loading />;
   return <div className="flex h-full flex-col"><div className="flex h-9 shrink-0 items-center gap-2 border-b px-3"><span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{path}</span><Button variant="ghost" size="sm" nativeButton={false} render={<a href={`/api/download/${device}/${pid}?path=${encodeURIComponent(path)}`} download={source.name} />}><Download className="size-3.5" />{t("download")}</Button></div><div className="min-h-0 flex-1"><HexView key={path} source={source} onCommit={writable.data ? async (patches) => { await fs!.patch(path, source.size, patches); setRevision((value) => value + 1); } : undefined} /></div></div>;
 }

@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import Editor, { loader, type OnMount } from "@monaco-editor/react";
 import type { IDockviewPanelProps } from "dockview";
 import {
@@ -317,7 +318,7 @@ export function TextEditorTab({
         {tb("Download", <Download className={ico} />, download, { label: "Download" })}
       </div>
       <div className="flex-1 overflow-hidden">
-        <Editor
+        <Editor loading={<Loading className="h-full" />}
           height="100%"
           language={selectedLanguage}
           defaultValue={content}

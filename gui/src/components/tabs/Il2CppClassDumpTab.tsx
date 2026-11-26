@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useCallback } from "react";
 import type { ViewProps } from "@/lib/workspace";
 import { Copy, Download, Loader2 } from "lucide-react";
@@ -80,7 +81,7 @@ export function Il2CppClassDumpTab(
         </Button>
       </div>
       <div className="flex-1 min-h-0">
-        <Editor
+        <Editor loading={<Loading className="h-full" />}
           height="100%"
           language="csharp"
           value={source}

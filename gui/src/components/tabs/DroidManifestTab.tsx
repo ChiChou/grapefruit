@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Check, Download } from "lucide-react";
@@ -84,7 +85,7 @@ export function DroidManifestTab() {
             <Skeleton className="h-4 w-1/2" />
           </div>
         ) : xml ? (
-                <Editor
+                <Editor loading={<Loading className="h-full" />}
                   height="100%"
                   language="xml"
                   value={xml}

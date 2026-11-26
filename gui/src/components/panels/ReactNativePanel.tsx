@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { AnalyzeFile } from "@/components/shared/AnalyzeFile";
 import { bundlePath } from "@/lib/runtime-source";
 import { useEffect, useState } from "react";
@@ -60,13 +61,13 @@ export function ReactNativePanel() {
     <div className="flex min-h-9 shrink-0 items-center gap-1 border-b pr-1">
     <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="min-w-0 flex-1"><TabsList variant="line" className="h-9 w-full"><TabsTrigger value="instances" className="flex-1">Instances · {instances.data?.length ?? 0}</TabsTrigger><TabsTrigger value="bundles" className="flex-1">Bundles · {bundles.data?.total ?? 0}</TabsTrigger></TabsList></Tabs>
       {tab === "bundles" && <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label="Clear bundles" disabled={!bundles.data?.logs.length || action.isPending} />}><Trash2 /></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onClick={() => action.mutate({})}>Clear all bundles</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
-      <Button size="icon-xs" variant="ghost" title="Reload" aria-label="Reload" data-action="refresh" disabled={instances.isFetching || details.isFetching || bundles.isFetching} onClick={() => { void instances.refetch(); if (selected) void details.refetch(); void bundles.refetch(); }}><RefreshCw /></Button>
+      <Button size="icon-xs" variant="ghost" title="Reload" aria-label="Reload" data-action="refresh" disabled={instances.isFetching || details.isFetching || bundles.isFetching} onClick={() => { void instances.refetch(); if (selected) void details.refetch(); void bundles.refetch(); }}><RefreshCw className={instances.isFetching || details.isFetching || bundles.isFetching ? "animate-spin" : ""} /></Button>
     </div>
 
     <Issues error={instances.error || details.error || bundles.error || action.error} issues={details.data?.issues} />
     {tab === "instances" ? <>
       <div className="max-h-40 shrink-0 overflow-auto border-b">
-        {instances.isLoading && <p role="status" className="p-3 text-xs text-muted-foreground">Loading…</p>}
+        {instances.isPending && <LoadingRows />}
         {instances.data?.map((instance) => <div key={instance.handle} className="flex min-w-0 items-center gap-1 px-2 py-2 hover:bg-muted/40">
           <button className="min-w-0 flex-1 rounded px-1 text-left text-xs aria-pressed:text-primary" type="button" aria-label={`${instance.arch} ${instance.className} ${instance.handle}`} aria-pressed={selected?.handle === instance.handle} onClick={() => setHandle(instance.handle)}>
             <span className="block truncate">{instance.className}</span><span className="mt-1 block font-mono text-[10px] text-muted-foreground">{instance.arch} · {instance.handle}{instance.handle === selected?.handle && details.data?.engine && ` · ${details.data.engine}`}</span>
@@ -77,7 +78,7 @@ export function ReactNativePanel() {
       </div>
       {selected && <>
         <div className="flex shrink-0 items-center gap-2 border-b p-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search native modules" placeholder="Search native modules" value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 pl-7 text-xs" /></div><span className="text-[11px] tabular-nums text-muted-foreground">{modules.length}</span></div>
-        {details.isLoading ? <p role="status" className="p-3 text-xs text-muted-foreground">Loading…</p> : <RuntimeList label="React Native modules" items={modules} row={(module, index) => <>
+        {details.isPending ? <LoadingRows /> : <RuntimeList label="React Native modules" items={modules} row={(module, index) => <>
           <Braces className="size-3.5 shrink-0 text-muted-foreground" />
           <button data-nav-index={index} type="button" aria-label={module.name} className="min-w-0 flex-1 text-left" disabled={!module.className} onClick={() => open(selected, module.className)}>
             <span className="block truncate text-xs">{module.name}</span><span className="mt-1 block truncate font-mono text-[10px] text-muted-foreground">{module.className || "Unresolved class"}</span>
@@ -87,7 +88,7 @@ export function ReactNativePanel() {
       </>}
     </> : <>
       {path && <div className="border-b p-2"><div className="truncate pb-1 font-mono text-[11px] text-muted-foreground" title={path}>{filename(path)}</div><AnalyzeFile path={path} label="Analyze current bundle" /></div>}
-      <RuntimeList label="Hermes bundles" items={bundles.data?.logs ?? []} row={(bundle, index) => <>
+      <RuntimeList loading={bundles.isPending} label="Hermes bundles" items={bundles.data?.logs ?? []} row={(bundle, index) => <>
       <button type="button" data-nav-index={index} className="min-w-0 flex-1 text-left" title={bundle.url} onClick={() => openFilePanel({ id: `hermes_analysis_${bundle.id}`, component: "hermesAnalysis", title: `HBC · ${filename(bundle.url)}`, params: { entryId: bundle.id, filename: filename(bundle.url) } })}>
         <span className="flex items-center gap-1 text-xs"><FileSearch className="size-3 shrink-0" /><span className="truncate">{filename(bundle.url)}</span></span><span className="mt-1 block font-mono text-[10px] text-muted-foreground">{bundle.hash.slice(0, 12)} · {(bundle.size / 1024).toFixed(1)} KiB</span>
       </button>

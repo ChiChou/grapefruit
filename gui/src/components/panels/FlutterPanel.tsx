@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useState } from "react";
 import { Activity, Search } from "lucide-react";
 import { usePlatformQuery } from "@/lib/queries";
@@ -23,7 +24,7 @@ export function FlutterPanel() {
     </div>
     <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1"><div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search className="h-7 pl-7 text-xs" aria-label="Search Flutter" placeholder={tab === "engines" ? "Search engines" : "Search channels"} value={search} onChange={(event) => setSearch(event.target.value)} /></div><SnapshotActions inline name="flutter" value={query.data} busy={query.isFetching} refresh={() => query.refetch()}><Button variant="ghost" size="icon-xs" title="Flutter Traffic" aria-label="Flutter Traffic" onClick={() => traffic()}><Activity /></Button></SnapshotActions></div>
     <Issues error={query.error} issues={query.data?.issues} />
-    {query.isLoading ? <p role="status" className="p-3 text-xs text-muted-foreground">Loading…</p> : tab === "engines" ? <RuntimeList label="Flutter engines" items={engines} row={(engine, index) => <button type="button" data-nav-index={index} aria-label={`${engine.className} ${engine.id}`} className="min-w-0 flex-1 text-left" title={engine.className} onClick={() => openFilePanel({ id: `flutter-engine:${engine.id}`, component: "flutterEngine", title: `Flutter · ${engine.id}`, params: { engine: engine.id } })}>
+    {query.isPending ? <LoadingRows /> : tab === "engines" ? <RuntimeList label="Flutter engines" items={engines} row={(engine, index) => <button type="button" data-nav-index={index} aria-label={`${engine.className} ${engine.id}`} className="min-w-0 flex-1 text-left" title={engine.className} onClick={() => openFilePanel({ id: `flutter-engine:${engine.id}`, component: "flutterEngine", title: `Flutter · ${engine.id}`, params: { engine: engine.id } })}>
       <span className="flex items-center gap-2 text-xs"><span className={`size-1.5 shrink-0 rounded-full ${engine.running ? "bg-emerald-500" : "bg-muted-foreground"}`} /><span className="truncate font-mono">{engine.id}</span><span className="ml-auto text-[10px] text-muted-foreground">{engine.plugins.length} plugins</span></span>
       <span className="mt-1 block truncate text-[11px] text-muted-foreground">{engine.isolate ?? engine.className}</span>
     </button>} /> : <RuntimeList label="Flutter channels" items={channels} row={(channel, index) => <>

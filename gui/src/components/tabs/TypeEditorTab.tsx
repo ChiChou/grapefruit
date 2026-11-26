@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ViewProps } from "@/lib/workspace";
@@ -187,7 +188,7 @@ export function TypeEditorTab(_props: ViewProps) {
               </div>
             )}
             <div className="flex-1">
-              <Editor
+              <Editor loading={<Loading className="h-full" />}
                 height="100%"
                 language="c"
                 theme={theme === "dark" ? "vs-dark" : "light"}

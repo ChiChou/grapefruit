@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Search, Loader2, Download, FolderOpen, FileText, PackageOpen } from "lucide-react";
@@ -97,7 +98,7 @@ function ResourceContent({
       <div className="h-full flex flex-col">
         <ResourceHeader name={name} hexId={hexId} />
         <div className="flex-1 min-h-0">
-          <Editor
+          <Editor loading={<Loading className="h-full" />}
             height="100%"
             language="xml"
             value={value}

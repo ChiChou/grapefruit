@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useEffect, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import Editor from "@monaco-editor/react";
@@ -27,6 +28,6 @@ export function Decompiler({ load, live = false, engine = "Kuna" }: { load: (sig
   return <div className="flex h-full flex-col">
     {live && <p className="border-b px-3 py-2 text-xs text-muted-foreground">Live function snapshot. External data and callee type information may be unavailable.</p>}
     {engine === "DDC" && <p className="border-b px-3 py-2 text-xs text-muted-foreground">Java source for the selected method’s class.</p>}
-    <div className="min-h-0 flex-1"><Editor height="100%" language={engine === "DDC" ? "java" : "c"} theme={theme === "dark" ? "vs-dark" : "light"} value={code} options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, wordWrap: "on" }} /></div>
+    <div className="min-h-0 flex-1"><Editor loading={<Loading className="h-full" />} height="100%" language={engine === "DDC" ? "java" : "c"} theme={theme === "dark" ? "vs-dark" : "light"} value={code} options={{ readOnly: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false, wordWrap: "on" }} /></div>
   </div>;
 }

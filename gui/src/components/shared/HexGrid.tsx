@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import {
   forwardRef,
   useCallback,
@@ -484,7 +485,8 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
             </div>
           </div>
 
-          <div className="hex-viewport" ref={viewportRef}>
+          <div className="hex-viewport" ref={viewportRef} aria-busy={loading}>
+            {loading && !loadError && <Loading className="absolute inset-x-0 top-0 z-10 bg-background/90" />}
             {loadError && (
               <div className="viewer-error" role="alert">
                 {loadError}

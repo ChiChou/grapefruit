@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -104,7 +105,7 @@ export function HttpResponseBodyView({
   if (language) {
     return (
       <div className="border rounded overflow-hidden h-full">
-        <Editor
+        <Editor loading={<Loading className="h-full" />}
           height="100%"
           language={language}
           value={data.text}

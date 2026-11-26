@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { SourceLink, type EvidenceSource } from "@/components/shared/EvidenceSource";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
@@ -178,8 +179,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
     selectedId,
     setSelectedId,
     clear,
-    clearMutation,
-  } = useLogStream<FlutterEntry>({
+    clearMutation, isLoading: historyLoading, error: historyError } = useLogStream<FlutterEntry>({
     event: "flutter",
     path: "history/flutter",
     key: "logs",
@@ -274,6 +274,8 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
           <div className="flex min-h-9 flex-wrap items-center gap-2 px-3 py-1 border-b shrink-0">
+            {historyLoading && <Loading className="p-0" />}
+            {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
             {isActive ? (
               <Button
                 variant="ghost"

@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { FileActions } from "../files/FileActions";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from "@/components/ui/dropdown-menu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -42,7 +43,7 @@ export function HermesTab() {
   const [sortBy, setSortBy] = useState<"id" | "hash">("id");
 
   // Load historical data
-  const { data: history, refetch: refetchHistory } = useQuery<{
+  const { data: history, refetch: refetchHistory, isLoading: historyLoading, error: historyError } = useQuery<{
     logs: HermesEntry[];
     total: number;
   }>({
@@ -158,6 +159,8 @@ export function HermesTab() {
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-4 py-2 border-b">
         <h2 className="text-sm font-semibold">Hermes Capture</h2>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
         <Badge variant="secondary" className="text-xs">
           {entries.length}
         </Badge>

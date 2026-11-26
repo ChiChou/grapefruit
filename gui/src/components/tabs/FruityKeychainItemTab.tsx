@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Download, ExternalLink, KeyRound, Trash2 } from "lucide-react";
@@ -66,6 +67,7 @@ export function FruityKeychainItemTab({ params }: { params: { reference: string;
   const [snapshot, setSnapshot] = useState<KeyChainItem>();
   if (current && current !== snapshot) setSnapshot(current);
   const item = current ?? snapshot;
-  if (!item) return <p role={query.error ? "alert" : undefined} className="p-4 text-xs text-muted-foreground">{query.error?.message ?? t(query.isLoading ? "loading" : "keychain_item_missing")}</p>;
+  if (query.isPending) return <LoadingRows />;
+  if (!item) return <p role={query.error ? "alert" : undefined} className="p-4 text-xs text-muted-foreground">{query.error?.message ?? t("keychain_item_missing")}</p>;
   return <ItemInspector key={params.reference} item={item} missing={!!query.data && !current} />;
 }

@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { AnalyzeFile } from "./AnalyzeFile";
 import { bundlePath } from "@/lib/runtime-source";
 import { useState, type ReactNode } from "react";
@@ -183,6 +184,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
       </dl>
       <div className="flex min-h-0 flex-1">
         {!module && <div className="w-[45%] min-w-56 overflow-auto border-r">
+          {query.isPending && <Loading />}
           <Table>
             <TableHeader>
               <TableRow>
@@ -222,7 +224,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
               ))}
             </TableBody>
           </Table>
-          {!query.isFetching && !modules.length && (
+          {!query.isPending && !query.error && !modules.length && (
             <p className="p-3 text-xs text-muted-foreground">
               {t("runtime_no_modules")}
             </p>
@@ -240,8 +242,8 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
                   : t("runtime_native_methods")} · {visibleMethods.length}</span>
                 <Input data-search className="ml-auto h-7 min-w-24 max-w-sm flex-1 text-xs" aria-label="Search native methods" placeholder="Search native methods" value={methodSearch} onChange={(event) => setMethodSearch(event.target.value)} />
               </div>
-              {methods.isFetching ? (
-                <p className="p-3 text-xs">{t("loading")}</p>
+              {methods.isPending ? (
+                <Loading />
               ) : (
                 <Table>
                   <TableBody>

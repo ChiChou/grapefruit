@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type ColumnDef } from "@tanstack/react-table";
@@ -314,7 +315,7 @@ export function FruityXPCTab() {
   };
 
   // Load persisted history
-  const { data: history } = useQuery<{ logs: XPCHistoryLog[] }>({
+  const { data: history, isLoading: historyLoading, error: historyError } = useQuery<{ logs: XPCHistoryLog[] }>({
     queryKey: ["xpcHistory", device, identifier],
     queryFn: async () => {
       const res = await fetch(
@@ -504,6 +505,8 @@ export function FruityXPCTab() {
     <div className="flex flex-col h-full">
       {/* Toolbar */}
       <CaptureToolbar>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
         <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={notReady} onChange={handleToggleHook} />
         <Input
           value={searchFilter}

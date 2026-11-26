@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useRef, useState, useDeferredValue, useEffect } from "react";
 import {
   Search,
@@ -223,7 +224,7 @@ function AssembliesTab() {
     <Issues error={query.error || index.error} />
     {Object.entries({ ...index.data?.errors, ...errors }).filter(([name]) => !cache[name]).map(([name, error]) => <div key={name} role="alert" className="border-b px-3 py-2 text-xs text-destructive">{name}: {error}<Button variant="ghost" size="xs" onClick={() => void load(name)}>Retry</Button></div>)}
     <div ref={ref} {...keys} role="tree" aria-label="IL2CPP assemblies" className="min-h-0 flex-1 overflow-auto">
-      {query.isLoading ? <p role="status" className="p-3 text-xs text-muted-foreground">Loading…</p> : !entries.length && !index.isFetching ? <p className="p-3 text-xs text-muted-foreground">No results</p> : <div style={{ height: rows.getTotalSize(), position: "relative" }}>
+      {query.isLoading ? <LoadingRows /> : !entries.length && !index.isFetching ? <p className="p-3 text-xs text-muted-foreground">No results</p> : <div style={{ height: rows.getTotalSize(), position: "relative" }}>
         {rows.getVirtualItems().map((row) => {
           const entry = entries[row.index], branch = entry.kind === "assembly", isOpen = expanded.has(entry.assemblyName);
           return <div key={row.key} role="none" className="group absolute left-0 top-0 flex w-full items-center gap-1 border-b border-border/30 px-2 hover:bg-muted/50 focus-within:bg-muted/50" style={{ height: row.size, transform: `translateY(${row.start}px)`, paddingLeft: branch || term ? 8 : 26 }}>

@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -39,7 +40,7 @@ export function FilesPage() {
     </header>
     <div className="min-h-0 flex-1 overflow-auto px-4">
       {error && <p role="alert" className="py-3 text-sm text-destructive">{error.message}</p>}
-      {isLoading && <p className="py-3 text-sm text-muted-foreground">{t("loading")}</p>}
+      {isLoading && <LoadingRows />}
       <Table><TableHeader><TableRow><TableHead>{t("name")}</TableHead><TableHead>{t("file_format")}</TableHead><TableHead>{t("size")}</TableHead><TableHead>{t("file_source")}</TableHead><TableHead>{t("file_fetched")}</TableHead><TableHead /></TableRow></TableHeader>
         <TableBody>{files.filter((file) => `${file.name} ${file.source.path ?? ""}`.toLowerCase().includes(query.toLowerCase())).map((file) => <TableRow key={file.id} className="border-border/40">
           <TableCell><Link to={`/files/${file.id}`} className="font-medium hover:text-primary">{file.name}</Link></TableCell>

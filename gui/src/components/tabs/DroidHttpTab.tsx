@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { TrafficFilter, type TrafficParams } from "@/components/shared/TrafficFilter";
 import { matches } from "@/lib/analysis/findings";
 import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
@@ -417,7 +418,7 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
     };
   }, [socket, status, flushPending]);
 
-  const { data: httpHistory } = useQuery<{
+  const { data: httpHistory, isLoading: historyLoading, error: historyError } = useQuery<{
     requests: (CapturedRequest & { size: string | number })[];
   }>({
     queryKey: ["httpHistory", device, identifier],
@@ -468,6 +469,8 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
   return (
     <div className="flex flex-col h-full">
       <CaptureToolbar>
+        {historyLoading && <Loading className="p-0" />}
+        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
         <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={status !== Status.Ready} onChange={handleToggleHook} />
         <a
           href={`/api/history/http/${device}/${identifier}/har`}

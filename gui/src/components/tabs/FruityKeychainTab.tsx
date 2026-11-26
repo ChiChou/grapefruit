@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, KeyRound, RefreshCw } from "lucide-react";
@@ -53,7 +54,7 @@ export function FruityKeychainTab() {
         <Input data-search aria-label={t("keychain_search")} placeholder={t("keychain_search")} value={search} onChange={(event) => filter(() => setSearch(event.target.value))} className="h-7 min-w-36 flex-1" />
         <select aria-label={t("prot")} value={protection} onChange={(event) => filter(() => setProtection(event.target.value))} className="h-7 max-w-40 truncate bg-transparent text-xs text-muted-foreground"><option value="">{t("keychain_all_protection")}</option>{[...new Set(items.map((item) => item.prot).filter(Boolean))].map((value) => <option key={value} value={value}>{value}</option>)}</select>
         <span className="text-[11px] tabular-nums text-muted-foreground">{filtered.length}/{items.length}</span>
-        <Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={query.isFetching} onClick={() => { if (canLeave(host.current)) void query.refetch(); }}><RefreshCw className="size-3.5" /></Button>
+        <Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={query.isFetching} onClick={() => { if (canLeave(host.current)) void query.refetch(); }}><RefreshCw className={`size-3.5 ${query.isFetching ? "animate-spin" : ""}`} /></Button>
         <label className="flex items-center gap-2 text-xs text-muted-foreground"><Checkbox checked={biometric} onCheckedChange={(value) => filter(() => setBiometric(value))} />{t("require_biometric_id")}</label>
       </div>
     </div>
@@ -65,7 +66,7 @@ export function FruityKeychainTab() {
           <td className="truncate px-3 py-2 text-muted-foreground" title={t(`keychain_kind_${entry.clazz}`, entry.clazz ?? "—")}>{t(`keychain_kind_${entry.clazz}`, entry.clazz ?? "—")}</td>
           <td className="truncate px-3 py-2 text-[11px] text-muted-foreground" title={entry.modification ? new Date(entry.modification).toLocaleString() : undefined}>{entry.modification ? new Date(entry.modification).toLocaleDateString() : "—"}</td>
         </tr>)}</tbody></table>
-        {!filtered.length && <p className="p-4 text-xs text-muted-foreground">{t(query.isLoading ? "loading" : "no_keychain_items")}</p>}
+        {query.isPending ? <LoadingRows /> : !query.error && !filtered.length && <p className="p-4 text-xs text-muted-foreground">{t("no_keychain_items")}</p>}
       </div>
       <div className="min-h-0 min-w-0" data-testid="keychain-inspector">{item ? <ItemInspector key={id(item)} item={item} missing={!!query.data && !current} open={() => open(item)} /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("select_item")}</div>}</div>
     </div>

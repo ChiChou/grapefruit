@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { IDockviewPanelProps } from "dockview";
@@ -270,7 +271,7 @@ export function SQLiteEditorTab({
                 </Button>
               </div>
               <div className="flex-1 min-h-0">
-                <Editor
+                <Editor loading={<Loading className="h-full" />}
                   height="100%"
                   language="sql"
                   value={sqlCode}
@@ -298,7 +299,7 @@ export function SQLiteEditorTab({
           {/* Results */}
           <ResizablePanel defaultSize="70%" minSize="20%">
             <div className="h-full overflow-auto">
-              {queryError ? (
+              {isLoadingTable ? <Loading /> : queryError ? (
                 <div className="p-3 text-sm text-destructive whitespace-pre-wrap font-mono">
                   {queryError}
                 </div>
