@@ -24,7 +24,7 @@ createRoot(document.getElementById("root")!).render(
         <ReplProvider>
           <BrowserRouter>
             <App />
-            <Toaster />
+            <Toaster position="top-right" offset={{ top: 48, right: 16 }} closeButton />
           </BrowserRouter>
         </ReplProvider>
       </ThemeProvider>

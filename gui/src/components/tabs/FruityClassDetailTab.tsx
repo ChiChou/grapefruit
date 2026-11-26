@@ -231,8 +231,8 @@ export function FruityClassDetailTab({
   }
 
   return (
-    <div className="h-full flex flex-col p-4">
-      <div className="mb-2 text-sm">
+    <div className="h-full min-h-0 flex flex-col overflow-hidden">
+      <div className="shrink-0 border-b px-3 py-2 text-sm">
         <div className="flex flex-wrap gap-1 items-center">
           {classInfo.proto.map((cls) => (
             <span key={cls} className="flex items-center">
@@ -247,6 +247,7 @@ export function FruityClassDetailTab({
             </span>
           ))}
           <span className="font-mono font-semibold">{classInfo.name}</span>
+          <Button className="ml-auto" variant="ghost" size="sm" onClick={() => openClassDumpTab(classInfo.name)}><FileCode className="size-3.5" />{t("class_dump")}</Button>
         </div>
         <div
           className="text-xs text-muted-foreground font-mono mt-0.5 truncate"
@@ -256,10 +257,10 @@ export function FruityClassDetailTab({
         </div>
       </div>
 
-      <div className="flex-1 flex gap-4 min-h-0">
+      <div className="flex-1 flex gap-3 min-h-0 overflow-hidden">
         {/* Left: Methods */}
-        <section className="flex-1 flex flex-col min-w-0">
-          <div className="flex shrink-0 flex-wrap items-center gap-2 mb-1 px-2">
+        <section className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1">
             <Checkbox
               checked={
                 displayedMethods.length > 0 &&
@@ -313,11 +314,11 @@ export function FruityClassDetailTab({
                         aria-label={`Select ${method}`}
                       />
                       <div className="min-w-0 flex-1 flex items-center gap-2">
-                        <span className="font-mono text-sm truncate ml-1" title={method}>
+                        <span className="font-mono text-xs truncate ml-1" title={method}>
                           {method}
                         </span>
                         <span
-                          className="font-mono text-muted-foreground truncate text-xs shrink-0"
+                          className="max-w-[35%] font-mono text-muted-foreground truncate text-[11px]"
                           title={types}
                         >
                           {types}
@@ -361,23 +362,16 @@ export function FruityClassDetailTab({
               {t("no_results")}
             </div>
           )}
-          {selectedCount > 0 && <div role="toolbar" aria-label="Selected methods" className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/30 px-2 py-1.5">
-            <span className="mr-auto text-xs text-muted-foreground">{t("selected_count", { count: selectedCount })}</span>
-            <Button size="sm" variant="ghost" disabled={isHooking} onClick={() => setSelectedMethods(new Set())}>Clear selection</Button>
-            <Button size="sm" variant="ghost" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_generate_code")}</Button>
-            <Button size="sm" variant="secondary" disabled={status !== Status.Ready || isHooking} onClick={() => void handleBatchHook()}>{isHooking ? <Loader2 className="size-3.5 animate-spin" /> : <Anchor className="size-3.5" />}{t("hook_add")} ({selectedCount})</Button>
+          {selectedCount > 0 && <div role="toolbar" aria-label="Method actions" className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-t bg-background px-3 py-1">
+            {selectedCount > 0 && <>
+              <span className="text-[11px] tabular-nums text-muted-foreground">{t("selected_count", { count: selectedCount })}</span>
+              <div role="group" aria-label="Selected methods" className="ml-auto flex flex-wrap items-center gap-1">
+                <Button size="sm" variant="ghost" disabled={isHooking} onClick={() => setSelectedMethods(new Set())}>Clear selection</Button>
+                <Button size="sm" variant="ghost" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_generate_code")}</Button>
+                <Button size="sm" variant="secondary" disabled={status !== Status.Ready || isHooking} onClick={() => void handleBatchHook()}>{isHooking ? <Loader2 className="size-3.5 animate-spin" /> : <Anchor className="size-3.5" />}{t("hook_add")} ({selectedCount})</Button>
+              </div>
+            </>}
           </div>}
-          <div className="flex items-center gap-2 px-2 py-1.5 border-t">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => openClassDumpTab(classInfo.name)}
-              className="gap-1.5 h-7"
-            >
-              <FileCode className="h-3.5 w-3.5" />
-              {t("class_dump")}
-            </Button>
-          </div>
         </section>
 
         {/* Right: Protocols & Ivars */}
