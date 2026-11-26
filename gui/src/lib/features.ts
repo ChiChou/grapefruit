@@ -215,6 +215,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
   ],
   "droid:app": [
     pf("component_map", "componentMap", Network, "Component Map", ""),
+    pf("droid_ui_events", "droidUIEvents", Layout, "UI Events", ""),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("apk_browser_tab", "apkBrowser", Package, "apk_browser", "home_apk_browser_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {

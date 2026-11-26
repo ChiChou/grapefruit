@@ -1,3 +1,4 @@
+import * as ui from "./modules/ui.js";
 import * as activities from "./modules/activities.js";
 import * as apk from "./modules/apk.js";
 import * as app from "./modules/app.js";
@@ -30,6 +31,7 @@ import * as syslog from "@/common/syslog.js";
 import * as threads from "@/common/threads.js";
 
 export default {
+  ui,
   activities,
   il2cpp,
   info,

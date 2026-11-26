@@ -81,6 +81,8 @@ test.beforeEach(async ({ page }) => {
         ack(null, null); return;
       }
       if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
+      if (key === "ui.snapshot") { ack(null, { capturedAt: 1000, views: [{ id: "dui:1:0", name: "android.widget.FrameLayout", bounds: [0,0,400,800], visible: true }, { id: "dui:1:1", parent: 0, name: "android.widget.Button", text: "Continue", resource: "fixture:id/continue", bounds: [10,20,100,50], visible: true }], truncated: false, issues: [] }); return; }
+      if (key === "ui.handlers" && String(args[0]).startsWith("dui:")) { ack(null, { items: [{ event: "Click", target: "test.fixture.ClickListener", method: "onClick", argumentTypes: ["android.view.View"], returnType: "void" }], issues: [] }); return; }
       if (key === "sqlite.schema") { ack(null, [{ name: "records", kind: "table", sql: "CREATE TABLE records(id INTEGER PRIMARY KEY, name TEXT, parent INTEGER REFERENCES parents(id))", columns: [{ name: "id", type: "INTEGER", pk: 1 }, { name: "name", type: "TEXT" }, { name: "parent", type: "INTEGER" }], keys: [{ id: 0, table: "parents", from: "parent", to: "id", onDelete: "CASCADE", onUpdate: "NO ACTION" }], indexes: [] }, { name: "parents", kind: "table", sql: "CREATE TABLE parents(id INTEGER PRIMARY KEY)", columns: [{ name: "id", type: "INTEGER", pk: 1 }], keys: [], indexes: [] }]); return; }
       if (key === "sqlite.page") { ack(null, { columns: ["id", "name", "parent"], types: ["INTEGER", "TEXT", "INTEGER"], rows: [[{ kind: "integer", value: "1" }, { kind: "text", value: calls.includes("sqlite.commit") ? "updated" : "original" }, { kind: "integer", value: "2" }]], editable: true, offset: args[2]?.offset ?? 0, more: true, elapsed: 2 }); return; }
       if (key === "sqlite.commit") { ack(null, { updated: 1 }); return; }
@@ -1639,4 +1641,19 @@ test("SQLite workbench stages edits, navigates schema and bounds results", async
   await doc.getByRole("button", { name: "Run selection / statement", exact: true }).click();
   await expect.poll(() => calls.filter((key) => key === "sqlite.execute").length).toBe(1);
   await expect(doc.getByRole("button", { name: "records", exact: true })).toBeVisible();
+});
+
+
+test("Android UI graph reveals listeners and generates hooks only on request", async ({ page }, info) => {
+  await page.goto("/workspace/droid/fixture/app/test.fixture/ui/android");
+  const doc = page.getByTestId("documents");
+  await doc.getByRole("button", { name: "Graph object #1 Button", exact: true }).click();
+  const properties = doc.getByRole("complementary", { name: "Android UI handlers" });
+  await expect(properties).toContainText("fixture:id/continue");
+  await expect(properties).toContainText("test.fixture.ClickListener.onClick");
+  expect(calls).not.toContain("script.evaluate");
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(200); await doc.getByRole("button", { name: "Fit archive graph", exact: true }).click(); await page.screenshot({ path: info.outputPath(`android-ui-${width}.png`) }); }
+  await properties.getByRole("button", { name: "Generate hook", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Scratch Pad", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".monaco-editor .view-lines").last()).toContainText("onClick");
 });

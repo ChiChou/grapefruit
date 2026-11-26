@@ -1,3 +1,4 @@
+import { DroidUIEventsTab } from "../tabs/DroidUIEventsTab";
 import { UIEventsTab } from "../tabs/UIEventsTab";
 import { DroidComponentMapTab } from "../tabs/DroidComponentMapTab";
 import type { EvidenceSource } from "../shared/EvidenceSource";
@@ -94,6 +95,7 @@ export const views = {
     droidHandles: DroidHandlesTab,
     keystore: DroidKeystoreTab,
     componentMap: DroidComponentMapTab,
+    droidUIEvents: DroidUIEventsTab,
     droidManifest: DroidManifestTab,
     droidProviders: DroidProvidersTab,
     xpc: FruityXPCTab,
