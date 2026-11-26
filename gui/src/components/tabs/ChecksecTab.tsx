@@ -1,6 +1,9 @@
-import { useState, useMemo } from "react";
+import { LoadingRows } from "@/components/shared/Loading";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { useList } from "@/lib/use-list";
+import { useState, useMemo, useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, ShieldCheck, ShieldX, ShieldAlert, Save } from "lucide-react";
+import { ShieldCheck, ShieldX, ShieldAlert, Download, RefreshCw, Search } from "lucide-react";
 
 import {
   Table,
@@ -226,170 +229,31 @@ function PieBadge({ value }: { value: boolean | "rel" }) {
   return <BoolBadge value={value} />;
 }
 
-function ELFTable({ rows, filter }: { rows: ELFRow[]; filter: string }) {
-  const filtered = useMemo(() => {
-    const q = filter.toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) || r.path.toLowerCase().includes(q),
-    );
-  }, [rows, filter]);
-
-  return (
-    <div className="overflow-auto flex-1">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Module</TableHead>
-            <TableHead>RELRO</TableHead>
-            <TableHead>NX</TableHead>
-            <TableHead>PIE</TableHead>
-            <TableHead>Canary</TableHead>
-            <TableHead>Stripped</TableHead>
-            <TableHead>Fortify</TableHead>
-            <TableHead>SafeStack</TableHead>
-            <TableHead>CFI</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filtered.map((row) => (
-            <TableRow key={row.path}>
-              <TableCell
-                className="font-mono text-xs max-w-64 truncate"
-                title={row.path}
-              >
-                {row.name}
-              </TableCell>
-              <TableCell>
-                <RelroBadge value={row.relro} />
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.nx} />
-              </TableCell>
-              <TableCell>
-                <PieBadge value={row.pie} />
-              </TableCell>
-              <TableCell>
-                <SymbolBadge value={row.canary} />
-              </TableCell>
-              <TableCell>
-                <BoolBadge
-                  value={row.stripped}
-                  trueLabel="Yes"
-                  falseLabel="No"
-                />
-              </TableCell>
-              <TableCell>
-                <FortifyBadge
-                  fortified={row.fortify.fortified}
-                  fortifiable={row.fortify.fortifiable}
-                />
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.safeStack} />
-              </TableCell>
-              <TableCell>
-                <CfiBadge cfi={row.cfi} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+function Checks({ row }: { row: MachORow | ELFRow }) {
+  const checks: { name: string; value: ReactNode }[] = [
+    { name: "PIE", value: <PieBadge value={row.pie} /> },
+    { name: "NX", value: <BoolBadge value={row.nx} /> },
+    { name: "Canary", value: <SymbolBadge value={row.canary} /> },
+    { name: "Stripped", value: <BoolBadge value={row.stripped} /> },
+    { name: "Fortify", value: <FortifyBadge fortified={row.fortify.fortified} fortifiable={row.fortify.fortifiable} /> },
+  ];
+  if ("isMain" in row) checks.push(
+    { name: "ARC", value: <SymbolBadge value={row.arc} /> },
+    { name: "Code signature", value: <SymbolBadge value={row.codesign} /> },
+    { name: "Encryption", value: <EncryptionBadge value={row.encryption} /> },
+    { name: "PAC", value: <BoolBadge value={row.pac} /> },
+    { name: "Secure malloc", value: <BoolBadge value={row.secureMalloc} /> },
   );
-}
-
-// -- Mach-O Table --
-
-function MachOTable({ rows, filter }: { rows: MachORow[]; filter: string }) {
-  const { t } = useTranslation();
-  const filtered = useMemo(() => {
-    const q = filter.toLowerCase();
-    if (!q) return rows;
-    return rows.filter(
-      (r) =>
-        r.name.toLowerCase().includes(q) || r.path.toLowerCase().includes(q),
-    );
-  }, [rows, filter]);
-
-  return (
-    <div className="overflow-auto flex-1">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Module</TableHead>
-            <TableHead>PIE</TableHead>
-            <TableHead>NX</TableHead>
-            <TableHead>Canary</TableHead>
-            <TableHead>ARC</TableHead>
-            <TableHead>Code Sign</TableHead>
-            <TableHead>Encryption</TableHead>
-            <TableHead>Stripped</TableHead>
-            <TableHead>Fortify</TableHead>
-            <TableHead>PAC</TableHead>
-            <TableHead>Secure Malloc</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filtered.map((row) => (
-            <TableRow key={row.path}>
-              <TableCell
-                className="font-mono text-xs max-w-64 truncate"
-                title={row.path}
-              >
-                <span className="inline-flex items-center gap-2">
-                  <span className="truncate">{row.name}</span>
-                  {row.isMain && (
-                    <Badge variant="secondary" className="shrink-0">
-                      {t("main")}
-                    </Badge>
-                  )}
-                </span>
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.pie} />
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.nx} />
-              </TableCell>
-              <TableCell>
-                <SymbolBadge value={row.canary} />
-              </TableCell>
-              <TableCell>
-                <SymbolBadge value={row.arc} />
-              </TableCell>
-              <TableCell>
-                <SymbolBadge value={row.codesign} />
-              </TableCell>
-              <TableCell>
-                <EncryptionBadge value={row.encryption} />
-              </TableCell>
-              <TableCell>
-                <BoolBadge
-                  value={row.stripped}
-                  trueLabel="Yes"
-                  falseLabel="No"
-                />
-              </TableCell>
-              <TableCell>
-                <FortifyBadge
-                  fortified={row.fortify.fortified}
-                  fortifiable={row.fortify.fortifiable}
-                />
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.pac} />
-              </TableCell>
-              <TableCell>
-                <BoolBadge value={row.secureMalloc} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+  else checks.push(
+    { name: "RELRO", value: <RelroBadge value={row.relro} /> },
+    { name: "SafeStack", value: <BoolBadge value={row.safeStack} /> },
+    { name: "CFI", value: <CfiBadge cfi={row.cfi} /> },
+    { name: "RPATH", value: <span className="text-xs">{row.rpath ? "Present" : "Absent"}</span> },
+    { name: "RUNPATH", value: <span className="text-xs">{row.runpath ? "Present" : "Absent"}</span> },
   );
+  return <dl aria-label="Module checks" className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-5 px-4 py-2">
+    {checks.map(({ name, value }) => <div key={name} className="flex min-h-10 items-center justify-between gap-3 border-b border-border/40 text-xs"><dt className="text-muted-foreground">{name}</dt><dd>{value}</dd></div>)}
+  </dl>;
 }
 
 function EncryptionBadge({ value }: { value: boolean | string }) {
@@ -403,7 +267,6 @@ function EncryptionBadge({ value }: { value: boolean | string }) {
   );
 }
 
-// -- Runtime Security Config Panel (macOS/iOS 26+) --
 
 const SECURITY_CONFIG_FLAGS: {
   key: keyof Omit<SecurityConfig, "raw">;
@@ -450,7 +313,7 @@ function RuntimeSecurityPanel({ data }: { data: SecurityConfig }) {
         </span>
       </h3>
       {!hasAny ? (
-        <div className="text-sm text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           No runtime security flags active for this process.
         </div>
       ) : (
@@ -484,13 +347,12 @@ function RuntimeSecurityPanel({ data }: { data: SecurityConfig }) {
   );
 }
 
-// -- Entitlements Panel --
 
 function EntitlementsPanel({ data }: { data: EntitlementsPlistResult }) {
   const ents = data.value;
   if (!ents || Object.keys(ents).length === 0) {
     return (
-      <div className="text-sm text-muted-foreground p-4">
+      <div className="text-xs text-muted-foreground p-4">
         No entitlements found for main executable.
       </div>
     );
@@ -512,7 +374,7 @@ function EntitlementsPanel({ data }: { data: EntitlementsPlistResult }) {
 
   if (securityEntries.length === 0) {
     return (
-      <div className="text-sm text-muted-foreground">
+      <div className="text-xs text-muted-foreground">
         No hardened process or memory tagging entitlements found.
       </div>
     );
@@ -568,117 +430,58 @@ function EntitlementsPanel({ data }: { data: EntitlementsPlistResult }) {
   );
 }
 
-// -- Main component --
-
 export function ChecksecTab() {
   const { t } = useTranslation();
   const { platform, bundle } = useSession();
   const isFruity = platform === Platform.Fruity;
   const [filter, setFilter] = useState("");
-
-  const fruityResult = useFruityQuery(
-    ["checksec", "all"],
-    (api) => api.checksec.all(),
-    { enabled: isFruity },
-  );
-
-  const droidResult = useDroidQuery(
-    ["checksec", "all"],
-    (api) => api.checksec.all(),
-    { enabled: !isFruity },
-  );
-
-  const entitlementsResult = useFruityQuery(
-    ["entitlements", ""],
-    (api) => api.entitlements.plist(),
-    { enabled: isFruity },
-  );
-
-  const securityConfigResult = useFruityQuery(
-    ["checksec", "securityConfig"],
-    (api) => api.checksec.securityConfig(),
-    { enabled: isFruity },
-  );
-
-  const { data, isLoading } = isFruity ? fruityResult : droidResult;
-
-  const handleDownload = () => {
-    const exportData = isFruity
-      ? {
-          modules: data,
-          entitlements: entitlementsResult.data,
-        }
-      : { modules: data };
-    const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${bundle ?? "checksec"}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const [path, setPath] = useState("");
+  const list = useRef<HTMLDivElement>(null);
+  const fruity = useFruityQuery(["checksec", "all"], (api) => api.checksec.all(), { enabled: isFruity });
+  const droid = useDroidQuery(["checksec", "all"], (api) => api.checksec.all(), { enabled: !isFruity });
+  const query = isFruity ? fruity : droid;
+  const entitlements = useFruityQuery(["entitlements", ""], (api) => api.entitlements.plist(), { enabled: isFruity });
+  const config = useFruityQuery(["checksec", "securityConfig"], (api) => api.checksec.securityConfig(), { enabled: isFruity });
+  const modules = useMemo(() => (query.data ?? []).filter((row) => `${row.name} ${row.path}`.toLowerCase().includes(filter.toLowerCase())), [query.data, filter]);
+  const selected = modules.find((row) => row.path === path) ?? modules.find((row) => "isMain" in row && row.isMain) ?? modules[0];
+  const rows = useVirtualizer({ count: modules.length, getScrollElement: () => list.current, estimateSize: () => 48, overscan: 6 });
+  const keys = useList(list, { count: modules.length, scroll: (index) => rows.scrollToIndex(index) });
+  const busy = query.isFetching || (isFruity && (entitlements.isFetching || config.isFetching));
+  const refresh = () => { void query.refetch(); if (isFruity) { void entitlements.refetch(); void config.refetch(); } };
+  const download = () => {
+    const data = isFruity ? { modules: query.data, entitlements: entitlements.data, securityConfig: config.data } : { modules: query.data };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = `${bundle ?? "checksec"}.json`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-        {t("loading")}
+  return <div className="@container flex h-full min-h-0 flex-col overflow-hidden">
+    <div role="toolbar" className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 py-1">
+      <div className="relative min-w-0 max-w-md flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search mitigations" placeholder={t("modules_search")} value={filter} onChange={(event) => setFilter(event.target.value)} className="h-7 pl-7 text-xs" /></div>
+      <span className="text-[11px] tabular-nums text-muted-foreground">{query.data ? `${modules.length} / ${query.data.length}` : "—"}</span>
+      <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t("reload")} title={t("reload")} disabled={busy} onClick={refresh}><RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("export")} title={t("export")} disabled={!query.data} onClick={download}><Download className="size-3.5" /></Button>
+    </div>
+    {query.error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
+    <div className="flex min-h-0 flex-1 flex-col @[640px]:flex-row">
+      <div ref={list} {...keys} aria-label="Mitigation modules" className="min-h-24 max-h-[35%] shrink-0 overflow-auto border-b @[640px]:h-full @[640px]:max-h-none @[640px]:w-64 @[640px]:border-r @[640px]:border-b-0">
+        {query.isPending ? <LoadingRows /> : !modules.length ? <p className="p-3 text-xs text-muted-foreground">{t("no_results")}</p> : <div style={{ position: "relative", height: rows.getTotalSize() }}>{rows.getVirtualItems().map((entry) => {
+          const row = modules[entry.index];
+          return <button type="button" key={row.path} data-nav-index={entry.index} aria-pressed={selected?.path === row.path} onClick={() => setPath(row.path)} title={row.path} className="absolute inset-x-0 flex flex-col justify-center border-b border-border/30 px-3 text-left hover:bg-muted/40 aria-pressed:bg-accent" style={{ height: entry.size, transform: `translateY(${entry.start}px)` }}>
+            <span className="flex w-full items-center gap-2 text-xs"><span className="truncate font-medium">{row.name}</span>{"isMain" in row && row.isMain && <span className="ml-auto text-[10px] text-muted-foreground">{t("main")}</span>}</span>
+            <span className="w-full truncate font-mono text-[10px] text-muted-foreground">{row.path}</span>
+          </button>;
+        })}</div>}
       </div>
-    );
-  }
-
-  return (
-    <div className="h-full flex flex-col overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0">
-        <Input
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          placeholder={t("search")}
-          className="h-8 max-w-xs"
-        />
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8"
-          onClick={handleDownload}
-          disabled={!data}
-        >
-          <Save className="h-4 w-4 " />
-        </Button>
-        <span className="text-xs text-muted-foreground ml-auto">
-          {(data as unknown[])?.length ?? 0} modules
-        </span>
-      </div>
-
-      <div className="flex-1 overflow-auto">
-        {/* Runtime security config (Apple only, macOS/iOS 26+) */}
-        {isFruity && securityConfigResult.data && (
-          <div className="border-b p-4">
-            <RuntimeSecurityPanel data={securityConfigResult.data} />
-          </div>
-        )}
-
-        {/* Entitlements section (Apple only) */}
-        {isFruity && entitlementsResult.data && (
-          <div className="border-b p-4">
-            <EntitlementsPanel
-              data={
-                entitlementsResult.data as unknown as EntitlementsPlistResult
-              }
-            />
-          </div>
-        )}
-
-        {/* Checksec table */}
-        {isFruity ? (
-          <MachOTable rows={(data as MachORow[]) ?? []} filter={filter} />
-        ) : (
-          <ELFTable rows={(data as ELFRow[]) ?? []} filter={filter} />
-        )}
+      <div role="region" aria-label="Mitigation details" className="min-h-0 min-w-0 flex-1 overflow-auto">
+        {query.isPending ? <LoadingRows rows={8} /> : selected && <>
+          <div className="space-y-1 border-b px-4 py-3"><h2 className="text-sm font-medium">{selected.name}</h2><p className="break-all font-mono text-[11px] text-muted-foreground">{selected.path}</p></div>
+          <Checks row={selected} />
+        </>}
+        {isFruity && <div className="mt-4 space-y-4 border-t p-4">
+          {config.isPending ? <LoadingRows rows={2} /> : config.error ? <p role="alert" className="text-xs text-destructive">{config.error.message}</p> : config.data && <RuntimeSecurityPanel data={config.data} />}
+          {entitlements.isPending ? <LoadingRows rows={2} /> : entitlements.error ? <p role="alert" className="text-xs text-destructive">{entitlements.error.message}</p> : entitlements.data && <EntitlementsPanel data={entitlements.data as unknown as EntitlementsPlistResult} />}
+        </div>}
       </div>
     </div>
-  );
+  </div>;
 }
