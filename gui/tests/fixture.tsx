@@ -19,9 +19,9 @@ export function mount(view: "home" | "plist" | "file" | "source", id = "") {
   document.body.append(host);
   let detected = false;
   const api = {
-    fs: { roots: async () => ({ home: "/home", bundle: "/app/Fixture.app" }) },
+    fs: { roots: async () => ({ home: "/var/mobile/Containers/Data/Application/06BCEA54-4920-47C6-BBA1-72BDDABF3423", bundle: "/private/var/containers/Bundle/Application/7B2D1254-9125-4DF7-97A1-8A48F1113B27/Fixture.app" }) },
     info: {
-      basics: async () => ({ label: "Fixture", semVer: "1.0", version: "42", minOS: "16", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" }),
+      basics: async () => ({ label: "Fixture", semVer: "1.0", version: "42", minOS: "16", languages: ["en", "it", "zh-Hans", "de", "he", "ar", "el", "ja", "uk", "es-419", "pt-PT", "es", "da", "bg", "sk", "kk", "ms", "sv", "en-AU", "cs", "ko", "nb", "hu", "tr", "pl", "fr-CA", "vi", "ru", "en-GB", "fr", "fi", "id", "nl", "th", "pt", "ro", "zh-HK", "hr", "hi", "ca", "zh-TW"], developmentLanguage: "en", main: "/private/var/containers/Bundle/Application/7B2D1254-9125-4DF7-97A1-8A48F1113B27/Fixture.app/Fixture", tmp: "/var/mobile/Containers/Data/Application/06BCEA54-4920-47C6-BBA1-72BDDABF3423/tmp" }),
       processInfo: async () => ({ platform: "darwin", arch: "arm64", pointerSize: 8 }),
       plist: async () => ({ value: { UILaunchScreen: {}, UIFileSharingEnabled: true, UIBackgroundModes: ["audio"], NSCameraUsageDescription: "Scan codes", CFBundleURLTypes: [{ CFBundleURLSchemes: ["fixture"] }] } }),
     },

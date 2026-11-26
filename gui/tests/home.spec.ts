@@ -4,7 +4,7 @@ test("Home centers its welcome content and remains scrollable on an iPad", async
   await page.setViewportSize({ width: 2560, height: 1440 });
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
-  const content = page.getByRole("heading", { name: "test.fixture" }).locator("../..").locator("..");
+  const content = page.getByTestId("home-content");
   await expect(page.getByRole("region", { name: "App summary" })).toContainText("Fixture");
   const geometry = await content.evaluate((element) => {
     const box = element.getBoundingClientRect();
@@ -14,15 +14,41 @@ test("Home centers its welcome content and remains scrollable on an iPad", async
   expect(geometry.x).toBeLessThan(2); expect(geometry.y).toBeLessThan(2);
   await page.screenshot({ path: info.outputPath("home-desktop.png") });
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeInViewport();
+  await expect(page.getByRole("heading", { name: "Fixture" })).toBeInViewport();
   expect(await content.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath("home-ipad.png") });
+});
+
+test("Home trims duplicated navigation and keeps lengthy metadata accessible", async ({ page }) => {
+  await page.goto("/files");
+  await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
+  const home = page.getByTestId("home-content");
+  await expect(home.getByRole("heading", { name: "Fixture", exact: true })).toBeVisible();
+  await expect(home.getByRole("button", { name: "Memory Scanner", exact: true })).toHaveCount(0);
+  await expect(home.getByText("Ready", { exact: true })).toHaveCount(0);
+  const languages = home.getByRole("button", { name: "Languages · 41", exact: true });
+  await languages.click();
+  const popup = page.getByRole("dialog");
+  await expect(popup).toContainText("German");
+  await expect(popup).toContainText("Development language: en");
+  await page.keyboard.press("Escape");
+  await expect(languages).toBeFocused();
+  for (const width of [2560, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const paths = home.getByRole("region", { name: "Directories", exact: true });
+    const rows = await paths.locator("dd").evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    expect(Math.max(...rows)).toBeLessThanOrEqual(25);
+    const link = paths.getByRole("button", { name: /^\/var\/mobile\/Containers\/Data\/Application\/.*3423$/ });
+    await expect(link).toHaveAttribute("title", /06BCEA54-4920-47C6-BBA1-72BDDABF3423$/);
+    await link.click();
+    await expect(page.locator("output")).toHaveText("files");
+  }
 });
 
 test("Home exposes findings and runtime tools only after detection", async ({ page }) => {
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fixture" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Insights" })).toContainText("File sharing enabled");
   await expect(page.getByRole("button", { name: "Permissions · 1" })).toBeVisible();
   await page.getByText("Background modes · 1", { exact: true }).click();
