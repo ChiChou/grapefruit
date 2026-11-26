@@ -77,8 +77,22 @@ export interface Il2CppRuntimeInfo {
   gc: Il2CppGCStats;
 }
 
+let initialized = false;
+
+export function configure(version: string) {
+  if (!/^(?:\d{4}|6000)\.\d+\.\d+[abfp]\d+$/.test(version))
+    throw new Error("Enter a Unity version such as 6000.3.5f2");
+  if (initialized)
+    throw new Error("Reconnect before changing the Unity version");
+  Il2Cpp.$config.unityVersion = version;
+}
+
 function withIl2Cpp<T>(block: () => T): Promise<T> {
-  return Il2Cpp.perform(block);
+  return Il2Cpp.perform(() => {
+    const result = block();
+    initialized = true;
+    return result;
+  });
 }
 
 function findImage(assemblyName: string): Il2Cpp.Image {

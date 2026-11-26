@@ -8,6 +8,13 @@ const hooks = registerHooks({ resolve(specifier, context, next) {
 const api = await import("../src/common/il2cpp.ts");
 hooks.deregister();
 
+test("Unity version override validates input before runtime initialization", () => {
+  Object.assign(globalThis, { Il2Cpp: { $config: {} } });
+  assert.throws(() => api.configure("latest"), /Unity version/);
+  api.configure("6000.3.5f2");
+  assert.equal((globalThis as any).Il2Cpp.$config.unityVersion, "6000.3.5f2");
+});
+
 test("IL2CPP snapshots are bounded and freed on errors; every call enters the runtime", async () => {
   let entries = 0, freed = 0, fail = false;
   const klass = { isAssignableFrom: () => { if (fail) throw new Error("stale"); return true; }, fields: [
@@ -32,4 +39,5 @@ test("IL2CPP snapshots are bounded and freed on errors; every call enters the ru
   assert.match(values[1].error!, /Thread-local/);
   assert.doesNotThrow(() => JSON.stringify(values));
   assert.equal(entries, 3);
+  assert.throws(() => api.configure("6000.3.5f2"), /Reconnect/);
 });

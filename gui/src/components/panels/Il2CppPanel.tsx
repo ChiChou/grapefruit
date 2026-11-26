@@ -40,11 +40,21 @@ function formatBytes(s: string): string {
 }
 
 export function Il2CppPanel() {
+  const { platform, fruity, droid } = useSession();
+  const api = platform === Platform.Droid ? droid : fruity;
+  const [version, setVersion] = useState("");
+  const [configuring, setConfiguring] = useState(false);
+  const [configError, setConfigError] = useState<Error | null>(null);
   const { data: il2cppAvailable, isLoading: checkingAvailable } =
     usePlatformQuery(
       ["il2cpp", "available"],
       (api) => api.il2cpp.available(),
     );
+  const runtime = usePlatformQuery(
+    ["il2cpp", "info"],
+    (api) => api.il2cpp.info(),
+    { enabled: il2cppAvailable === true, retry: false },
+  );
 
   if (checkingAvailable) {
     return (
@@ -67,6 +77,40 @@ export function Il2CppPanel() {
       </div>
     );
   }
+
+  if (runtime.error) {
+    return (
+      <form className="space-y-3 p-3" onSubmit={async (event) => {
+        event.preventDefault();
+        if (!api || configuring) return;
+        setConfiguring(true);
+        setConfigError(null);
+        try {
+          await api.il2cpp.configure(version.trim());
+          await runtime.refetch();
+        } catch (error) {
+          setConfigError(error instanceof Error ? error : new Error(String(error)));
+        } finally { setConfiguring(false); }
+      }}>
+        <Issues error={runtime.error} />
+        {runtime.error.message.includes("Unity version") && <>
+          <label className="block text-xs" htmlFor="unity-version">Unity version</label>
+          <div className="flex gap-2">
+            <Input id="unity-version" placeholder="6000.3.5f2" value={version}
+              onChange={(event) => setVersion(event.target.value)} disabled={configuring} />
+            <Button type="submit" size="sm" disabled={configuring || !version.trim()}>
+              {configuring ? <Spinner /> : "Apply"}
+            </Button>
+          </div>
+          <Issues error={configError} />
+        </>}
+        <Button type="button" size="sm" variant="ghost" disabled={runtime.isFetching || configuring}
+          onClick={() => runtime.refetch()}>Retry</Button>
+      </form>
+    );
+  }
+
+  if (!runtime.data) return <LoadingRows />;
 
   return (
     <Tabs defaultValue="assemblies" className="h-full min-h-0 gap-0">
