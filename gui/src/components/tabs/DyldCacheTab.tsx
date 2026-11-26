@@ -3,7 +3,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loading, LoadingRows } from '@/components/shared/Loading';
-import { AddressBands } from '@/components/shared/AddressBands';
+import { AddressStack } from '@/components/shared/AddressStack';
 import { useFruityQuery } from '@/lib/queries';
 import { useCache } from '@/lib/dyld';
 import { useDock } from '@/context/DockContext';
@@ -40,7 +40,7 @@ export function DyldCacheTab({ params }: ViewProps<{ path?: string }>) {
         {path && <div className="space-y-2 border-b p-3 text-xs"><h2 className="break-all font-mono">{path}</h2><div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">{!active ? 'Not present in this catalog' : active.loaded === undefined ? 'Load state unavailable' : active.loaded ? 'Loaded in this process' : 'Cached, not loaded in this process'}</span>{active?.loaded && <><Button size="xs" variant="ghost" onClick={() => open('binaryLayout', 'Layout')}>Binary layout</Button><Button size="xs" variant="ghost" onClick={() => open('moduleExported', 'Exports')}>Exports</Button><Button size="xs" variant="ghost" onClick={() => open('moduleGraph', 'Dependencies')}>Dependencies</Button></>}</div></div>}
         {detail.error && path && <p role="alert" className="p-3 text-xs text-destructive">{detail.error.message} <Button size="xs" variant="ghost" disabled={detail.isFetching} onClick={() => void detail.refetch()}>Retry image</Button></p>}
         {path && detail.data?.issues.map((issue, i) => <p role="alert" key={i} className="px-3 py-1 text-xs text-destructive">{issue}</p>)}
-        <div className="min-h-40 flex-1">{path && detail.isPending ? <Loading /> : <AddressBands key={path || 'mappings'} items={bands} selected={mapping} select={setMapping} />}</div>
+        <div className="min-h-40 flex-1">{path && detail.isPending ? <Loading /> : <AddressStack key={path || 'mappings'} items={bands} selected={mapping} select={setMapping} />}</div>
         {range && <div className="flex shrink-0 flex-wrap items-center gap-3 border-t px-3 py-2 text-xs"><span className="font-mono">{range.name} ({range.start})</span><span>{bytes(range.size)}</span><span>{range.protection}</span><Button size="xs" variant="secondary" disabled={!range.protection.includes('r')} onClick={() => openFilePanel({ id: `memory_${range.start}`, component: 'memory', title: range.name, params: { address: range.start, size: Math.min(2048, range.size), workspacePid: pid } })}>Read bytes</Button></div>}
         {active && <form className="flex min-h-10 shrink-0 items-center gap-2 border-t px-3 py-1" onSubmit={(e) => { e.preventDefault(); setAsked(true); if (term === symbolFilter && symbols.error) void symbols.refetch(); else setTerm(symbolFilter); }}><Input aria-label="Cache symbol filter" placeholder="Local symbol filter" className="h-7 max-w-xs text-xs" value={symbolFilter} onChange={(e) => setSymbolFilter(e.target.value)} /><Button size="xs" variant="ghost" disabled={symbols.isFetching || (asked && term === symbolFilter && !symbols.error)} type="submit">{symbols.error ? "Retry local symbols" : "Load local symbols"}</Button></form>}
         {symbols.error && active && <p role="alert" className="p-3 text-xs text-destructive">{symbols.error.message}</p>}

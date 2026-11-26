@@ -3,7 +3,7 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loading } from '@/components/shared/Loading';
-import { AddressBands, type Band } from '@/components/shared/AddressBands';
+import { AddressStack, type Band } from '@/components/shared/AddressStack';
 import { usePlatformQuery } from '@/lib/queries';
 import { useDock } from '@/context/DockContext';
 import { useSession } from '@/context/SessionContext';
@@ -33,7 +33,7 @@ export function BinaryLayoutTab({ params }: ViewProps<{ path: string }>) {
     {query.data?.partial && <p role="status" className="p-2 text-xs">Section limit reached; this capture is partial.</p>}
     {mode === 'file' && <p className="border-b px-3 py-1 text-xs text-muted-foreground">File-backed bytes only. Shared-cache offsets may refer to cache files rather than a standalone image.</p>}
     {query.isPending ? <Loading /> : <div className="flex min-h-0 flex-1 flex-col @[1000px]:flex-row">
-      <div className="min-h-48 min-w-0 flex-1">{items.length ? <AddressBands key={`${mode}:${layer}:${query.data?.capturedAt}`} items={items} selected={selected} select={select} points={points.map((point) => ({ ...point, address: mode === "runtime" ? point.address : active?.offset ? `0x${(BigInt(active.offset) + BigInt(point.address) - BigInt(active.address)).toString(16)}` : "0x0" }))} /> : <p className="p-3 text-xs text-muted-foreground">No ranges for this view</p>}</div>
+      <div className="min-h-48 min-w-0 flex-1">{items.length ? <AddressStack key={`${mode}:${layer}:${query.data?.capturedAt}`} items={items} selected={selected} select={select} points={points.map((point) => ({ ...point, address: mode === "runtime" ? point.address : active?.offset ? `0x${(BigInt(active.offset) + BigInt(point.address) - BigInt(active.address)).toString(16)}` : "0x0" }))} /> : <p className="p-3 text-xs text-muted-foreground">No ranges for this view</p>}</div>
       {active && <aside aria-label="Binary range properties" className="flex min-h-0 max-h-[50%] flex-col border-t @[1000px]:max-h-none @[1000px]:w-96 @[1000px]:border-l @[1000px]:border-t-0">
         <div className="space-y-2 border-b p-3 text-xs"><div className="flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate font-mono">{active.name}</h2><Button size="xs" variant="ghost" onClick={() => select('')}>Close</Button></div><dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1"><dt>Address</dt><dd className="font-mono">{active.address}</dd><dt>File offset</dt><dd className="font-mono">{active.offset ?? 'Not backed / unavailable'}</dd><dt>Mapped</dt><dd>{bytes(active.size)}</dd><dt>File-backed</dt><dd>{bytes(active.fileSize)}</dd><dt>Access</dt><dd>{active.protection}</dd></dl>
           <div className="flex flex-wrap gap-1"><Button size="xs" variant="secondary" disabled={!active.protection.includes('r')} onClick={() => openFilePanel({ id: `memory_${active.address}`, component: 'memory', title: active.name, params: { address: active.address, size: Math.min(active.size, 2048), workspacePid: pid } })}>Read bytes</Button><Button size="xs" variant="ghost" disabled={symbols.isFetching || active.size <= 0} onClick={() => void symbols.refetch()}>Load symbols</Button></div>

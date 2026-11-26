@@ -1751,8 +1751,14 @@ test("class hierarchy keeps ancestry, optional protocols and implementation navi
 
 test("binary layout separates file and memory extents and reads only on explicit action", async ({ page }, info) => {
   await page.goto(`${base}/modules/layout?path=${encodeURIComponent('/app/Fixture')}`);
-  await page.getByRole("button", { name: "Range __text", exact: true }).click();
+  const range = page.getByRole("button", { name: "Range __text", exact: true });
+  await range.click();
   await expect(page.getByRole("complementary", { name: "Binary range properties" })).toBeVisible();
+  const initialHeight = (await range.boundingBox())!.height;
+  await page.getByRole("button", { name: "Zoom address stack in", exact: true }).click();
+  await expect.poll(async () => (await range.boundingBox())!.height).toBeGreaterThan(initialHeight);
+  await page.getByRole("button", { name: "Reset address zoom to 100%", exact: true }).click();
+  await expect(page.getByLabel("Address gap 0x2000 to 0x3000", { exact: true })).toBeVisible();
   expect(calls).not.toContain("symbol.points"); expect(calls).not.toContain("memory.dump");
   await page.getByLabel("Address coordinates").selectOption("file");
   await expect(page.getByRole("button", { name: "Range __bss", exact: true })).toHaveCount(0);

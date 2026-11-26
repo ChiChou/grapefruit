@@ -4,7 +4,7 @@ import { RefreshCw, Search, X, Binary } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LoadingRows } from "@/components/shared/Loading";
-import { AddressBands } from "@/components/shared/AddressBands";
+import { AddressStack } from "@/components/shared/AddressStack";
 import { RegionMap } from "@/components/shared/RegionMap";
 import { Status, useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
@@ -71,7 +71,7 @@ export function MemoryRegionsTab() {
       {code.error && <p role="alert" className="py-2 text-destructive">{code.error.message}</p>}
       {code.isFetching && <p role="status" className="py-2 text-muted-foreground">Loading section and hook metadata…</p>}
       {code.data && <div className="mt-2 space-y-2 border-t pt-2" aria-label="Code region details"><div className="flex flex-wrap items-center gap-2"><span>{code.data.module?.name ?? "Outside known images"}</span><time className="text-muted-foreground">{new Date(code.data.capturedAt).toLocaleTimeString()}</time>{code.data.module && <Button size="xs" variant="ghost" onClick={() => openFilePanel({ id: `binaryLayout:${code.data!.module!.path}`, component: "binaryLayout", title: `${code.data!.module!.name}: Layout`, params: { path: code.data!.module!.path, workspacePid: pid } })}>Binary layout</Button>}<span className="text-muted-foreground">{code.data.hooks.length} active native export hooks</span></div>
-        {code.data.sections.length > 0 && <div className="h-48"><AddressBands items={code.data.sections.map((s, i) => ({ id: String(i), name: s.name, start: s.address, size: s.size, protection: code.data!.protection }))} select={(id) => { const section = code.data!.sections[Number(id)]; openFilePanel({ id: `disassembly_${section.address}`, component: "disassembly", title: section.name, params: { address: section.address, name: section.name, workspacePid: pid } }); }} points={code.data.hooks.filter((h) => h.address).map((h) => ({ name: h.name, address: h.address! }))} /></div>}
+        {code.data.sections.length > 0 && <div className="h-48"><AddressStack items={code.data.sections.map((s, i) => ({ id: String(i), name: s.name, start: s.address, size: s.size, protection: code.data!.protection }))} select={(id) => { const section = code.data!.sections[Number(id)]; openFilePanel({ id: `disassembly_${section.address}`, component: "disassembly", title: section.name, params: { address: section.address, name: section.name, workspacePid: pid } }); }} points={code.data.hooks.filter((h) => h.address).map((h) => ({ name: h.name, address: h.address! }))} /></div>}
         {!code.data.sections.length && <p className="text-muted-foreground">No section metadata for this mapping.</p>}
         {code.data.hooks.map((hook, i) => <button key={i} className="mr-3 font-mono hover:text-primary" onClick={() => openFilePanel({ id: `disassembly_${hook.address}`, component: "disassembly", title: hook.name, params: { address: hook.address, name: hook.name, workspacePid: pid } })}>{hook.name} ({hook.address})</button>)}
         {(code.data.partial || code.data.hooksPartial) && <p role="status">Metadata limits reached; this view is partial.</p>}
