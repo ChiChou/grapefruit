@@ -57,6 +57,7 @@ npm run build
 | `npm run dev`                | Backend only with file watching (`--watch`)   |
 | `npm run start`              | Start backend without watch                   |
 | `npm test`                   | Run tests with the Node.js test runner        |
+| `npm run test:unity`         | Download, sign, and smoke-test Decantra in iOS Simulator |
 | `npm run test:coverage`      | Run tests with LCOV coverage output           |
 | `npm run test:coverage:text` | Run tests with text coverage summary          |
 | `npm run build:r2-wasm`      | Build pinned radare2 WASM with r2hermes and r2flutter |
@@ -162,6 +163,36 @@ Test files live in `src/tests/`:
 - `ws.test.ts` — Socket.IO session tests
 
 Coverage output goes to `coverage/lcov.info`.
+
+### Unity Simulator smoke test
+
+On Apple Silicon macOS with full Xcode selected via `xcode-select`, an ARM64
+Node.js runtime, and an installed iOS Simulator runtime:
+
+```sh
+# Use the single booted iOS Simulator
+npm run test:unity
+
+# Or choose an available Simulator (boots it if necessary)
+xcrun simctl list devices available
+npm run test:unity -- --device SIMULATOR_UDID --seconds 30
+```
+
+The script downloads [Decantra 1.5.3](https://github.com/chrisgleissner/decantra/releases/tag/1.5.3),
+checks its pinned SHA-256, and caches the IPA in `.cache/decantra/`. Each run
+extracts a fresh copy, changes the app and Unity framework's Mach-O platform to
+`IOSSIMULATOR`, updates their plists, and ad-hoc signs both with the system
+`codesign`. This compatibility patch was smoke-tested on iOS 27.0 Simulator;
+it is not a Unity rebuild for Simulator and may fail on other runtimes.
+
+Launch and cold relaunch must each survive the observation period (15 seconds
+by default) and emit Unity engine and runtime UI startup markers. A failure
+returns a nonzero exit code. Screenshots, logs, the signed `.app`, and
+`result.json` are saved in a unique `.cache/decantra/run-*` directory. Screenshots
+are evidence for manual inspection; the script does not assert visual correctness
+or exercise gameplay. It leaves the app installed and running and preserves
+existing app data. This opt-in test is separate from `npm test` and needs no
+Frida server or Apple signing identity.
 
 ## Development Tips
 
