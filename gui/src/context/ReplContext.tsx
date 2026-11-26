@@ -8,6 +8,7 @@ export function ReplProvider({ children }: { children: React.ReactNode }) {
     () => localStorage.getItem(STORAGE_KEY) ?? "",
   );
   const [dirty, setDirty] = useState(false);
+  const [focusRequest, setFocusRequest] = useState(0);
 
   const setContent = useCallback((value: string) => {
     setContentState(value);
@@ -29,11 +30,12 @@ export function ReplProvider({ children }: { children: React.ReactNode }) {
       return next;
     });
     setDirty(true);
+    setFocusRequest((value) => value + 1);
     window.dispatchEvent(new CustomEvent("repl:content-added"));
   }, []);
 
   return (
-    <ReplContext.Provider value={{ content, setContent, appendCode, save, dirty }}>
+    <ReplContext.Provider value={{ content, setContent, appendCode, save, dirty, focusRequest }}>
       {children}
     </ReplContext.Provider>
   );

@@ -6,6 +6,7 @@ export interface ReplContextType {
   appendCode: (code: string) => void;
   save: () => void;
   dirty: boolean;
+  focusRequest: number;
 }
 
 const defaultContext: ReplContextType = {
@@ -14,6 +15,7 @@ const defaultContext: ReplContextType = {
   appendCode: () => {},
   save: () => {},
   dirty: false,
+  focusRequest: 0,
 };
 
 export const ReplContext = createContext<ReplContextType>(defaultContext);

@@ -1,3 +1,4 @@
+import { Loading } from "@/components/shared/Loading";
 import { useState, useCallback, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -70,7 +71,7 @@ let nextId = 0;
 export function CodeScratchPadTab() {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const { content, setContent, save, dirty } = useRepl();
+  const { content, setContent, save, dirty, focusRequest } = useRepl();
   const { socket } = useSession();
   const [copied, setCopied] = useState(false);
   const [entries, setEntries] = useState<EvalEntry[]>([]);
@@ -145,10 +146,39 @@ export function CodeScratchPadTab() {
     [dts],
   );
 
+  const host = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const requested = useRef(focusRequest);
+  requested.current = focusRequest;
+  const focused = useRef(0);
+  const focusEditor = useCallback(() => {
+    const editor = editorRef.current;
+    if (!editor || requested.current === focused.current || !host.current?.getBoundingClientRect().height) return;
+    const model = editor.getModel();
+    if (!model) return;
+    editor.layout();
+    const position = model.getFullModelRange().getEndPosition();
+    editor.setPosition(position);
+    editor.revealPositionInCenterIfOutsideViewport(position);
+    editor.focus();
+    focused.current = requested.current;
+  }, []);
+  useEffect(() => {
+    const frame = requestAnimationFrame(focusEditor);
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest, content, focusEditor]);
+  useEffect(() => {
+    const observer = new ResizeObserver(focusEditor);
+    if (host.current) observer.observe(host.current);
+    return () => observer.disconnect();
+  }, [focusEditor]);
+
   const monacoRef = useRef<Parameters<OnMount>[1] | null>(null);
 
   const handleEditorMount = useCallback<OnMount>((editor, monaco) => {
     monacoRef.current = monaco;
+    editorRef.current = editor;
+    requestAnimationFrame(focusEditor);
 
     editor.addAction({
       id: "save",
@@ -156,7 +186,7 @@ export function CodeScratchPadTab() {
       keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
       run: () => saveRef.current(),
     });
-  }, []);
+  }, [focusEditor]);
 
   const handleDownload = useCallback(() => {
     const blob = new Blob([content], { type: "text/javascript" });
@@ -183,7 +213,7 @@ export function CodeScratchPadTab() {
   const running = entries.some((e) => e.status === "loading");
 
   return (
-    <div className="h-full flex flex-col">
+    <div ref={host} className="h-full flex flex-col">
       <div className="flex items-center justify-between px-3 py-1.5 border-b bg-muted/30">
         <div className="flex items-center gap-1">
           <Button
@@ -253,7 +283,7 @@ export function CodeScratchPadTab() {
                 <span>{t("loading")}...</span>
               </div>
             ) : (
-              <Editor
+              <Editor loading={<Loading className="h-full" />}
                 height="100%"
                 language="javascript"
                 value={content}
@@ -262,6 +292,7 @@ export function CodeScratchPadTab() {
                 onMount={handleEditorMount}
                 theme={theme === "dark" ? "vs-dark" : "light"}
                 options={{
+                  ariaLabel: "Code scratch pad",
                   minimap: { enabled: false },
                   scrollBeyondLastLine: false,
                   wordWrap: "on",

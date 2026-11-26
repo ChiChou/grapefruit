@@ -129,6 +129,11 @@ function WorkspaceContent() {
     window.addEventListener("keydown", keydown);
     return () => window.removeEventListener("keydown", keydown);
   }, []);
+  useEffect(() => {
+    const reveal = () => setBottomPanelVisible(true);
+    window.addEventListener("repl:content-added", reveal);
+    return () => window.removeEventListener("repl:content-added", reveal);
+  }, []);
   const reset = useCallback(() => {
     if (!dock) return;
     for (const panel of dock.panels) {
