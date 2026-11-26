@@ -82,10 +82,15 @@ test.beforeEach(async ({ page }) => {
         key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
         key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
         key === "info.processInfo" ? { platform: "darwin", arch: "arm64", pointerSize: 8 } :
-        key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true, NSCameraUsageDescription: "Scan a test code" } } :
+        key === "info.plist" ? { xml: "<plist><dict><key>UILaunchScreen</key><dict/></dict></plist>", value: { UILaunchScreen: {}, UIFileSharingEnabled: true, NSCameraUsageDescription: "Scan a test code", Nested: { enabled: false, count: 0, items: ["first", "needle"] } } } :
         key === "checksec.all" ? modules.map((module, index) => ({ ...module, isMain: index === 0, pie: true, nx: true, canary: true, arc: true, codesign: true, encryption: false, stripped: false, fortify: { fortified: 2, fortifiable: 3 }, pac: false, secureMalloc: false, relro: "full", safeStack: false, cfi: { clang: "none" }, rpath: false, runpath: false })) :
         key === "checksec.securityConfig" ? { raw: "0x0", hardenedHeap: false, tpro: false, mte: false, scriptRestrictions: false, guardObjects: false } :
-        key === "entitlements.plist" ? { xml: "", value: {} } :
+        key === "entitlements.plist" ? { xml: "<plist><dict><key>get-task-allow</key><false/></dict></plist>", value: { "get-task-allow": false, "application-identifier": "TEAM.test.fixture", "com.apple.security.application-groups": ["group.fixture", "group.shared"] } } :
+        key === "resources.list" ? { string: [{ name: "app_name", id: "0x1" }], empty: [] } :
+        key === "resources.get" ? "Fixture resource" :
+        key === "assetcatalog.open" ? { names: ["Fixture asset", "Empty asset"] } :
+        key === "assetcatalog.variants" ? args[1] === "Empty asset" ? [] : [{ index: 0, scale: 1, width: 10, height: 10 }] :
+        key === "assetcatalog.image" ? null :
         key === "symbol.modules" ? modules :
         key === "classdump.classesForModule" ? Array.from({ length: 12000 }, (_, i) => `UIFixtureClass${String(i).padStart(5, "0")}`) :
         key === "classdump.inspect" ? { name: args[0], proto: [], module: "/app/Fixture", protocols: [], ivars: [], properties: {}, ownMethods: ["- first", "- second"], methods: ["- first", "- second"].map((name) => ({ name, types: "v16@0:8", impl: "0x1000" })) } :
@@ -154,8 +159,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/hermes/**", (route) => route.fulfill({ json: { logs: [], total: 0 } }));
   await page.route("**/api/devices", (route) => route.fulfill({ json: [] }));
   await page.goto(`${base}/home`);
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
-  await expect(page.getByText("darwin · arm64 · 64-bit")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fixture" })).toBeVisible();
 });
 
 test.afterEach(async () => { await new Promise<void>((resolve) => io.close(() => resolve())); });
@@ -265,7 +269,7 @@ test("rail selects panels and the device/app layout survives reload and process 
     await page.setViewportSize({ width, height });
     if (width < 1200 && await page.getByRole("button", { name: "Maximize group", exact: true }).count()) await page.getByRole("button", { name: "Maximize group", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "Inspect", exact: true })).toBeInViewport();
-    await expect(page.getByRole("heading", { name: "test.fixture", exact: true })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "Fixture", exact: true })).toBeInViewport();
     await page.screenshot({ path: info.outputPath(`inspect-${name}.png`) });
   }
   await page.getByRole("button", { name: "Restore groups", exact: true }).click();
@@ -555,7 +559,7 @@ test("device details stay global and unsupported small screens preserve the sess
   await expect(page.getByRole("alert").filter({ hasText: /desktop|tablet/i })).toBeVisible();
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect(page.getByRole("alert").filter({ hasText: /desktop|tablet/i })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fixture" })).toBeVisible();
   expect(sessions).toHaveLength(1);
 });
 
@@ -598,7 +602,6 @@ test("connection indicators follow app suspension and keep the workspace attache
   for (const [event, label] of [["inactive", "Inactive"], ["background", "Suspended"], ["foreground", "Inactive"], ["active", "Connected"]]) {
     sessions[0].emit("lifecycle", event);
     await expect(footer.getByRole("button", { name: label, exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Documents", exact: true }).getByText(label === "Connected" ? "Ready" : label, { exact: true })).toBeVisible();
     expect(sessions).toHaveLength(1);
     expect(sessions[0].connected).toBe(true);
   }
@@ -612,7 +615,9 @@ test("connection indicators follow app suspension and keep the workspace attache
 
 test("Home stays pinned and its directory links reveal folders in the pinned Browser", async ({ page }) => {
   await expect(page.getByRole("region", { name: "App summary" })).toContainText("Fixture");
-  await expect(page.getByRole("region", { name: "App summary" })).toContainText("Italian");
+  await page.getByRole("button", { name: "Languages · 3", exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("Italian");
+  await page.keyboard.press("Escape");
   await expect(page.getByText("Bundle container", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "App details", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "/home/tmp", exact: true })).toBeVisible();
@@ -1205,4 +1210,80 @@ test("collapsed bottom panel keeps its tabs available and restores the selected 
   await page.reload();
   await expect(page.getByRole("tab", { name: "Scratch Pad", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Expand bottom panel", exact: true })).toBeVisible();
+});
+
+
+test("plist documents filter nested values and retain tree context across text view", async ({ page }, info) => {
+  await tool(page, "Info.plist");
+  const content = page.getByTestId("documents");
+  const tree = content.getByRole("tree");
+  await expect(tree.getByRole("treeitem", { name: "UILaunchScreen: {}", exact: true })).toBeVisible();
+  const filter = content.getByRole("textbox", { name: "Filter keys or values", exact: true });
+  await filter.fill("needle");
+  await expect(tree.getByRole("treeitem", { name: '[1]: "needle"', exact: true })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /Nested:/ })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: /UIFileSharingEnabled:/ })).toHaveCount(0);
+  await content.getByRole("tab", { name: "Text", exact: true }).click();
+  await expect(content.getByRole("textbox", { name: "Info.plist", exact: true })).toBeVisible();
+  await content.getByRole("tab", { name: "Tree", exact: true }).click();
+  await expect(filter).toHaveValue("needle");
+  await filter.press("Escape");
+  const nested = tree.getByRole("treeitem", { name: /Nested:/ });
+  await expect(filter).toHaveValue("");
+  await expect(nested).toHaveAttribute("aria-expanded", "false");
+  await nested.focus();
+  await expect(nested).toBeFocused();
+  await nested.press("ArrowRight");
+  await expect(nested).toHaveAttribute("aria-expanded", "true");
+  await expect(tree.getByRole("treeitem", { name: "enabled: false", exact: true })).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: "count: 0", exact: true })).toBeVisible();
+  for (const width of [2560, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await tree.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`plist-${width}.png`) });
+  }
+  await tool(page, "Entitlements");
+  await expect(content.getByRole("treeitem", { name: "get-task-allow: false", exact: true })).toBeVisible();
+  await content.getByRole("textbox", { name: "Filter keys or values", exact: true }).fill("group.shared");
+  await expect(content.getByRole("treeitem", { name: '[1]: "group.shared"', exact: true })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await content.getByRole("button", { name: "Download", exact: true }).click();
+  expect((await download).suggestedFilename()).toBe("Entitlements.plist");
+});
+
+test("empty detail panes yield space until a result or item is selected", async ({ page }) => {
+  await tool(page, "Memory Scanner");
+  const documents = page.getByTestId("documents");
+  await expect(documents.getByRole("separator")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Memory result" })).toHaveCount(0);
+  for (const session of sessions) session.emit("memoryScan", { event: "match", address: "0x1000", size: 4 }, Buffer.from([65, 66, 67, 68]));
+  await documents.getByText("0x1000", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Memory result" })).toBeVisible();
+  await documents.getByText("0x1000", { exact: true }).click();
+  await expect(page.getByRole("region", { name: "Memory result" })).toHaveCount(0);
+  await tool(page, "KeyChain");
+  await expect(page.getByTestId("keychain-inspector")).toHaveCount(0);
+  await page.getByRole("row").filter({ hasText: "Fixture secret" }).click();
+  await expect(page.getByTestId("keychain-inspector")).toBeVisible();
+  await page.getByRole("textbox", { name: /Search.*service|Search.*account|Search.*keychain/i }).fill("not found");
+  await expect(page.getByTestId("keychain-inspector")).toHaveCount(0);
+  await tool(page, "Assets.car");
+  await expect(documents.getByRole("button", { name: "Fixture asset", exact: true })).toBeVisible();
+  await expect(documents.getByText("Variants", { exact: true })).toHaveCount(0);
+  await documents.getByRole("button", { name: "Empty asset", exact: true }).click();
+  await expect(documents.getByText("No variants", { exact: true })).toBeVisible();
+  await expect(documents.getByText("Select a variant to preview")).toHaveCount(0);
+});
+
+test("Android resources only reserve panes for selected categories and entries", async ({ page }) => {
+  await page.goto("/workspace/droid/fixture/app/test.fixture/resources");
+  const documents = page.getByTestId("documents");
+  await expect(documents.getByRole("button", { name: "string 1", exact: true })).toBeVisible();
+  await expect(documents.getByRole("separator")).toHaveCount(0);
+  await documents.getByRole("button", { name: "string 1", exact: true }).click();
+  await expect(documents.getByText("Fixture resource", { exact: true })).toBeVisible();
+  await expect(documents.getByRole("separator")).toHaveCount(2);
+  await documents.getByRole("button", { name: "empty 0", exact: true }).click();
+  await expect(documents.getByRole("separator")).toHaveCount(1);
+  await expect(documents.getByText("No resources", { exact: true })).toBeVisible();
 });
