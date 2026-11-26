@@ -90,6 +90,8 @@ test.beforeEach(async ({ page }) => {
           return { ...node(0, "UIWindow", 0, [node(1, "UIView", 0, [node(2, "UIButton", 0)]), node(3, "UILabel", 150)]), frame: [[0, 0], [320, 640]], bounds: [[0, 0], [320, 640]], screenshot: image };
         })() :
         key === "info.urls" ? [{ name: "Account", role: "Editor", schemes: ["fixture", "fixture-auth"] }, { name: "Support", role: "Viewer", schemes: ["fixture-support"] }] :
+        key === "activities.list" ? [{ name: "test.fixture.LinkActivity", exported: true, permission: "test.permission.OPEN", targetActivity: null }] :
+        key === "services.list" || key === "receivers.list" || key === "provider.list" ? [] :
         key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
         key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
         key === "info.processInfo" ? { platform: "darwin", arch: "arm64", pointerSize: 8 } :
@@ -1544,4 +1546,40 @@ test("Core Data model diagrams expose semantic relationships and the original ar
   await expect(page.getByRole("region", { name: "Archive object", exact: true }).getByRole("heading", { name: "#3 · NSEntityDescription", exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Model", exact: true }).click();
   await expect(properties.getByRole("heading", { name: "Item", exact: true })).toBeVisible();
+});
+
+
+test("Android component map preserves intent filter groups and prepares explicit actions", async ({ page }, info) => {
+  await page.goto("/workspace/droid/fixture/app/test.fixture/components/map");
+  const properties = page.getByRole("complementary", { name: "Entry point properties" });
+  await expect(properties).toContainText("test.fixture.LinkActivity");
+  await expect(properties).toContainText("PackageManager + manifest declarations");
+  await expect(properties).toContainText("test.permission.OPEN");
+  for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: info.outputPath(`components-${width}.png`) }); }
+  expect(calls).not.toContain("activities.start");
+  await properties.getByRole("button", { name: "declares Filter 1", exact: true }).click();
+  await expect(properties).toContainText("Intent filter");
+  await properties.getByRole("button", { name: "Prepare intent", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".monaco-editor")).toBeVisible();
+  await expect(dialog.locator(".view-lines")).toContainText("test.fixture.LinkActivity");
+  expect(calls).not.toContain("activities.start");
+  await dialog.getByRole("button", { name: "Dispatch intent", exact: true }).click();
+  await expect.poll(() => requests.filter((request) => request.key === "activities.start").map((request) => request.args)).toEqual([[{ component: "test.fixture.LinkActivity", action: "android.intent.action.VIEW", categories: ["android.intent.category.BROWSABLE"] }]]);
+  await expect(dialog.getByRole("status")).toContainText("Intent dispatched");
+});
+
+test("component maps normalize names, retain unknown exposure and reject invalid intent drafts", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { parse, intent } = await import("/src/lib/component-map.ts");
+    const map = parse('<manifest package="test.app"><application permission="test.permission.DEFAULT"><activity name=".Main"/><activity-alias name="Alias" targetActivity=".Main"/><provider name=".Data" authorities="test.data"/></application></manifest>', []);
+    let errors = 0;
+    for (const value of ['[]', '{"unknown":true}', '{"extras":{"n":1.5}}', '{"categories":"VIEW"}', '{"flags":9999999999}']) try { intent(value); } catch { errors++; }
+    return { entries: map.entries, graph: map.graph, errors };
+  });
+  expect(result.entries[0].name).toBe("test.app.Main");
+  expect(result.entries[0].details.Exported).toBe("Unknown");
+  expect(result.entries[0].component?.permission).toBe("test.permission.DEFAULT");
+  expect(result.graph.nodes[1].fields.some((field) => field.name === "alias target" && field.target === 0)).toBe(true);
+  expect(result.errors).toBe(5);
 });

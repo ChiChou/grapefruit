@@ -1,3 +1,4 @@
+import { DroidComponentMapTab } from "../tabs/DroidComponentMapTab";
 import type { EvidenceSource } from "../shared/EvidenceSource";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/context/SessionContext";
@@ -90,6 +91,7 @@ export const views = {
     jni: JNITab,
     droidHandles: DroidHandlesTab,
     keystore: DroidKeystoreTab,
+    componentMap: DroidComponentMapTab,
     droidManifest: DroidManifestTab,
     droidProviders: DroidProvidersTab,
     xpc: FruityXPCTab,

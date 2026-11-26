@@ -104,6 +104,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("react-native", SiReact, "React Native"),
   ],
   "droid:app": [
+
     rf("home", Info, "home"),
     rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
@@ -213,6 +214,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
     ),
   ],
   "droid:app": [
+    pf("component_map", "componentMap", Network, "Component Map", ""),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("apk_browser_tab", "apkBrowser", Package, "apk_browser", "home_apk_browser_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {

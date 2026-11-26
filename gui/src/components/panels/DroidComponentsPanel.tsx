@@ -1,3 +1,5 @@
+import { useDock } from "@/context/DockContext";
+import { Button } from "@/components/ui/button";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Play, Radio, Search, ShieldCheck, Globe } from "lucide-react";
@@ -30,6 +32,7 @@ function shortName(fullName: string): string {
 
 export function DroidComponentsPanel() {
   const { t } = useTranslation();
+  const { openSingletonPanel } = useDock();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("activities");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -127,6 +130,7 @@ export function DroidComponentsPanel() {
 
   return (
     <div className="h-full flex flex-col">
+      <Button variant="ghost" size="sm" className="justify-start rounded-none border-b" onClick={() => openSingletonPanel({ id: "component_map", component: "componentMap", title: "Component Map" })}>Component Map</Button>
       <div className="px-3 pt-2 pb-3 space-y-3">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

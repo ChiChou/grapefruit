@@ -5,7 +5,7 @@ export function control(name: "hooks" | "location" | "threads" | "device") {
 }
 
 export const routes: Record<string, string> = {
-  home: "home", timeline: "timeline",
+  home: "home", componentMap: "components/map", timeline: "timeline",
   handles: "handles", droidHandles: "handles/android",
   infoPlist: "info-plist", entitlements: "entitlements",
   moduleImports: "modules/imports", moduleSections: "modules/sections", moduleClasses: "modules/classes", moduleSymbols: "modules/symbols", moduleExported: "modules/exports",
