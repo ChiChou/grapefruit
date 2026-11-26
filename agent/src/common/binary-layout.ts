@@ -60,7 +60,10 @@ export function segments(data: ArrayBuffer, base: string): Segment[] {
     }
     p += size;
   }
-  const header = result.find((s) => BigInt(s.offset) === BigInt(0) && s.fileSize > 0);
+  const cached = (v.getUint32(24, true) & 0x80000000) !== 0;
+  const header = cached
+    ? result.find((s) => s.name === '__TEXT' && s.fileSize >= end)
+    : result.find((s) => BigInt(s.offset) === BigInt(0) && s.fileSize >= end);
   if (!header) throw new Error('No Mach-O header mapping');
   const slide = BigInt(base) - BigInt(header.address);
   return result.filter((s) => s.name !== '__PAGEZERO' && s.size > 0).map((s) => ({ ...s, address: hex(BigInt(s.address) + slide) }));
