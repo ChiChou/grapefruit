@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import type { ModuleInfo } from "@agent/common/symbol";
 
 const views = [
+  ["moduleGraph", "Dependencies"],
   ["binaryLayout", "Binary layout"],
   ["moduleImports", "imports"], ["moduleExported", "exports"],
   ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleClasses", "classes"],

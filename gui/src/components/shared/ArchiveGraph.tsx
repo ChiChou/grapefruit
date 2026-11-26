@@ -170,13 +170,14 @@ export function ArchiveGraph({ archive, selected, select, semantic = false }: {
           {graph.edges.map((edge) => {
             const active = edge.from === selected || edge.to === selected;
             return <g key={`${edge.from}:${edge.to}`} opacity={active ? 1 : 0.45}>
-              <title>{edge.labels.join(", ")}{edge.cycle ? " · cycle" : ""}</title>
+              <title>{edge.labels.join(", ")}{edge.cycle ? " (cycle)" : ""}</title>
               <path d={edge.points.map((point, index) => `${index ? "L" : "M"} ${point.x} ${point.y}`).join(" ")} fill="none" stroke={edge.cycle ? "#f59e0b" : "#71717a"} strokeWidth={active ? 1.8 : 1} strokeDasharray={edge.cycle ? "5 3" : undefined} markerEnd={`url(#${marker})`} />
               {active && <text x={edge.x} y={edge.y} textAnchor="middle" className="fill-muted-foreground text-[10px]">{caption(edge.labels.join(", "), 20)}</text>}
             </g>;
           })}
           {graph.nodes.map((node) => {
             const item = archive.nodes[node.id];
+            if (!item) return null;
             const count = hidden.get(node.id) ?? 0;
             return <g key={node.id} transform={`translate(${node.x - 95} ${node.y - 31})`}>
               <g data-archive-node={node.id} role="button" tabIndex={0} aria-label={`Graph object #${node.id} ${item.type}`} aria-pressed={selected === node.id}
@@ -212,7 +213,7 @@ export function ArchiveGraph({ archive, selected, select, semantic = false }: {
         {!semantic && <label className="ml-1 flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={classes} onChange={(event) => { setClasses(event.target.checked); if (event.target.checked) setState({ archive, ids: expand(archive, state.ids, selected, true) }); }} />Class metadata</label>}
         <div className="ml-auto flex items-center">
           <Button variant="ghost" size="icon-xs" aria-label="Zoom out archive graph" title="Zoom out" onClick={() => zoom(0.8)}><Minus /></Button>
-          <Button variant="ghost" size="xs" aria-label="Archive graph actual size" title="100% · center selected object" onClick={() => { const node = graph.nodes.find((node) => node.id === selected); setView({ scale: 1, x: size.current.width / 2 - (node?.x ?? graph.width / 2), y: size.current.height / 2 - (node?.y ?? graph.height / 2) }); }}>{Math.round(view.scale * 100)}%</Button>
+          <Button variant="ghost" size="xs" aria-label="Archive graph actual size" title="100%, center selected object" onClick={() => { const node = graph.nodes.find((node) => node.id === selected); setView({ scale: 1, x: size.current.width / 2 - (node?.x ?? graph.width / 2), y: size.current.height / 2 - (node?.y ?? graph.height / 2) }); }}>{Math.round(view.scale * 100)}%</Button>
           <Button variant="ghost" size="icon-xs" aria-label="Zoom in archive graph" title="Zoom in" onClick={() => zoom(1.25)}><Plus /></Button>
           <Button variant="ghost" size="icon-xs" aria-label="Fit archive graph" title="Fit graph" onClick={() => setView(fitted(graph))}><Scan /></Button>
         </div>

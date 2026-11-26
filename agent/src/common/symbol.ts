@@ -329,3 +329,36 @@ export function points(path: string, address: string, size: number) {
   const all = mod.enumerateSymbols().filter((s) => s.address.compare(start) >= 0 && s.address.compare(end) < 0 && s.name !== '<redacted>');
   return { items: all.slice(0, 2000).map((s) => ({ name: s.name, address: s.address.toString(), type: s.type })), total: all.length };
 }
+
+export interface LinkCapture {
+  path: string;
+  name: string;
+  capturedAt: number;
+  dependencies: { name: string; type: string; path?: string }[];
+  imports: { name: string; declared?: string; provider?: string; address?: string; type: string }[];
+  partial: boolean;
+  issues: string[];
+}
+
+export function links(path: string): LinkCapture {
+  const mod = getModule(path), modules = Process.enumerateModules(), owners = new ModuleMap();
+  const result: LinkCapture = { path, name: mod.name, capturedAt: Date.now(), dependencies: [], imports: [], partial: false, issues: [] };
+  try {
+    const all = mod.enumerateDependencies();
+    result.partial ||= all.length > 512;
+    result.dependencies = all.slice(0, 512).map((dep) => {
+      const candidates = modules.filter((m) => m.path === dep.name || m.name === dep.name);
+      return { name: dep.name, type: dep.type, path: candidates.length === 1 ? candidates[0].path : undefined };
+    });
+  } catch (error) { result.issues.push(`Dependencies: ${error}`); }
+  try {
+    const all = mod.enumerateImports();
+    result.partial ||= all.length > 5000;
+    result.imports = all.slice(0, 5000).map((imp) => {
+      const address = imp.address?.strip();
+      return { name: imp.name, declared: imp.module, provider: address ? owners.findPath(address) ?? undefined : undefined, address: address?.toString(), type: imp.type ?? "unknown" };
+    });
+  } catch (error) { result.issues.push(`Imports: ${error}`); }
+  result.capturedAt = Date.now();
+  return result;
+}

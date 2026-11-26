@@ -1,3 +1,4 @@
+import { ModuleGraphTab } from "../tabs/ModuleGraphTab";
 import { BinaryLayoutTab } from "../tabs/BinaryLayoutTab";
 import { ClassHierarchyTab } from "../tabs/ClassHierarchyTab";
 import { ReactTrafficTab } from "../tabs/ReactTrafficTab";
@@ -67,6 +68,7 @@ import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 export const views = {
+    moduleGraph: ModuleGraphTab,
     binaryLayout: BinaryLayoutTab,
     classHierarchy: ClassHierarchyTab,
     home: HomeTab,

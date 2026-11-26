@@ -59,6 +59,7 @@ test.beforeEach(async ({ page }) => {
       if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
       if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
       if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
+      if (key === "symbol.links") { ack(null, { path: args[0], name: "Fixture", capturedAt: Date.now(), partial: false, issues: [], dependencies: [{ name: "Facade", path: "/facade", type: "regular" }], imports: [{ name: "call", declared: "Facade", provider: "/provider", address: "0x1100", type: "function" }, { name: "optional", declared: "Missing", type: "function" }] }); return; }
       if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
       if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
@@ -1752,4 +1753,20 @@ test("binary layout separates file and memory extents and reads only on explicit
   for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`binary-layout-${width}.png`) }); }
   await page.getByRole("button", { name: /entry.*0x1100/ }).click();
   await expect(tab(page, "entry")).toBeVisible();
+});
+
+
+test("module relationships distinguish declared libraries from resolved imports", async ({ page }, info) => {
+  await page.goto(`${base}/modules/dependencies?path=${encodeURIComponent('/app/Fixture')}`);
+  await page.getByLabel("Select related module").selectOption("/provider");
+  await expect(page.getByRole("complementary", { name: "Module relationship details" })).toContainText("call");
+  await page.getByLabel("Module relationship type").selectOption("declared");
+  await expect(page.getByLabel("Select related module").locator('option')).toHaveCount(2);
+  await page.getByLabel("Module relationship type").selectOption("resolved");
+  await page.getByLabel("Select related module").selectOption("Unresolved: Missing");
+  await expect(page.getByRole("button", { name: /optional.*Unresolved/ })).toBeDisabled();
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`module-graph-${width}.png`) }); }
+  await page.getByLabel("Select related module").selectOption("/provider");
+  await page.getByRole("button", { name: "Explore dependencies", exact: true }).click();
+  await expect(tab(page, "provider: Dependencies")).toBeVisible();
 });
