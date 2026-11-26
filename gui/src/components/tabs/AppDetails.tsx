@@ -12,13 +12,13 @@ export function AppPaths({ rows }: { rows: Row[] }) {
   const { t } = useTranslation();
   const { device, pid } = useSession();
   const { openSingletonPanel } = useDock();
-  return <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-xs">
+  return <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-xs">
     {rows.filter((row) => row.value).map(({ label, value, directory, download }, index) => <div key={`${label}:${index}`} className="contents">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="group flex min-w-0 items-start gap-1">
+      <dt className="break-words text-muted-foreground">{label}</dt>
+      <dd className="group grid min-w-0 grid-cols-[minmax(0,1fr)_1.5rem] items-start gap-1">
         {directory ? <button type="button" title={value!} className="min-w-0 break-all text-left font-mono underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-ring" onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: value, request: crypto.randomUUID() } })}>{value}</button> : <span className="min-w-0 break-all font-mono">{value}</span>}
         <Button variant="ghost" size="icon-xs" className="shrink-0" aria-label={`${t("copy")} ${label}`} title={t("copy")} onClick={() => void navigator.clipboard.writeText(value!).catch((error) => toast.error(String(error)))}><Copy className="size-3" /></Button>
-        {download && device && pid && <a className="flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent" aria-label={`${t("download")} ${value}`} title={t("download")} href={`/api/download/${encodeURIComponent(device)}/${pid}?path=${encodeURIComponent(value!)}`} download><Download className="size-3" /></a>}
+        {download && device && pid && <a className="col-start-2 flex size-6 shrink-0 items-center justify-center rounded hover:bg-accent" aria-label={`${t("download")} ${value}`} title={t("download")} href={`/api/download/${encodeURIComponent(device)}/${pid}?path=${encodeURIComponent(value!)}`} download><Download className="size-3" /></a>}
       </dd>
     </div>)}
   </dl>;
@@ -51,5 +51,5 @@ function DroidDetails() {
 
 export function AppDetails() {
   const { platform } = useSession();
-  return <details className="mt-3 text-xs"><summary className="w-fit cursor-pointer py-1 text-muted-foreground">App details</summary><div className="pt-2">{platform === "droid" ? <DroidDetails /> : <FruityDetails />}</div></details>;
+  return <section aria-label="App details" className="mt-3 border-t border-border/50 pt-3">{platform === "droid" ? <DroidDetails /> : <FruityDetails />}</section>;
 }

@@ -1,5 +1,6 @@
+import { AppIcon } from "@/components/shared/AppIcon";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FileCode, MonitorSmartphone } from "lucide-react";
 import { TargetPicker } from "./TargetPicker";
@@ -17,6 +18,7 @@ export function useTitle(title: string | undefined) {
 export function Shell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const session = useMatch("/workspace/:platform/:device/:mode/:target/*")?.params;
   const [title, setTitle] = useState("");
   const [small, setSmall] = useState(() => window.innerWidth < 768);
   useEffect(() => {
@@ -66,6 +68,7 @@ export function Shell() {
             </NavLink>
             </>}
           </nav>
+          {session?.mode === "app" && session.device && session.target && <AppIcon device={session.device} identifier={session.target} className="size-5 rounded" />}
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{title || (target ? t("file_target") : pathname.startsWith("/files") ? t("file_workspaces") : t("devices"))}</span>
           {target && <div id="workspace-controls" className="flex items-center gap-1" />}
           <div className="flex items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>

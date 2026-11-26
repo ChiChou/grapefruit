@@ -1,3 +1,4 @@
+import { LoadingRows } from "@/components/shared/Loading";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowUpRight } from "lucide-react";
@@ -38,6 +39,7 @@ function Findings({ items }: { items: Finding[] }) {
 
 function State({ loading, error }: { loading: boolean; error: Error | null }) {
   const { t } = useTranslation();
+  if (loading) return <LoadingRows rows={3} />;
   return <p role={error ? "alert" : "status"} className="py-3 text-xs text-muted-foreground">{error?.message ?? t(loading ? "loading" : "no_content")}</p>;
 }
 
@@ -61,7 +63,7 @@ export function FruityInsights() {
       </div>
       {permissions && <div role="region" aria-label="Declared permissions" className="max-h-80 overflow-auto border-b">{data.permissions.length ? data.permissions.map((perm) => <PlistPermission key={perm.key} perm={perm} />) : <p className="py-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div>}
       <Findings items={data.insights} />
-    </> : <State loading={query.isLoading} error={query.error} />}
+    </> : <State loading={query.isPending} error={query.error} />}
   </section>;
 }
 
@@ -81,6 +83,6 @@ export function DroidInsights() {
       <button type="button" aria-expanded={permissions} onClick={() => setPermissions((open) => !open)} className="py-2 text-xs text-muted-foreground hover:text-foreground">{t("home_permissions", { count: data.permissions.length })}</button>
       {permissions && <div role="region" aria-label="Declared permissions" className="max-h-80 overflow-auto border-b">{data.permissions.length ? data.permissions.map((perm) => <ManifestPermission key={perm.name} perm={perm} />) : <p className="py-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div>}
       <Findings items={data.insights} />
-    </> : <State loading={query.isLoading} error={query.error} />}
+    </> : <State loading={query.isPending} error={query.error} />}
   </section>;
 }
