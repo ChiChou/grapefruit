@@ -49,6 +49,7 @@ import { CryptoTab } from "../tabs/CryptoTab";
 import { Il2CppClassDetailTab } from "../tabs/Il2CppClassDetailTab";
 import { Il2CppClassDumpTab } from "../tabs/Il2CppClassDumpTab";
 import { BinaryOverviewTab } from "../tabs/BinaryOverviewTab";
+import { MemoryRegionsTab } from "../tabs/MemoryRegionsTab";
 import { MemoryMapsTab } from "../tabs/MemoryMapsTab";
 import { BinariesTab } from "../tabs/BinariesTab";
 import { R2SearchTab } from "../tabs/R2SearchTab";
@@ -102,6 +103,7 @@ export const views = {
     il2cppClassDump: (props: React.ComponentProps<typeof Il2CppClassDumpTab>) => <RuntimeGate runtime="il2cpp"><Il2CppClassDumpTab {...props} /></RuntimeGate>,
     binaryOverview: BinaryOverviewTab,
     memoryMaps: MemoryMapsTab,
+    memoryRegions: MemoryRegionsTab,
     binaries: BinariesTab,
     r2Search: R2SearchTab,
     typeEditor: TypeEditorTab,

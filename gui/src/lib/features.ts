@@ -30,6 +30,7 @@ import {
   Layers,
   Archive,
   Lock,
+  Map,
 } from "lucide-react";
 import { SiFlutter, SiReact, SiUnity } from "@icons-pack/react-simple-icons";
 
@@ -301,5 +302,5 @@ export function getPanelFeatures(
   _runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return panelFeatures[`${platform}:${mode}`] ?? [];
+  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", "")];
 }

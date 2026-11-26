@@ -22,6 +22,26 @@ export interface Range {
   protection: string;
 }
 
+export interface Region extends Range {
+  file?: { path: string; offset: number; size: number };
+  module?: string;
+}
+
+export function regions() {
+  const startedAt = Date.now();
+  const ranges = Process.enumerateRanges({ protection: "---", coalesce: false });
+  const modules = new ModuleMap();
+  const limit = 20000;
+  const items: Region[] = ranges.slice(0, limit).map((range) => ({
+    base: range.base.toString(),
+    size: range.size,
+    protection: range.protection,
+    file: range.file,
+    module: modules.findName(range.base) ?? undefined,
+  }));
+  return { startedAt, capturedAt: Date.now(), items, total: ranges.length, truncated: ranges.length > limit };
+}
+
 export function allocedRanges(): Range[] {
   return Process.enumerateMallocRanges().map(({ base, size, protection }) => ({
     base: base.toString(),

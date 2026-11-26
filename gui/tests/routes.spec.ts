@@ -132,6 +132,7 @@ test.beforeEach(async ({ page }) => {
         ] :
         key === "cookies.list" ? [{ version: 1, name: "Fixture cookie", value: "test", domain: "fixture.test", path: "/", expiresDate: null, isSecure: true, isHTTPOnly: false, portList: [], isSessionOnly: true }] :
         key === "userdefaults.enumerate" ? { ...values, BinaryPreference: { type: "data", readable: "<00010203>", value: preference.toString("base64"), raw: preference.toString("base64") } } :
+        key === "memory.regions" ? { startedAt: 1795651200000, capturedAt: 1795651200010, total: 1200, truncated: false, items: Array.from({ length: 1200 }, (_, i) => ({ base: `0x${(0xfffffff000000000n + BigInt(i) * 0x1000n).toString(16)}`, size: 4096, protection: i % 3 === 0 ? "r-x" : i % 3 === 1 ? "rw-" : "r--", module: i < 10 ? "Fixture" : undefined, file: i < 10 ? { path: "/app/Fixture", offset: i * 4096, size: 4096 } : undefined })) } :
         key === "memory.dump" ? Buffer.alloc(Number(args[1]), 0x41) :
         key === "uidevice.info" ? { name: "Fixture Phone", model: "iPhone", systemName: "iOS", systemVersion: "18.0" } :
         key === "fs.roots" ? { home: "/home", bundle: "/app" } :
@@ -1337,4 +1338,40 @@ test("plist XML inspection preserves wide integers and rejects excessive or ambi
   expect(result.wide).toEqual({ $integer: "18446744073709551615" });
   expect(result.prototype).toEqual(["__proto__"]);
   expect(result.errors).toHaveLength(5);
+});
+
+
+test("memory map enumerates metadata on demand and opens bytes only on explicit request", async ({ page }, info) => {
+  await tool(page, "Memory Map");
+  const documents = page.getByTestId("documents");
+  await expect(documents.getByRole("button", { name: "Load regions", exact: true })).toBeVisible();
+  expect(calls.filter((key) => key === "memory.regions")).toHaveLength(0);
+  await documents.getByRole("button", { name: "Load regions", exact: true }).click();
+  await expect(documents.getByText("Region metadata · 10 ms", { exact: true })).toBeVisible();
+  expect(calls.filter((key) => key === "memory.regions")).toHaveLength(1);
+  expect(calls).not.toContain("memory.dump");
+  await documents.getByRole("button", { name: "Region 0xfffffff000000000", exact: true }).click();
+  await expect(documents.getByRole("region", { name: "Selected memory region" })).toContainText("0xfffffff000000000–0xfffffff000001000");
+  await documents.getByRole("button", { name: "Fit selected region", exact: true }).click();
+  await expect(documents.getByRole("slider", { name: "Pan memory map" })).toBeVisible();
+  await documents.getByRole("button", { name: "Fit all regions", exact: true }).click();
+  await expect(documents.getByRole("slider", { name: "Pan memory map" })).toHaveCount(0);
+  const filter = documents.getByRole("textbox", { name: "Filter memory regions", exact: true });
+  await filter.fill("Fixture");
+  await documents.getByRole("combobox", { name: "Memory protection", exact: true }).selectOption("r-x");
+  await expect(documents.getByRole("button", { name: /^Region / })).toHaveCount(4);
+  const first = documents.getByRole("button", { name: "Region 0xfffffff000000000", exact: true });
+  await first.focus(); await first.press("ArrowDown");
+  await expect(documents.getByRole("button", { name: "Region 0xfffffff000003000", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  for (const width of [2560, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: info.outputPath(`memory-map-${width}.png`) });
+    expect(await documents.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  expect(calls.filter((key) => key === "memory.regions")).toHaveLength(1);
+  expect(calls).not.toContain("memory.dump");
+  await documents.getByRole("button", { name: "Read bytes", exact: true }).click();
+  await expect.poll(() => calls.includes("memory.dump")).toBe(true);
+  expect(requests.find((request) => request.key === "memory.dump")?.args).toEqual(["0xfffffff000003000", 2048]);
 });
