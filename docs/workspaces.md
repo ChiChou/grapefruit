@@ -106,9 +106,30 @@ resolved address; uncompiled methods have no navigation target.
 The Unity harness from main is available as `npm run test:unity`. After building
 the agent, use `npm run test:unity -- --device SIMULATOR_UDID --inspect` to add
 Frida checks for runtime info, repeated RPC calls, assemblies, game classes,
-method addresses, static strings, and a bounded GameObject heap snapshot. It
-retains logs and JSON reports under `.cache/decantra/run-*`. This harness targets
-an Apple Silicon iOS Simulator; it does not validate Android or physical iOS.
+method addresses and static strings. It retains logs and JSON reports under
+`.cache/decantra/run-*`. This command targets an Apple Silicon iOS Simulator.
+
+For a connected Android device with adb and a matching Frida server, run
+`npm run test:unity:android -- --device ADB_SERIAL`. It downloads and verifies a
+pinned Decantra APK, installs it, checks IL2CPP metadata, and verifies process
+survival after detaching. Reports are retained under `.cache/decantra/android/run-*`.
+The fixture uses Unity 6000.3.5f2; when automatic detection fails, the harness
+exercises the same version override available in the IL2CPP panel.
+
+Heap experiments are opt-in: append `--snapshots 20` (maximum 20 per run). Each
+capture records elapsed RPC time, managed heap statistics and Android process
+memory, then checks PID survival. Native snapshots are freed before returning
+results. The result limit bounds serialized matches, not the native snapshot
+allocation. The bridge exposes tracked objects; this is not a complete managed
+heap census. Metadata-only runs remain the default.
+
+On 2026-11-26, Pixel 4a / Decantra 1.5.3 passed 45 captures across three runs,
+with 51 assemblies and 157 classes in the sampled game assembly. The final
+20-capture run took 95–136 ms per capture and retained the process throughout.
+PSS rose from about 259 MiB after capture 1 to 275 MiB after capture 20, including
+a large initial instrumentation allocation. Continued smaller growth remains
+unexplained; this is not a stability qualification for larger heaps or iOS.
+New snapshot UI controls remain experimental and are not included in this change.
 
 ## Saved files
 

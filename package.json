@@ -36,7 +36,8 @@
     "build:cli": "node scripts/build-sea.ts",
     "fetch:signatures": "node scripts/signatures.ts",
     "check:signatures": "node scripts/signatures.ts --check",
-    "test:unity": "node --disable-warning=ExperimentalWarning scripts/test-unity.ts"
+    "test:unity": "node --disable-warning=ExperimentalWarning scripts/test-unity.ts",
+    "test:unity:android": "node --disable-warning=ExperimentalWarning scripts/test-unity-android.ts"
   },
   "keywords": [
     "mobile",
