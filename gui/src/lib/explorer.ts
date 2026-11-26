@@ -55,6 +55,9 @@ export function typeFor(filename: string): string {
     case "js":
     case "css":
     case "xml":
+    case "html":
+    case "htm":
+    case "xhtml":
     case "pem":
     case "json":
     case "ini":

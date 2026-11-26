@@ -42,7 +42,7 @@ const LANGUAGES = [
   { value: "javascript", label: "JavaScript", ext: ["js", "mjs", "cjs"] },
   { value: "typescript", label: "TypeScript", ext: ["ts", "tsx"] },
   { value: "css", label: "CSS", ext: ["css"] },
-  { value: "html", label: "HTML", ext: ["html", "htm"] },
+  { value: "html", label: "HTML", ext: ["html", "htm", "xhtml"] },
   { value: "xml", label: "XML", ext: ["xml"] },
   { value: "json", label: "JSON", ext: ["json", "jsonc", "jsonl"] },
   { value: "wasm", label: "WebAssembly", ext: ["wasm"] },
