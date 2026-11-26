@@ -4,6 +4,7 @@ import type { ClassNode, Hierarchy, ClassMethod } from "../../common/hierarchy.j
 
 export function capture(filter = ""): Hierarchy {
   if (!ObjC.available) throw new Error("Objective-C runtime unavailable");
+  const names = Object.keys(ObjC.classes);
   const nodes = new Map<string, ClassNode>(), matches: string[] = [], issues: string[] = [];
   const deadline = Date.now() + 500;
   let partial = false;
@@ -24,7 +25,7 @@ export function capture(filter = ""): Hierarchy {
     return name;
   };
   const query = filter.toLowerCase().slice(0, 256);
-  for (const name of Object.keys(ObjC.classes)) {
+  for (const name of names) {
     if (!name.toLowerCase().includes(query)) continue;
     if (matches.length >= 1500 || Date.now() > deadline) { partial = true; break; }
     try { const id = add(name); if (id) matches.push(id); }
