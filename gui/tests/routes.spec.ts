@@ -57,6 +57,8 @@ test.beforeEach(async ({ page }) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
       if (key === "hierarchy.capture") { ack(null, { capturedAt: Date.now(), partial: false, issues: [], matches: ["Child"], nodes: [{ id: "Child", name: "Child", owner: "/app/Fixture", kind: "class", parent: "Parent", contracts: ["Protocol"] }, { id: "Parent", name: "Parent", owner: "/system", kind: "class", contracts: [] }, { id: "Protocol", name: "Protocol", kind: "protocol", owner: "", contracts: [] }] }); return; }
       if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
+      if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
+      if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
       if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
       if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
@@ -1733,4 +1735,21 @@ test("class hierarchy keeps ancestry, optional protocols and implementation navi
   for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`hierarchy-${width}.png`) }); }
   await page.getByRole("complementary", { name: "Class hierarchy details" }).getByRole("button", { name: /update/ }).click();
   await expect(tab(page, "- update")).toBeVisible();
+});
+
+
+test("binary layout separates file and memory extents and reads only on explicit action", async ({ page }, info) => {
+  await page.goto(`${base}/modules/layout?path=${encodeURIComponent('/app/Fixture')}`);
+  await page.getByRole("button", { name: "Range __text", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Binary range properties" })).toBeVisible();
+  expect(calls).not.toContain("symbol.points"); expect(calls).not.toContain("memory.dump");
+  await page.getByLabel("Address coordinates").selectOption("file");
+  await expect(page.getByRole("button", { name: "Range __bss", exact: true })).toHaveCount(0);
+  await page.getByLabel("Address coordinates").selectOption("runtime");
+  await expect(page.getByRole("button", { name: "Range __bss", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Load symbols", exact: true }).click();
+  await expect(page.getByRole("button", { name: /entry.*0x1100/ })).toBeVisible();
+  for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`binary-layout-${width}.png`) }); }
+  await page.getByRole("button", { name: /entry.*0x1100/ }).click();
+  await expect(tab(page, "entry")).toBeVisible();
 });

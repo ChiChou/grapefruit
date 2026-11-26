@@ -5,7 +5,7 @@ export function control(name: "hooks" | "location" | "threads" | "device") {
 }
 
 export const routes: Record<string, string> = {
-  classHierarchy: "classes/hierarchy", home: "home", componentMap: "components/map", timeline: "timeline",
+  binaryLayout: "modules/layout", classHierarchy: "classes/hierarchy", home: "home", componentMap: "components/map", timeline: "timeline",
   handles: "handles", droidHandles: "handles/android",
   infoPlist: "info-plist", entitlements: "entitlements",
   moduleImports: "modules/imports", moduleSections: "modules/sections", moduleClasses: "modules/classes", moduleSymbols: "modules/symbols", moduleExported: "modules/exports",
@@ -17,6 +17,7 @@ export const routes: Record<string, string> = {
 };
 
 export const required: Record<string, string[]> = {
+  binaryLayout: ["path"],
   moduleImports: ["path"], moduleSections: ["path"], moduleClasses: ["path"], moduleSymbols: ["path"], moduleExported: ["path"],
   classDetail: ["className"], classDump: ["className"], javaClassDetail: ["className"],
   il2cppClassDetail: ["assemblyName", "fullName"], il2cppClassDump: ["assemblyName", "fullName"],

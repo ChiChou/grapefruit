@@ -15,6 +15,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import type { ModuleInfo } from "@agent/common/symbol";
 
 const views = [
+  ["binaryLayout", "Binary layout"],
   ["moduleImports", "imports"], ["moduleExported", "exports"],
   ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleClasses", "classes"],
 ] as const;
@@ -37,7 +38,7 @@ function ModuleActions({ mod }: { mod: ModuleInfo }) {
     finally { setDumping(false); }
   }
   return <>
-    {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
+    {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name}: ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
     <DropdownMenuSeparator />
     <DropdownMenuItem disabled={busy} onClick={() => void open(mod.name, { path: mod.path })}><FileCode />{t("file_open_analysis")}</DropdownMenuItem>
     <DropdownMenuItem disabled={busy} onClick={() => void open(mod.name, { path: mod.path }, true)}><ExternalLink />{t("file_new_window")}</DropdownMenuItem>
@@ -50,13 +51,13 @@ function ModuleRange({ mod }: { mod: ModuleInfo }) {
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
   const range = `${mod.base.toLowerCase()}–0x${(BigInt(mod.base) + BigInt(mod.size)).toString(16)}`;
-  return <button type="button" onClick={() => openFilePanel({ id: `memory:${mod.base}:${mod.size}`, component: "memory", title: `${mod.name} · ${mod.base}`, params: { address: mod.base, size: mod.size } })} title={`${t("modules_memory")} · ${range}`} className="block truncate font-mono text-xs text-muted-foreground hover:text-foreground hover:underline">{range}</button>;
+  return <button type="button" onClick={() => openFilePanel({ id: `memory:${mod.base}:${mod.size}`, component: "memory", title: `${mod.name}: ${mod.base}`, params: { address: mod.base, size: mod.size } })} title={`${t("modules_memory")}: ${range}`} className="block truncate font-mono text-xs text-muted-foreground hover:text-foreground hover:underline">{range}</button>;
 }
 
 function ModulePath({ mod }: { mod: ModuleInfo }) {
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
-  return <button type="button" title={`${t("modules_reveal")} · ${mod.path}`} className="block max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: mod.path.slice(0, mod.path.lastIndexOf("/")) || "/", reveal: mod.name, request: crypto.randomUUID() } })}>{mod.path}</button>;
+  return <button type="button" title={`${t("modules_reveal")}: ${mod.path}`} className="block max-w-full truncate text-left text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path: mod.path.slice(0, mod.path.lastIndexOf("/")) || "/", reveal: mod.name, request: crypto.randomUUID() } })}>{mod.path}</button>;
 }
 
 export function ModuleHeader({ path }: { path: string }) {
@@ -80,7 +81,7 @@ export function ModulesPanel() {
   }, [modules, search]);
   const virtualizer = useVirtualizer({ count: filtered.length, getScrollElement: () => scrollRef.current, estimateSize: () => 76, overscan: 5 });
   const keys = useList(scrollRef, { count: filtered.length, scroll: (index) => virtualizer.scrollToIndex(index) });
-  const show = (mod: ModuleInfo, component: string, label: string) => openFilePanel({ id: `${component}:${mod.path}`, component, title: `${mod.name} · ${t(label)}`, params: { path: mod.path } });
+  const show = (mod: ModuleInfo, component: string, label: string) => openFilePanel({ id: `${component}:${mod.path}`, component, title: `${mod.name}: ${t(label)}`, params: { path: mod.path } });
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("modules_search")} placeholder={t("modules_search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
@@ -93,8 +94,8 @@ export function ModulesPanel() {
         {virtualizer.getVirtualItems().map((row) => {
           const mod = filtered[row.index];
           return <div key={row.key} className="absolute left-0 top-0 w-full border-b border-border/40 px-3 hover:bg-muted/40 focus-within:bg-muted/40" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
-            <div className="flex h-7 items-center gap-2"><span title={mod.path} className="min-w-0 flex-1 truncate text-[13px]">{mod.name}</span><Button size="xs" variant="ghost" data-nav-index={row.index} aria-label={`${t("exports")} · ${mod.name}`} onClick={() => show(mod, "moduleExported", "exports")}>{t("exports")}</Button>
-              <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`${t("actions")} · ${mod.name}`} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="start"><ModuleActions mod={mod} /></DropdownMenuContent></DropdownMenu>
+            <div className="flex h-7 items-center gap-2"><span title={mod.path} className="min-w-0 flex-1 truncate text-[13px]">{mod.name}</span><Button size="xs" variant="ghost" data-nav-index={row.index} aria-label={`${t("exports")}: ${mod.name}`} onClick={() => show(mod, "moduleExported", "exports")}>{t("exports")}</Button>
+              <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" aria-label={`${t("actions")}: ${mod.name}`} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="start"><ModuleActions mod={mod} /></DropdownMenuContent></DropdownMenu>
             </div>
             <div className="flex h-5 min-w-0 items-center gap-2"><ModuleRange mod={mod} /></div>
             <ModulePath mod={mod} />

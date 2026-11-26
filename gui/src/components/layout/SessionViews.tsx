@@ -1,3 +1,4 @@
+import { BinaryLayoutTab } from "../tabs/BinaryLayoutTab";
 import { ClassHierarchyTab } from "../tabs/ClassHierarchyTab";
 import { ReactTrafficTab } from "../tabs/ReactTrafficTab";
 import { DroidUIEventsTab } from "../tabs/DroidUIEventsTab";
@@ -66,6 +67,7 @@ import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 export const views = {
+    binaryLayout: BinaryLayoutTab,
     classHierarchy: ClassHierarchyTab,
     home: HomeTab,
     timeline: TimelineTab,

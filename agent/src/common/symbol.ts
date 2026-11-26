@@ -1,3 +1,4 @@
+import { headerSize, segments } from "./binary-layout.js";
 import { getGlobalExport } from "@/lib/polyfill.js";
 
 const BUF_LEN = 256 * 1024;
@@ -283,4 +284,48 @@ export function importsGrouped(path: string): ImportGroup[] {
   result.sort((a, b) => a.module.localeCompare(b.module));
 
   return result;
+}
+
+export interface LayoutSection extends Section {
+  id: string;
+  segment?: string;
+  offset?: string;
+  fileSize: number;
+  protection: string;
+}
+
+export function layout(path: string) {
+  const mod = getModule(path), issues: string[] = [];
+  let mapped: import('./binary-layout.js').Segment[] = [];
+  try {
+    const head = mod.base.readByteArray(64);
+    if (!head) throw new Error('Cannot read binary header');
+    const size = headerSize(head);
+    if (size > 64) {
+      let cursor = mod.base;
+      const end = mod.base.add(size);
+      while (cursor.compare(end) < 0) {
+        const range = Process.findRangeByAddress(cursor);
+        if (!range?.protection.includes('r')) throw new Error('Binary header is not readable');
+        cursor = range.base.add(range.size);
+      }
+    }
+    mapped = segments(mod.base.readByteArray(Math.max(64, size))!, mod.base.toString());
+  } catch (error) { issues.push(String(error)); }
+  const all = mod.enumerateSections();
+  const sections: LayoutSection[] = all.slice(0, 8192).map((sec) => {
+    const segment = mapped.find((s) => sec.address.compare(ptr(s.address)) >= 0 && sec.address.add(sec.size).compare(ptr(s.address).add(s.size)) <= 0);
+    const relative = segment ? Number(BigInt(sec.address.toString()) - BigInt(segment.address)) : 0;
+    const backed = segment ? Math.max(0, Math.min(sec.size, segment.fileSize - relative)) : 0;
+    return { id: sec.id, name: sec.name, addr: sec.address.toString(), size: sec.size, segment: segment?.name, offset: backed && segment ? `0x${(BigInt(segment.offset) + BigInt(relative)).toString(16)}` : undefined, fileSize: backed, protection: Process.findRangeByAddress(sec.address)?.protection ?? '---' };
+  });
+  return { capturedAt: Date.now(), path, base: mod.base.toString(), size: mod.size, segments: mapped, sections, partial: all.length > sections.length, issues };
+}
+
+export function points(path: string, address: string, size: number) {
+  if (!Number.isSafeInteger(size) || size <= 0) throw new Error('Invalid symbol window');
+  const mod = getModule(path), start = ptr(address), end = start.add(size);
+  if (start.compare(mod.base) < 0 || end.compare(mod.base.add(mod.size)) > 0) throw new Error('Symbol window outside module');
+  const all = mod.enumerateSymbols().filter((s) => s.address.compare(start) >= 0 && s.address.compare(end) < 0 && s.name !== '<redacted>');
+  return { items: all.slice(0, 2000).map((s) => ({ name: s.name, address: s.address.toString(), type: s.type })), total: all.length };
 }
