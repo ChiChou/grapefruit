@@ -7,10 +7,18 @@ export type PlistValue = string | number | boolean | null | PlistValue[] | { [ke
 
 type Node = { key?: string; value: PlistValue; children?: Node[]; count?: number };
 
-function build(value: PlistValue, key?: string): Node {
+function build(value: PlistValue, key?: string, depth = 0, budget = { nodes: 0, text: 0, seen: new WeakSet<object>() }): Node {
+  if (++budget.nodes > 20000 || depth > 64) throw new Error("Tree exceeds the 20,000 item or 64 level limit. Use Text to inspect the source.");
+  if (typeof value === "string") budget.text += value.length;
+  if (budget.text > 4 * 1024 * 1024) throw new Error("Tree exceeds the 4 MiB text limit. Use Text to inspect the source.");
+  if (value && typeof value === "object") {
+    if (budget.seen.has(value)) throw new Error("Circular inline value. Use Archive to inspect object references.");
+    budget.seen.add(value);
+  }
   const children = value !== null && typeof value === "object"
-    ? Array.isArray(value) ? value.map((child, index) => build(child, `[${index}]`)) : Object.entries(value).map(([name, child]) => build(child, name))
+    ? Array.isArray(value) ? value.map((child, index) => build(child, `[${index}]`, depth + 1, budget)) : Object.entries(value).map(([name, child]) => build(child, name, depth + 1, budget))
     : undefined;
+  if (value && typeof value === "object") budget.seen.delete(value);
   return { key, value, children, count: children?.length };
 }
 
@@ -52,9 +60,14 @@ function Branch({ node, depth = 0, expanded, revision }: { node: Node; depth?: n
 
 export default function PlistTreeView({ data, expanded, revision = 0, search = "" }: { data: PlistValue; expanded: boolean; revision?: number; search?: string }) {
   const { t } = useTranslation();
-  const tree = useMemo(() => build(data), [data]);
+  const built = useMemo(() => {
+    try { return { tree: build(data) }; }
+    catch (error) { return { error: String(error) }; }
+  }, [data]);
+  const tree = built.tree;
   const query = search.trim().toLowerCase();
-  const result = useMemo(() => query ? filter(tree, query) : tree, [tree, query]);
+  const result = useMemo(() => tree && query ? filter(tree, query) : tree, [tree, query]);
+  if (built.error) return <p role="alert" className="p-4 text-xs text-destructive">{built.error}</p>;
   return <div className="min-w-[32rem]">
     <div aria-hidden="true" className={`${columns} sticky top-0 z-10 border-b bg-background py-2 text-[11px] text-muted-foreground`}><span className="pl-7">{t("key")}</span><span>{t("type")}</span><span>{t("value")}</span></div>
     {result ? <Tree label={t("tree")}>{(result.children?.length ? result.children : [result]).map((node) => <Branch key={node.key ?? "root"} node={node} expanded={!!query || expanded} revision={`${expanded}:${revision}:${query}`} />)}</Tree>

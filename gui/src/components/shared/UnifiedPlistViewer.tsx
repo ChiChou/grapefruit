@@ -1,5 +1,5 @@
 import { Loading } from "@/components/shared/Loading";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,9 @@ import { Download, Copy, Check, ChevronsDownUp, ChevronsUpDown, Search } from "l
 import Editor from "@monaco-editor/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parse } from "@/lib/plist";
+import { detects, inspect } from "@/lib/keyed-archive";
+import { ArchiveView } from "./ArchiveView";
 import PlistTreeView, { type PlistValue } from "./PlistTreeView";
 
 export type { PlistValue };
@@ -23,7 +26,14 @@ export function PlistView({ xml, value, filename = "Info.plist" }: PlistViewPara
   const { theme } = useTheme();
   const [copied, setCopied] = useState(false);
   const [fold, setFold] = useState({ open: false, revision: 0 });
-  const [mode, setMode] = useState("tree");
+  const archive = useMemo(() => {
+    if (!detects(value) && !xml.includes("NSKeyedArchiver")) return null;
+    try {
+      const input = xml ? parse(xml) : value;
+      return detects(input) ? { data: inspect(input) } : null;
+    } catch (error) { return { error: String(error) }; }
+  }, [value, xml]);
+  const [mode, setMode] = useState(() => archive ? "archive" : "tree");
   const [search, setSearch] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
@@ -46,7 +56,7 @@ export function PlistView({ xml, value, filename = "Info.plist" }: PlistViewPara
     }
   }}>
     <div role="toolbar" aria-label={`${filename} controls`} className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-2">
-      <TabsList variant="line" className="h-9 shrink-0"><TabsTrigger value="tree">{t("tree")}</TabsTrigger><TabsTrigger value="text">{t("text")}</TabsTrigger></TabsList>
+      <TabsList variant="line" className="h-9 shrink-0">{archive && <TabsTrigger value="archive">Archive</TabsTrigger>}<TabsTrigger value="tree">{t("tree")}</TabsTrigger><TabsTrigger value="text">{t("text")}</TabsTrigger></TabsList>
       {mode === "tree" && <div className="relative min-w-36 max-w-md flex-1 py-1"><Search className="pointer-events-none absolute left-2 top-3 size-3.5 text-muted-foreground" /><Input ref={input} data-search aria-label="Filter keys or values" placeholder="Filter keys or values" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setSearch(""); } }} className="h-7 pl-7 text-xs" /></div>}
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {mode === "tree" && <>
@@ -57,6 +67,7 @@ export function PlistView({ xml, value, filename = "Info.plist" }: PlistViewPara
         <Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} onClick={download} disabled={!xml}><Download /></Button>
       </div>
     </div>
+    {archive && <TabsContent value="archive" keepMounted hidden={mode !== "archive"} className="m-0 min-h-0 flex-1 overflow-hidden">{archive.data ? <ArchiveView archive={archive.data} /> : <p role="alert" className="p-4 text-xs text-destructive">{archive.error}</p>}</TabsContent>}
     <TabsContent value="tree" keepMounted hidden={mode !== "tree"} className="m-0 min-h-0 flex-1 overflow-auto">
       {value !== null || xml ? <PlistTreeView data={value} expanded={fold.open} revision={fold.revision} search={search} /> : <p className="p-4 text-xs text-muted-foreground">{t("no_content")}</p>}
     </TabsContent>

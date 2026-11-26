@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
 import { methods } from "../../agent/src/common/hooks/targets.ts";
@@ -15,6 +16,7 @@ let branchDelay = 0;
 let branchError = false;
 let il2cppError = false;
 let delays: Record<string, number> = {};
+const archiveXml = readFileSync(new URL("./fixtures/keyed-archive.plist", import.meta.url), "utf8");
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -78,6 +80,7 @@ test.beforeEach(async ({ page }) => {
       }
       if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
       const result = key === "info.basics" ? { main: "Fixture", tmp: "/home/tmp", label: "Fixture", semVer: "1.0", version: "1", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" } :
+        key === "fs.plist" ? { xml: archiveXml, value: { $archiver: "NSKeyedArchiver" } } :
         key === "info.urls" ? [{ name: "Account", role: "Editor", schemes: ["fixture", "fixture-auth"] }, { name: "Support", role: "Viewer", schemes: ["fixture-support"] }] :
         key === "manifest.xml" ? '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name="test.fixture.LinkActivity"><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="https" android:host="links.fixture.test"/><data android:host="*.fixture.test"/></intent-filter></activity><activity name="test.fixture.LegacyActivity"><intent-filter><data scheme="fixture" host="legacy"/></intent-filter></activity></application></manifest>' :
         key === "plugins.list" ? [{ identifier: "test.fixture.share", displayName: "Share", extensionPoint: "com.apple.share-services", path: "/app/PlugIns/Share.appex" }] :
@@ -1257,9 +1260,9 @@ test("empty detail panes yield space until a result or item is selected", async 
   await expect(documents.getByRole("separator")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Memory result" })).toHaveCount(0);
   for (const session of sessions) session.emit("memoryScan", { event: "match", address: "0x1000", size: 4 }, Buffer.from([65, 66, 67, 68]));
-  await documents.getByText("0x1000", { exact: true }).click();
+  await documents.getByTestId("scan-results").getByText("0x1000", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Memory result" })).toBeVisible();
-  await documents.getByText("0x1000", { exact: true }).click();
+  await documents.getByTestId("scan-results").getByText("0x1000", { exact: true }).click();
   await expect(page.getByRole("region", { name: "Memory result" })).toHaveCount(0);
   await tool(page, "KeyChain");
   await expect(page.getByTestId("keychain-inspector")).toHaveCount(0);
@@ -1286,4 +1289,52 @@ test("Android resources only reserve panes for selected categories and entries",
   await documents.getByRole("button", { name: "empty 0", exact: true }).click();
   await expect(documents.getByRole("separator")).toHaveCount(1);
   await expect(documents.getByText("No resources", { exact: true })).toBeVisible();
+});
+
+
+test("container plist documents reuse the viewer and navigate keyed archive references", async ({ page }, info) => {
+  await files(page);
+  const row = page.getByRole("row").filter({ hasText: "Music.plist" });
+  await row.getByRole("button", { name: "Music.plist", exact: true }).click();
+  const documents = page.getByTestId("documents");
+  await expect(documents.getByRole("tab", { name: "Archive", exact: true })).toBeVisible();
+  const detail = documents.getByRole("region", { name: "Archive object", exact: true });
+  await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+  await expect(detail.getByRole("region", { name: "Decoded contents", exact: true })).toContainText("created");
+  await expect(documents.getByText("7 objects · 6 references · cycle links: 1", { exact: true })).toBeVisible();
+  await detail.getByRole("button", { name: "Open object #4", exact: true }).first().click();
+  await expect(detail).toContainText("2001-01-01T00:00:00.000Z");
+  await detail.getByRole("button", { name: "Previous object", exact: true }).click();
+  await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+  await detail.getByRole("button", { name: "Open object #1", exact: true }).first().click();
+  await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+  for (const width of [2560, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`archive-${width}.png`) });
+  }
+  await documents.getByRole("tab", { name: "Tree", exact: true }).click();
+  await expect(documents.getByRole("textbox", { name: "Filter keys or values", exact: true })).toBeVisible();
+  await documents.getByRole("tab", { name: "Text", exact: true }).click();
+  await expect(documents.getByRole("textbox", { name: "Music.plist", exact: true })).toBeVisible();
+  await documents.getByRole("tab", { name: "Archive", exact: true }).click();
+  await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+});
+
+test("plist XML inspection preserves wide integers and rejects excessive or ambiguous inputs", async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { parse } = await import("/src/lib/plist.ts");
+    const errors: string[] = [];
+    for (const xml of [
+      '<!DOCTYPE plist [<!ENTITY x "text">]><plist><string>&x;</string></plist>',
+      '<plist><dict><key>a</key><true/><key>a</key><false/></dict></plist>',
+      '<plist>' + '<array>'.repeat(66) + '<true/>' + '</array>'.repeat(66) + '</plist>',
+      '<plist><string>' + 'x'.repeat(4 * 1024 * 1024) + '</string></plist>',
+      '<plist><data>!!!</data></plist>',
+    ]) { try { parse(xml); } catch (error) { errors.push(String(error)); } }
+    return { wide: parse('<plist><integer>18446744073709551615</integer></plist>'), prototype: Object.keys(parse('<plist><dict><key>__proto__</key><string>safe</string></dict></plist>')), errors };
+  });
+  expect(result.wide).toEqual({ $integer: "18446744073709551615" });
+  expect(result.prototype).toEqual(["__proto__"]);
+  expect(result.errors).toHaveLength(5);
 });
