@@ -146,7 +146,6 @@ function Picker({ search, close }: { search: React.RefObject<HTMLInputElement | 
                   <span className="min-w-0 flex-1"><span className="block truncate text-sm">{item.name}</span><span className="block truncate text-[11px] text-muted-foreground">{item.identifier ?? item.path ?? `PID ${item.pid}`}</span></span>
                   {isActive ? <Check aria-label={t("target_current")} className="size-3.5 shrink-0 text-primary" /> : item.pid > 0 && <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.pid}</span>}
                 </Link>
-                {!isActive && <Link to={href} target="_blank" rel="noopener" onClick={close} aria-label={`${t("file_new_window")} · ${item.name}`} title={t("file_new_window")} className={`mr-1 rounded p-2 text-muted-foreground opacity-0 hover:text-foreground focus:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 ${focus}`}><ExternalLink className="size-3.5" /></Link>}
               </li>;
             })}
           </ul>}

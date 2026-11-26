@@ -52,7 +52,7 @@ test("target picker keeps the workspace until selection and supports keyboard sw
   expect(await page.evaluate(() => (window as any).workspaceHeader === Array.from(document.querySelectorAll("header")).find((header) => header.getBoundingClientRect().height > 0))).toBe(true);
 });
 
-test("device and process selection use the destination platform and can open separately", async ({ page }) => {
+test("device and process selection switch the current workspace without a new-window action", async ({ page }) => {
   await mount(page);
   await page.getByRole("button", { name: "Targets", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Targets" });
@@ -64,17 +64,12 @@ test("device and process selection use the destination platform and can open sep
   const process = picker.getByRole("link", { name: "System Service /system/bin/service 123", exact: true });
   const destination = "/workspace/droid/android/daemon/123?name=System%20Service";
   await expect(process).toHaveAttribute("href", destination);
-  const separate = picker.getByRole("link", { name: "Open in new window · System Service", exact: true });
-  await expect(separate).toHaveAttribute("target", "_blank");
-  await expect(picker.getByRole("link", { name: "Manage devices" })).toHaveAttribute("target", "_blank");
-  await page.context().route(`**${destination}`, (route) => route.fulfill({ contentType: "text/html", body: "<h1>New target</h1>" }));
-  const popupPromise = page.waitForEvent("popup");
-  await separate.click();
-  const popup = await popupPromise;
-  await expect(popup).toHaveURL(new RegExp("/workspace/droid/android/daemon/123\\?name=System%20Service$"));
-  await expect(page.getByTestId("fixture-route")).toHaveText("/workspace/fruity/fixture/app/test.fixture/general");
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
-  await popup.close();
+  await expect(picker.getByRole("link", { name: /Open in new window/ })).toHaveCount(0);
+  await expect(process).not.toHaveAttribute("target", "_blank");
+  await process.click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByTestId("fixture-route")).toHaveText(destination);
+
 });
 
 test("empty and failed device discovery retain access to device management and retry", async ({ page }) => {
