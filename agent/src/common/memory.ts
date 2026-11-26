@@ -25,6 +25,7 @@ export interface Range {
 export interface Region extends Range {
   file?: { path: string; offset: number; size: number };
   module?: string;
+  modulePath?: string;
 }
 
 export function regions() {
@@ -38,6 +39,7 @@ export function regions() {
     protection: range.protection,
     file: range.file,
     module: modules.findName(range.base) ?? undefined,
+    modulePath: modules.findPath(range.base) ?? undefined,
   }));
   return { startedAt, capturedAt: Date.now(), items, total: ranges.length, truncated: ranges.length > limit };
 }
@@ -107,4 +109,11 @@ export function scan(pattern: string, protection: string = "r--") {
 
 export function stopScan() {
   scanning = false;
+}
+
+export function codeInfo(address: string) {
+  const p = ptr(address), range = Process.findRangeByAddress(p), mod = Process.findModuleByAddress(p);
+  if (!range) throw new Error("Address is no longer mapped");
+  const all = mod?.enumerateSections().filter((s) => s.address.compare(range.base.add(range.size)) < 0 && s.address.add(s.size).compare(range.base) > 0) ?? [];
+  return { capturedAt: Date.now(), base: range.base.toString(), size: range.size, protection: range.protection, module: mod ? { name: mod.name, path: mod.path, base: mod.base.toString() } : null, sections: all.slice(0, 1024).map((s) => ({ name: s.name, address: s.address.toString(), size: s.size })), partial: all.length > 1024 };
 }

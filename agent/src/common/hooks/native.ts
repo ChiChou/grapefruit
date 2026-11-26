@@ -10,6 +10,7 @@ export interface NativeHookSignature {
 }
 
 const hooked = new Map<string | null, Map<string, InvocationListener | null>>();
+const addresses = new Map<string, string>();
 const signatures = new Map<string | null, Map<string, NativeHookSignature>>();
 
 function formatArg(arg: NativePointer, type: string): string {
@@ -144,6 +145,7 @@ export function hook(
   });
 
   hooked.get(module)!.set(name, listener);
+  addresses.set(JSON.stringify([module, name]), addr.strip().toString());
 }
 
 /**
@@ -158,6 +160,7 @@ export function unhook(module: string | null, name: string): void {
   const listener = functions.get(name);
   listener?.detach();
   functions.delete(name);
+  addresses.delete(JSON.stringify([module, name]));
 
   if (functions.size === 0) {
     hooked.delete(module);
@@ -207,4 +210,9 @@ export function enable(module: string | null, name: string, enabled: boolean): v
     functions.get(name)?.detach();
     functions.set(name, null);
   }
+}
+
+export function locations() {
+  const all = list().map((hook) => ({ name: hook.name, module: hook.module, address: addresses.get(JSON.stringify([hook.module, hook.name])) }));
+  return { capturedAt: Date.now(), items: all.slice(0, 2000), partial: all.length > 2000 };
 }

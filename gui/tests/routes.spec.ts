@@ -60,6 +60,8 @@ test.beforeEach(async ({ page }) => {
       if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
       if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
       if (key === "symbol.links") { ack(null, { path: args[0], name: "Fixture", capturedAt: Date.now(), partial: false, issues: [], dependencies: [{ name: "Facade", path: "/facade", type: "regular" }], imports: [{ name: "call", declared: "Facade", provider: "/provider", address: "0x1100", type: "function" }, { name: "optional", declared: "Missing", type: "function" }] }); return; }
+      if (key === "memory.codeInfo") { ack(null, { capturedAt: Date.now(), base: args[0], size: 4096, protection: "r-x", module: { name: "Fixture", path: "/app/Fixture", base: args[0] }, partial: false, sections: [{ name: "__text", address: args[0], size: 4096 }] }); return; }
+      if (key === "native.locations") { ack(null, { capturedAt: Date.now(), partial: false, items: [{ name: "fixtureHook", address: "0xfffffff000000100", module: "/app/Fixture" }] }); return; }
       if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
       if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
@@ -1442,7 +1444,7 @@ test("memory map enumerates metadata on demand and opens bytes only on explicit 
   await expect(documents.getByRole("button", { name: "Load regions", exact: true })).toBeVisible();
   expect(calls.filter((key) => key === "memory.regions")).toHaveLength(0);
   await documents.getByRole("button", { name: "Load regions", exact: true }).click();
-  await expect(documents.getByText("Region metadata · 10 ms", { exact: true })).toBeVisible();
+  await expect(documents.getByText("Region metadata, 10 ms", { exact: true })).toBeVisible();
   expect(calls.filter((key) => key === "memory.regions")).toHaveLength(1);
   expect(calls).not.toContain("memory.dump");
   await documents.getByRole("button", { name: "Region 0xfffffff000000000", exact: true }).click();
@@ -1769,4 +1771,20 @@ test("module relationships distinguish declared libraries from resolved imports"
   await page.getByLabel("Select related module").selectOption("/provider");
   await page.getByRole("button", { name: "Explore dependencies", exact: true }).click();
   await expect(tab(page, "provider: Dependencies")).toBeVisible();
+});
+
+
+test("code map loads sections and hook addresses without reading code bytes", async ({ page }, info) => {
+  await tool(page, "Memory Map");
+  await page.getByRole("button", { name: "Load regions", exact: true }).click();
+  await page.getByLabel("Memory protection").selectOption("executable");
+  await page.getByRole("button", { name: "Region 0xfffffff000000000", exact: true }).click();
+  expect(calls).not.toContain("memory.codeInfo");
+  await page.getByRole("button", { name: "Inspect code", exact: true }).click();
+  await expect(page.getByLabel("Code region details")).toContainText("fixtureHook");
+  expect(calls).not.toContain("memory.dump");
+  await expect(page.getByRole("button", { name: "Range __text", exact: true })).toBeVisible();
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`code-map-${width}.png`) }); }
+  await page.getByRole("button", { name: "Binary layout", exact: true }).click();
+  await expect(tab(page, "Fixture: Layout")).toBeVisible();
 });

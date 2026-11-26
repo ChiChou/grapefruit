@@ -3,6 +3,7 @@ export interface Region {
   size: number;
   protection: string;
   module?: string;
+  modulePath?: string;
   file?: { path: string; offset: number; size: number };
 }
 export interface Segment { region: Region; start: bigint; end: bigint }
