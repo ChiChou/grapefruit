@@ -62,6 +62,9 @@ test.beforeEach(async ({ page }) => {
       if (key === "symbol.links") { ack(null, { path: args[0], name: "Fixture", capturedAt: Date.now(), partial: false, issues: [], dependencies: [{ name: "Facade", path: "/facade", type: "regular" }], imports: [{ name: "call", declared: "Facade", provider: "/provider", address: "0x1100", type: "function" }, { name: "optional", declared: "Missing", type: "function" }] }); return; }
       if (key === "memory.codeInfo") { ack(null, { capturedAt: Date.now(), base: args[0], size: 4096, protection: "r-x", module: { name: "Fixture", path: "/app/Fixture", base: args[0] }, partial: false, sections: [{ name: "__text", address: args[0], size: 4096 }] }); return; }
       if (key === "native.locations") { ack(null, { capturedAt: Date.now(), partial: false, items: [{ name: "fixtureHook", address: "0xfffffff000000100", module: "/app/Fixture" }] }); return; }
+      if (key === "dyld.capture") { ack(null, { capturedAt: Date.now(), uuid: "fixture-cache", base: "0x1000", size: 65536, files: ["/System/cache", "/System/cache.1"], total: 2, partial: false, issues: [], images: [{ path: "/System/Loaded", loaded: true, address: "0x1000" }, { path: "/System/Unused", loaded: false }], mappings: [{ address: "0x1000", size: 65536, protection: "r-x", file: "/System/cache" }] }); return; }
+      if (key === "dyld.inspect") { ack(null, { path: args[0], capturedAt: Date.now(), partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", size: 8192, protection: "r-x" }] }); return; }
+      if (key === "dyld.symbols") { ack(null, { capturedAt: Date.now(), available: true, partial: false, total: 1, issues: [], items: [{ name: "_local_entry", value: "0x100", address: args[0] === "/System/Loaded" ? "0x1100" : undefined }] }); return; }
       if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
       if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
@@ -1787,4 +1790,25 @@ test("code map loads sections and hook addresses without reading code bytes", as
   for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`code-map-${width}.png`) }); }
   await page.getByRole("button", { name: "Binary layout", exact: true }).click();
   await expect(tab(page, "Fixture: Layout")).toBeVisible();
+});
+
+
+test("dyld explorer distinguishes cached and loaded images and gates symbol reads", async ({ page }, info) => {
+  await tool(page, "Modules");
+  await page.getByRole("button", { name: "Cache", exact: true }).click();
+  expect(calls).not.toContain("dyld.capture");
+  await page.getByRole("button", { name: "Load shared cache", exact: true }).click();
+  await page.getByRole("button", { name: "Cached image /System/Unused", exact: true }).click();
+  await expect(page.getByText("Cached, not loaded in this process", { exact: true })).toBeVisible();
+  expect(calls).not.toContain("dyld.symbols"); expect(calls).not.toContain("memory.dump");
+  await page.getByRole("button", { name: "Load local symbols", exact: true }).click();
+  await expect(page.getByRole("button", { name: /_local_entry/ })).toBeDisabled();
+  await page.getByLabel("Cache symbol filter").fill("local");
+  await page.getByRole("button", { name: "Load local symbols", exact: true }).click();
+  await expect.poll(() => requests.filter((r) => r.key === "dyld.symbols").at(-1)?.args).toEqual(["/System/Unused", "local"]);
+  await page.getByLabel("Cache image scope").selectOption("loaded");
+  await expect(page.getByRole("button", { name: "Cached image /System/Unused", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Cached image /System/Loaded", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Binary layout", exact: true })).toBeVisible();
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`dyld-cache-${width}.png`) }); }
 });

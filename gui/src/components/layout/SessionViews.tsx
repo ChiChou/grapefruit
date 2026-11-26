@@ -1,3 +1,4 @@
+import { DyldCacheTab } from "../tabs/DyldCacheTab";
 import { ModuleGraphTab } from "../tabs/ModuleGraphTab";
 import { BinaryLayoutTab } from "../tabs/BinaryLayoutTab";
 import { ClassHierarchyTab } from "../tabs/ClassHierarchyTab";
@@ -68,6 +69,7 @@ import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 export const views = {
+    dyldCache: DyldCacheTab,
     moduleGraph: ModuleGraphTab,
     binaryLayout: BinaryLayoutTab,
     classHierarchy: ClassHierarchyTab,

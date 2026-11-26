@@ -1,3 +1,4 @@
+import * as dyld from "./modules/dyld.js";
 import * as hierarchy from "./modules/hierarchy.js";
 import * as assetcatalog from "./modules/assetcatalog.js";
 import * as checksec from "./modules/checksec/index.js";
@@ -37,6 +38,7 @@ if (!Process.findModuleByName("UIKit")) {
 }
 
 export default {
+  dyld,
   hierarchy,
   assetcatalog,
   il2cpp,

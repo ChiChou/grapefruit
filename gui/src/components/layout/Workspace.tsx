@@ -8,7 +8,7 @@ import { RuntimeProvider, useRuntimes } from "@/context/RuntimeContext";
 import { useSession } from "@/context/SessionContext";
 import { DockContext } from "@/context/DockContext";
 import { R2Provider } from "@/context/R2Context";
-import { required, routes } from "@/lib/workspace";
+import { required, routes, titles } from "@/lib/workspace";
 import { getPanelFeatures } from "@/lib/features";
 import SessionProvider from "../providers/SessionProvider";
 import { useTitle } from "./Shell";
@@ -98,7 +98,9 @@ function WorkspaceContent() {
         const feature = getPanelFeatures(platform, mode, runtimes).find((item) => item.component === component);
         const params: Record<string, unknown> = { ...feature?.params, ...values };
         if (values.size) params.size = Number(values.size);
-        open({ id: search ? `${component}:${search}` : feature?.id ?? component, component, title: values.name || values.className || values.fullName || values.path?.split("/").pop() || (component === "files" ? t("file_browser") : t(feature?.label ?? component)), params });
+        const subject = values.name || values.className || values.fullName || values.path?.split("/").pop();
+        const title = titles[component] ? subject ? `${subject}: ${titles[component]}` : titles[component] : subject || (component === "files" ? t("file_browser") : t(feature?.label ?? component));
+        open({ id: search ? `${component}:${search}` : feature?.id ?? component, component, title, params });
       }
     }
     navigate(base, { replace: true });

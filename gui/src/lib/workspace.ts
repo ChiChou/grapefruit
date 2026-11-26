@@ -1,11 +1,18 @@
 export interface ViewProps<P = Record<string, never>> { params: P }
 
+export const titles: Record<string, string> = {
+  dyldCache: "dyld shared cache",
+  classHierarchy: "Class hierarchy",
+  binaryLayout: "Binary layout",
+  moduleGraph: "Module dependencies",
+};
+
 export function control(name: "hooks" | "location" | "threads" | "device") {
   window.dispatchEvent(new CustomEvent("workspace:control", { detail: name }));
 }
 
 export const routes: Record<string, string> = {
-  moduleGraph: "modules/dependencies", binaryLayout: "modules/layout", classHierarchy: "classes/hierarchy", home: "home", componentMap: "components/map", timeline: "timeline",
+  dyldCache: "modules/cache", moduleGraph: "modules/dependencies", binaryLayout: "modules/layout", classHierarchy: "classes/hierarchy", home: "home", componentMap: "components/map", timeline: "timeline",
   handles: "handles", droidHandles: "handles/android",
   infoPlist: "info-plist", entitlements: "entitlements",
   moduleImports: "modules/imports", moduleSections: "modules/sections", moduleClasses: "modules/classes", moduleSymbols: "modules/symbols", moduleExported: "modules/exports",

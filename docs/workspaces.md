@@ -319,3 +319,32 @@ executed against host SQLite, callback-forwarding tests, and browser workflows a
 checked against Books on the connected iPhone. New SQLite writes, Android runtime
 inspection, and bridge capture still require live-device validation. Unity work is
 deferred; these additions do not collect heap or memory-content snapshots.
+
+### Runtime structure visualizers
+
+| View | Open from | Interaction |
+| --- | --- | --- |
+| Class hierarchy | Classes: **Class hierarchy** | Filter classes, expand ancestry and optionally show protocols/interfaces. Inspect declared methods and open Objective-C implementations or existing method/hook tools. Android classes retain loader identity. |
+| Binary layout | A module's actions: **Binary layout** | Compare segments and sections in runtime-address or header-file-offset coordinates. Zoom a selected range, explicitly load symbol addresses, open disassembly or read a small byte range. |
+| Module dependencies | A module's actions: **Dependencies** | Distinguish declared dependencies from resolved import providers and unresolved imports. Open related modules in separate documents without losing the current graph. |
+| Code map | **Memory Map**, executable filter, select a region, **Inspect code** | Inspect permissions and overlapping sections, locate an address, isolate regions outside known images and show active native export-hook addresses. |
+| dyld shared cache | iOS Modules: **Cache** | Explicitly load cache metadata, filter cached versus loaded images, inspect backing files and segments, and request local symbols when available. Loaded images link to runtime module tools. |
+
+These are timestamped metadata captures, not live memory views. Refresh is explicit.
+Byte reads are separate actions limited to small ranges; no full memory snapshot is
+collected. Native export-hook markers do not include built-in or Objective-C hooks.
+Symbol markers identify addresses, not inferred function extents. File offsets from
+shared-cache image headers can refer to cache files rather than standalone dylibs.
+
+Class collection bounds metadata traversal by count, depth and elapsed time; native
+class enumeration itself cannot be interrupted by that budget. Large captures report
+partial results and can be narrowed with the class filter. Graph expansion preserves
+the current neighborhood instead of replacing the view when its node limit is reached.
+
+The cache explorer uses Apple's dyld introspection APIs on supported iOS versions;
+it reports unavailable APIs rather than trying to load missing images. Its metadata
+snapshot is disposed after each query. Collection is capped at 15,000 images, 4,096
+mappings and 256 segments per image. Local symbol reads are opt-in, bounded to 200,000
+entries examined, 1,000 results and a 200 ms scan budget. A missing local-symbol file
+is shown as unavailable. Unloaded images retain unslid symbol values without offering
+runtime navigation to an invented address.

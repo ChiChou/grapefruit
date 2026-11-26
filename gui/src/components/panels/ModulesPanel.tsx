@@ -71,6 +71,7 @@ export function ModuleHeader({ path }: { path: string }) {
 }
 
 export function ModulesPanel() {
+  const { platform, pid } = useSession();
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
   const [search, setSearch] = useState("");
@@ -86,6 +87,7 @@ export function ModulesPanel() {
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("modules_search")} placeholder={t("modules_search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
+      {platform !== Platform.Droid && <Button size="xs" variant="ghost" title="dyld shared cache" onClick={() => openFilePanel({ id: "dyldCache", component: "dyldCache", title: "dyld shared cache", params: { workspacePid: pid } })}>Cache</Button>}
       <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filtered.length} / {modules.length}</span>
       <Button variant="ghost" size="icon-xs" aria-label={t("reload")} title={t("reload")} data-action="refresh" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
     </div>
