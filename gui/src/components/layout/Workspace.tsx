@@ -172,8 +172,8 @@ function WorkspaceContent() {
                 <section aria-label={t("documents")} className="h-full min-w-0">{lastPid.current !== undefined && <Documents key={storageKey} onReady={onReady} />}</section>
               </ResizablePanel>
               <ResizableHandle />
-              <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "0%"} minSize="10%" collapsible collapsedSize={0} onResize={(size) => setBottomPanelVisible(size.asPercentage > 0)}>
-                <div hidden={!bottomPanelVisible} className="h-full"><BottomPanelView storageKey={`${storageKey}:output-tab`} /></div>
+              <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "32px"} minSize="160px" collapsible collapsedSize="32px" onResize={(size) => setBottomPanelVisible(size.inPixels > 33)}>
+                <BottomPanelView storageKey={`${storageKey}:output-tab`} collapsed={!bottomPanelVisible} onExpand={() => setBottomPanelVisible(true)} onToggle={() => setBottomPanelVisible((value) => !value)} />
               </ResizablePanel>
             </ResizablePanelGroup>
           </ResizablePanel>

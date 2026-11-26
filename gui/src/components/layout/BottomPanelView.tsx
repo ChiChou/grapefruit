@@ -6,8 +6,11 @@ import {
   Activity,
   Anchor,
   Terminal,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Status, Platform, useSession } from "@/context/SessionContext";
 
@@ -15,7 +18,7 @@ import { LogPanel, type LogViewerHandle } from "../shared/LogPanel";
 import { HookResultsView } from "../shared/HookResultsView";
 import { CodeScratchPadTab } from "../tabs/CodeScratchPadTab";
 
-export function BottomPanelView({ storageKey }: { storageKey: string }) {
+export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: { storageKey: string; collapsed: boolean; onExpand: () => void; onToggle: () => void }) {
   const { fruity, droid, platform, status, socket, device, identifier } =
     useSession();
   const [activeTab, setActiveTab] = useState<string>(() => {
@@ -119,10 +122,11 @@ export function BottomPanelView({ storageKey }: { storageKey: string }) {
   return (
     <Tabs
       value={activeTab}
-      onValueChange={setActiveTab}
+      onValueChange={(value) => { setActiveTab(value); onExpand(); }}
       className="workspace-panel h-full gap-0 flex flex-col"
     >
-      <TabsList className="native-chrome h-8! w-full shrink-0 justify-start gap-0 rounded-none border-b bg-sidebar p-0 px-2">
+      <div className="native-chrome flex h-8 shrink-0 items-center border-b bg-sidebar">
+      <TabsList onClick={(event) => { if ((event.target as HTMLElement).closest('[role="tab"]')) onExpand(); }} className="h-full! min-w-0 flex-1 justify-start gap-0 overflow-x-auto rounded-none bg-transparent p-0 px-2">
         <TabsTrigger
           value="logs"
           className="h-full flex-none rounded-none border-0 border-b-2 border-transparent px-3 text-xs font-normal shadow-none data-active:border-primary data-active:bg-transparent dark:data-active:bg-transparent dark:data-active:border-primary flex items-center gap-1.5"
@@ -152,11 +156,13 @@ export function BottomPanelView({ storageKey }: { storageKey: string }) {
           {t("code_scratch_pad")}
         </TabsTrigger>
       </TabsList>
+      <Button variant="ghost" size="icon-xs" className="mx-1 shrink-0" aria-label={collapsed ? "Expand bottom panel" : "Collapse bottom panel"} title={collapsed ? "Expand bottom panel" : "Collapse bottom panel"} aria-expanded={!collapsed} onClick={onToggle}>{collapsed ? <ChevronUp /> : <ChevronDown />}</Button>
+      </div>
       <TabsContent
         value="logs"
         className="flex-1 overflow-hidden mt-0"
         keepMounted
-        hidden={activeTab !== "logs"}
+        hidden={collapsed || activeTab !== "logs"}
       >
         <LogPanel
           ref={syslogRef}
@@ -168,7 +174,7 @@ export function BottomPanelView({ storageKey }: { storageKey: string }) {
         value="hooks"
         className="flex-1 overflow-hidden mt-0"
         keepMounted
-        hidden={activeTab !== "hooks"}
+        hidden={collapsed || activeTab !== "hooks"}
       >
         <HookResultsView />
       </TabsContent>
@@ -176,7 +182,7 @@ export function BottomPanelView({ storageKey }: { storageKey: string }) {
         value="agent-logs"
         className="flex-1 overflow-hidden mt-0"
         keepMounted
-        hidden={activeTab !== "agent-logs"}
+        hidden={collapsed || activeTab !== "agent-logs"}
       >
         <LogPanel
           ref={logRef}
@@ -188,7 +194,7 @@ export function BottomPanelView({ storageKey }: { storageKey: string }) {
         value="repl"
         className="flex-1 overflow-hidden mt-0"
         keepMounted
-        hidden={activeTab !== "repl"}
+        hidden={collapsed || activeTab !== "repl"}
       >
         <CodeScratchPadTab />
       </TabsContent>
