@@ -11,6 +11,7 @@ export function close(panel: IDockviewPanel) {
 }
 
 export function canLeave(element: HTMLElement | null) {
+  if (element?.querySelector('[data-unsaved="true"]')) { toast.info("Commit or revert pending changes before closing."); return false; }
   if (!element?.querySelector('[data-hex-dirty="true"]')) return true;
   toast.info(i18n.t("hex_unsaved"));
   return false;

@@ -81,6 +81,10 @@ test.beforeEach(async ({ page }) => {
         ack(null, null); return;
       }
       if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
+      if (key === "sqlite.schema") { ack(null, [{ name: "records", kind: "table", sql: "CREATE TABLE records(id INTEGER PRIMARY KEY, name TEXT, parent INTEGER REFERENCES parents(id))", columns: [{ name: "id", type: "INTEGER", pk: 1 }, { name: "name", type: "TEXT" }, { name: "parent", type: "INTEGER" }], keys: [{ id: 0, table: "parents", from: "parent", to: "id", onDelete: "CASCADE", onUpdate: "NO ACTION" }], indexes: [] }, { name: "parents", kind: "table", sql: "CREATE TABLE parents(id INTEGER PRIMARY KEY)", columns: [{ name: "id", type: "INTEGER", pk: 1 }], keys: [], indexes: [] }]); return; }
+      if (key === "sqlite.page") { ack(null, { columns: ["id", "name", "parent"], types: ["INTEGER", "TEXT", "INTEGER"], rows: [[{ kind: "integer", value: "1" }, { kind: "text", value: calls.includes("sqlite.commit") ? "updated" : "original" }, { kind: "integer", value: "2" }]], editable: true, offset: args[2]?.offset ?? 0, more: true, elapsed: 2 }); return; }
+      if (key === "sqlite.commit") { ack(null, { updated: 1 }); return; }
+      if (key === "sqlite.execute") { ack(null, { columns: ["name"], types: ["TEXT"], rows: [[{ kind: "text", value: "records" }]], more: false, elapsed: 1 }); return; }
       const result = key === "info.basics" ? { main: "Fixture", tmp: "/home/tmp", label: "Fixture", semVer: "1.0", version: "1", languages: ["en", "it", "zh-Hans"], developmentLanguage: "en" } :
         key === "fs.plist" ? { xml: archiveXml, value: { $archiver: "NSKeyedArchiver" } } :
         key === "ui.handlers" ? { capturedAt: Date.now(), view: "UIButton", items: [{ event: "Touch up inside", target: "FixtureController", method: "- tap:", address: "0x1000", module: "Fixture" }, { event: "Primary action", note: "UIAction: block handler is not exposed as a selector" }], truncated: false, issues: [] } :
@@ -1598,4 +1602,41 @@ test("UI events navigate from a selected view to handler code without invoking a
   expect(calls).not.toContain("objc.swizzle");
   await properties.getByRole("button", { name: "Disassembly", exact: true }).click();
   await expect(documents.getByRole("tab", { name: "Linear", exact: true })).toBeVisible();
+});
+
+
+test("SQLite workbench stages edits, navigates schema and bounds results", async ({ page }, info) => {
+  await page.goto(`${base}/files`);
+  const row = page.getByRole("row").filter({ hasText: "Music.plist" });
+  await row.getByRole("button", { name: "Open with", exact: true }).click();
+  await page.getByRole("menuitem", { name: /SQLite/ }).click();
+  const doc = page.getByTestId("documents");
+  await expect(doc.getByRole("option", { name: "records", exact: true })).toBeVisible();
+  await expect(doc.getByRole("button", { name: "original", exact: true })).toBeVisible();
+  await doc.getByRole("button", { name: "original", exact: true }).click();
+  await doc.getByRole("button", { name: "Edit cell", exact: true }).click();
+  await doc.getByRole("textbox", { name: "Cell value", exact: true }).fill("updated");
+  await doc.getByRole("button", { name: "Stage cell", exact: true }).click();
+  await expect(doc.getByRole("tab", { name: "SQL", exact: true })).toBeDisabled();
+  expect(calls.filter((key) => key === "sqlite.commit")).toHaveLength(0);
+  await expect(doc.getByRole("complementary", { name: "Cell inspector" })).toContainText("Original");
+  await doc.getByRole("button", { name: "Commit changes", exact: true }).click();
+  await expect.poll(() => calls.filter((key) => key === "sqlite.commit").length).toBe(1);
+  expect(requests.find((request) => request.key === "sqlite.commit")?.args[2]).toEqual([{ before: [{ kind: "integer", value: "1" }, { kind: "text", value: "original" }, { kind: "integer", value: "2" }], changes: [{ column: "name", value: { kind: "text", value: "updated" } }] }]);
+  await expect(doc.getByRole("button", { name: "updated", exact: true })).toBeVisible();
+  await doc.getByRole("tab", { name: "Structure", exact: true }).click();
+  await expect(doc.getByText(/ON DELETE CASCADE/)).toBeVisible();
+  await doc.getByRole("tab", { name: "Relationships", exact: true }).click();
+  await expect(doc.locator("[data-archive-node]").first()).toBeVisible();
+  for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await doc.getByRole("button", { name: "Fit archive graph", exact: true }).click(); await page.screenshot({ path: info.outputPath(`sqlite-graph-${width}.png`) }); }
+  await doc.getByRole("tab", { name: "Data", exact: true }).click();
+  await doc.getByRole("combobox", { name: "Filter column", exact: true }).selectOption("name");
+  await doc.getByRole("textbox", { name: "Filter rows", exact: true }).fill("quote'");
+  await doc.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect.poll(() => requests.filter((request) => request.key === "sqlite.page").at(-1)?.args[2]?.filter).toBe("quote'");
+  await page.screenshot({ path: info.outputPath("sqlite-tablet.png") });
+  await doc.getByRole("tab", { name: "SQL", exact: true }).click();
+  await doc.getByRole("button", { name: "Run selection / statement", exact: true }).click();
+  await expect.poll(() => calls.filter((key) => key === "sqlite.execute").length).toBe(1);
+  await expect(doc.getByRole("button", { name: "records", exact: true })).toBeVisible();
 });
