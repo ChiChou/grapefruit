@@ -1,3 +1,4 @@
+import { script as trafficScript, type Traffic, type TrafficAction } from "@/common/rn-traffic.js";
 import ObjC from "frida-objc-bridge";
 import {
   type RNArch,
@@ -279,3 +280,11 @@ setImmediate(() => {
   hookBundleLoader();
   hookLegacyBundleExec();
 });
+
+export async function traffic(handle: string, arch: RNArch, action: TrafficAction = "read"): Promise<Traffic> {
+  if (arch !== "legacy") return { available: false, active: false, expires: 0, dropped: 0, items: [], reason: "Bridgeless/JSI capture is not supported by the legacy bridge observer." };
+  const result = JSON.parse(await inject(handle, arch, trafficScript(action)));
+  if (result?.error) throw new Error(result.error);
+  if (!result || !Array.isArray(result.items)) throw new Error("Unexpected bridge capture response");
+  return result;
+}

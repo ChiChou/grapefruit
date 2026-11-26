@@ -1,3 +1,4 @@
+import { ReactTrafficTab } from "../tabs/ReactTrafficTab";
 import { DroidUIEventsTab } from "../tabs/DroidUIEventsTab";
 import { UIEventsTab } from "../tabs/UIEventsTab";
 import { DroidComponentMapTab } from "../tabs/DroidComponentMapTab";
@@ -96,6 +97,7 @@ export const views = {
     keystore: DroidKeystoreTab,
     componentMap: DroidComponentMapTab,
     droidUIEvents: DroidUIEventsTab,
+    reactTraffic: ReactTrafficTab,
     droidManifest: DroidManifestTab,
     droidProviders: DroidProvidersTab,
     xpc: FruityXPCTab,

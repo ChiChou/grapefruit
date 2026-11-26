@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { runInNewContext } from "node:vm";
+import { script } from "../src/common/rn-traffic.ts";
+test("React Native bridge capture is bounded, preserves observers and restores on stop", () => {
+  let forwarded = 0, now = 1000, getter = 0;
+  const previous = () => { forwarded++; };
+  const bridge: any = { enqueueNativeCall() {}, __spy: previous };
+  const context = { __fbBatchedBridge: bridge, __fbBatchedBridgeConfig: { remoteModuleConfig: [["Storage", {}, ["read"]]] }, Date: { now: () => now }, setTimeout: () => 1, clearTimeout() {} };
+  const run = (action: "read" | "start" | "stop") => runInNewContext(script(action), context);
+  assert.equal(run("read").active, false); assert.equal(bridge.__spy, previous);
+  assert.equal(run("start").active, true);
+  const payload: any = { text: "x".repeat(10000) }; payload.self = payload; Object.defineProperty(payload, "secret", { enumerable: true, get() { getter++; throw new Error("getter invoked"); } });
+  bridge.__spy({ type: 1, module: "0", method: 0, args: [payload] });
+  const result = run("read");
+  assert.equal(result.items[0].channel, "Storage"); assert.equal(result.items[0].method, "read");
+  assert.equal(result.items[0].args[0].self, "[circular]"); assert.equal(getter, 0);
+  assert.ok(JSON.stringify(result.items[0]).length < 3000);
+  bridge.__spy({ type: 1, module: "AlertManager", method: "alert", args: [{ message: "frida-callback:1:content" }] });
+  assert.equal(run("read").items.length, 1);
+  for (let i = 0; i < 1500; i++) bridge.__spy({ type: 0, module: "Events", method: "receive", args: [i] });
+  assert.equal(run("read").items.length, 1000); assert.equal(run("read").dropped, 501);
+  assert.equal(forwarded, 1502);
+  run("stop"); assert.equal(bridge.__spy, previous);
+  run("start"); now += 60001; assert.equal(run("read").active, false); assert.equal(bridge.__spy, previous);
+  run("start"); const replacement = () => {}; bridge.__spy = replacement; run("stop"); assert.equal(bridge.__spy, replacement);
+});
+test("React Native capture rejects unavailable bridges without installing globals", () => {
+  assert.equal(runInNewContext(script("start"), {}).available, false);
+  assert.throws(() => script("invalid" as any));
+});

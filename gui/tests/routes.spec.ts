@@ -18,6 +18,7 @@ let il2cppError = false;
 let delays: Record<string, number> = {};
 const archiveFixture = readFileSync(new URL("./fixtures/keyed-archive.plist", import.meta.url), "utf8");
 let archiveXml = archiveFixture;
+let rnArch = "bridgeless";
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -32,6 +33,8 @@ async function text(editor: Locator, value: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  rnArch = "bridgeless";
+  let rnRecording = false;
   delays = {};
   archiveXml = archiveFixture;
   sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
@@ -81,6 +84,12 @@ test.beforeEach(async ({ page }) => {
         ack(null, null); return;
       }
       if (key === "url.open" && args[0].includes("fail")) { ack("Handler unavailable"); return; }
+      if (key === "rn.traffic") {
+        if (args[1] !== "legacy") { ack(null, { available: false, active: false, expires: 0, dropped: 0, items: [], reason: "Bridgeless/JSI capture is not supported by the legacy bridge observer." }); return; }
+        if (args[2] === "start") rnRecording = true;
+        if (args[2] === "stop") rnRecording = false;
+        ack(null, { available: true, active: rnRecording, expires: Date.now()+60000, dropped: 0, items: calls.filter((key) => key === "rn.traffic").length > 1 ? [{ id: 1, capturedAt: Date.now(), channel: "FixtureStorage", method: "read", direction: "js", args: ["account"] }, { id: 2, capturedAt: Date.now()+10, channel: "Events", method: "updated", direction: "native", args: [true] }] : [] }); return;
+      }
       if (key === "ui.snapshot") { ack(null, { capturedAt: 1000, views: [{ id: "dui:1:0", name: "android.widget.FrameLayout", bounds: [0,0,400,800], visible: true }, { id: "dui:1:1", parent: 0, name: "android.widget.Button", text: "Continue", resource: "fixture:id/continue", bounds: [10,20,100,50], visible: true }], truncated: false, issues: [] }); return; }
       if (key === "ui.handlers" && String(args[0]).startsWith("dui:")) { ack(null, { items: [{ event: "Click", target: "test.fixture.ClickListener", method: "onClick", argumentTypes: ["android.view.View"], returnType: "void" }], issues: [] }); return; }
       if (key === "sqlite.schema") { ack(null, [{ name: "records", kind: "table", sql: "CREATE TABLE records(id INTEGER PRIMARY KEY, name TEXT, parent INTEGER REFERENCES parents(id))", columns: [{ name: "id", type: "INTEGER", pk: 1 }, { name: "name", type: "TEXT" }, { name: "parent", type: "INTEGER" }], keys: [{ id: 0, table: "parents", from: "parent", to: "id", onDelete: "CASCADE", onUpdate: "NO ACTION" }], indexes: [] }, { name: "parents", kind: "table", sql: "CREATE TABLE parents(id INTEGER PRIMARY KEY)", columns: [{ name: "id", type: "INTEGER", pk: 1 }], keys: [], indexes: [] }]); return; }
@@ -129,7 +138,7 @@ test.beforeEach(async ({ page }) => {
         key === "threads.stop" ? (trace = { ...trace, active: false, reason: "stopped", stoppedAt: Date.now() }) :
         key === "threads.trace" ? trace :
         key === "rn.arch" ? { legacy: false, bridgeless: true } :
-        key === "rn.list" ? [{ handle: "0x1234", arch: "bridgeless", className: "RCTInstance" }] :
+        key === "rn.list" ? [{ handle: "0x1234", arch: rnArch, className: "RCTInstance" }] :
         key === "rn.inspect" ? { bundle: "file:///app/main.jsbundle", engine: "hermes", issues: [], modules: [{ name: "FixtureStorage", className: "FixtureStorage", initialized: true }, { name: "Networking", className: "RCTNetworking", initialized: false }] } :
         key === "rn.methods" ? [{ name: "- read:resolve:reject:", signature: "v40@0:8@16@?24@?32" }] :
         key === "flutter.inspect" ? { engines: [{ id: "0x4567", className: "FlutterEngine", isolate: "isolates/42", running: true, view: "FlutterViewController", plugins: [{ name: "FixturePlugin", className: "FixturePlugin" }] }], channels: [{ id: "0x5678", name: "fixture/storage", type: "method", codec: "FlutterStandardMethodCodec", messenger: "0x4567" }], libraries: [{ name: "Flutter", path: "/app/Flutter", base: "0x1000", size: 4096 }], issues: [] } :
@@ -1685,4 +1694,28 @@ test("Flutter sequence pairs explicit call IDs and keeps large histories virtual
   await expect.poll(() => doc.getByRole("option").count()).toBeLessThan(80);
   await doc.getByRole("tab", { name: "table", exact: true }).click();
   await expect(doc.getByRole("table")).toBeVisible();
+});
+
+
+test("React Native bridge capture requires Start and links recorded modules", async ({ page }, info) => {
+  rnArch = "legacy";
+  await tool(page, "React Native");
+  await page.getByRole("button", { name: "Bridge traffic 0x1234", exact: true }).click();
+  const doc = page.getByTestId("documents");
+  await expect(doc.getByRole("button", { name: "Capture 60 s", exact: true })).toBeEnabled();
+  expect(requests.filter((request) => request.key === "rn.traffic" && request.args[2] === "start")).toHaveLength(0);
+  await doc.getByRole("button", { name: "Capture 60 s", exact: true }).click();
+  await expect(doc.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await doc.getByRole("option", { name: "FixtureStorage · read · message", exact: true }).click();
+  await expect(doc.getByRole("complementary", { name: "React bridge payload" })).toContainText("account");
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: info.outputPath(`react-sequence-${width}.png`) }); }
+  await doc.getByRole("button", { name: "Stop", exact: true }).click();
+  await doc.getByRole("button", { name: "Native module", exact: true }).click();
+  await expect(tab(page, "FixtureStorage")).toBeVisible();
+});
+test("React Native bridge viewer reports bridgeless capture as unavailable", async ({ page }) => {
+  await tool(page, "React Native");
+  await page.getByRole("button", { name: "Bridge traffic 0x1234", exact: true }).click();
+  await expect(page.getByText("Bridgeless/JSI capture is not supported by the legacy bridge observer.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Capture 60 s", exact: true })).toBeDisabled();
 });

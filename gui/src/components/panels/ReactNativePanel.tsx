@@ -3,7 +3,7 @@ import { AnalyzeFile } from "@/components/shared/AnalyzeFile";
 import { bundlePath } from "@/lib/runtime-source";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Braces, Code, Download, FileSearch, Info, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Activity, Braces, Code, Download, FileSearch, Info, RefreshCw, Search, Trash2 } from "lucide-react";
 import type { RNInstance } from "@agent/common/hermes";
 import { useSession, Status } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
@@ -73,6 +73,7 @@ export function ReactNativePanel() {
             <span className="block truncate">{instance.className}</span><span className="mt-1 block font-mono text-[10px] text-muted-foreground">{instance.arch} · {instance.handle}{instance.handle === selected?.handle && details.data?.engine && ` · ${details.data.engine}`}</span>
           </button>
           <Button size="icon-xs" variant="ghost" aria-label={`Inspect ${instance.handle}`} title="Inspect" onClick={() => open(instance)}><Info /></Button>
+          <Button size="icon-xs" variant="ghost" aria-label={`Bridge traffic ${instance.handle}`} title="Bridge traffic" onClick={() => openFilePanel({ id: `rn-traffic:${instance.handle}`, component: "reactTraffic", title: "React Native Traffic", params: { ...instance } })}><Activity /></Button>
           <Button size="icon-xs" variant="ghost" aria-label={`Console ${instance.handle}`} title="Console" onClick={() => open(instance, undefined, true)}><Code /></Button>
         </div>)}
       </div>
