@@ -331,6 +331,7 @@ deferred; these additions do not collect heap or memory-content snapshots.
 | dyld shared cache | iOS Modules: **Cache** | Explicitly load cache metadata, filter cached versus loaded images, inspect backing files and segments, and request local symbols when available. Loaded images link to runtime module tools. |
 
 These are timestamped metadata captures, not live memory views. Refresh is explicit.
+Memory Map captures region metadata when opened; switching tabs preserves that capture.
 Byte reads are separate actions limited to small ranges; no full memory snapshot is
 collected. Native export-hook markers do not include built-in or Objective-C hooks.
 Symbol markers identify addresses, not inferred function extents. File offsets from

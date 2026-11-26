@@ -15,7 +15,7 @@ import { bytes, color, layout } from "@/lib/regions";
 export function MemoryRegionsTab() {
   const { status, pid } = useSession();
   const { openFilePanel } = useDock();
-  const query = usePlatformQuery(["memory", "regions"], (api) => api.memory.regions(), { enabled: false, retry: false });
+  const query = usePlatformQuery(["memory", "regions"], (api) => api.memory.regions(), { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false });
   const [filter, setFilter] = useState("");
   const [protection, setProtection] = useState("all");
   const [unowned, setUnowned] = useState(false);

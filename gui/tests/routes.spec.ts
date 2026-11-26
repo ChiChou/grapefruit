@@ -1441,15 +1441,15 @@ test("plist XML inspection preserves wide integers and rejects excessive or ambi
 });
 
 
-test("memory map enumerates metadata on demand and opens bytes only on explicit request", async ({ page }, info) => {
+test("memory map enumerates metadata on open and opens bytes only on explicit request", async ({ page }, info) => {
   await tool(page, "Memory Map");
   const documents = page.getByTestId("documents");
-  await expect(documents.getByRole("button", { name: "Load regions", exact: true })).toBeVisible();
-  expect(calls.filter((key) => key === "memory.regions")).toHaveLength(0);
-  await documents.getByRole("button", { name: "Load regions", exact: true }).click();
   await expect(documents.getByText("Region metadata, 10 ms", { exact: true })).toBeVisible();
   expect(calls.filter((key) => key === "memory.regions")).toHaveLength(1);
   expect(calls).not.toContain("memory.dump");
+  await tab(page, "Home").click();
+  await tab(page, "Memory Map").click();
+  expect(calls.filter((key) => key === "memory.regions")).toHaveLength(1);
   await documents.getByRole("button", { name: "Region 0xfffffff000000000", exact: true }).click();
   await expect(documents.getByRole("region", { name: "Selected memory region" })).toContainText("0xfffffff000000000–0xfffffff000001000");
   await documents.getByRole("button", { name: "Fit selected region", exact: true }).click();
@@ -1779,7 +1779,6 @@ test("module relationships distinguish declared libraries from resolved imports"
 
 test("code map loads sections and hook addresses without reading code bytes", async ({ page }, info) => {
   await tool(page, "Memory Map");
-  await page.getByRole("button", { name: "Load regions", exact: true }).click();
   await page.getByLabel("Memory protection").selectOption("executable");
   await page.getByRole("button", { name: "Region 0xfffffff000000000", exact: true }).click();
   expect(calls).not.toContain("memory.codeInfo");
