@@ -1,3 +1,4 @@
+import { callId } from "@/common/hooks/call-id.js";
 import ObjC from "frida-objc-bridge";
 
 import { toJS } from "@/fruity/bridge/object.js";
@@ -9,6 +10,7 @@ const subject = "flutter";
 const hooks: InvocationListener[] = [];
 const hookedBlocks = new Set<string>();
 let running = false;
+const results = new Map<string, ObjC.Object>();
 
 function getName(channel: ObjC.Object) {
   return channel.$ivars._name.toString();
@@ -38,7 +40,7 @@ export function start() {
             const ctx = ObjC.getBoundData(new ObjC.Object(args[0])) as
               | { name: string }
               | undefined;
-            if (!ctx) return;
+            if (!ctx?.name) return;
             const call = new ObjC.Object(args[1]);
             const method = call.method().toString();
             let jsArgs: unknown;
@@ -47,15 +49,12 @@ export function start() {
               jsArgs = toJS(call.arguments());
             } catch (_) {}
 
-            emit("method", "dart", ctx.name, { method, args: jsArgs });
+            const id = callId();
+            emit("method", "dart", ctx.name, { method, args: jsArgs, callId: id, phase: "request", expectsReply: !args[2].isNull() });
 
             const result = args[2];
             if (!result.isNull()) {
-              ObjC.bind(new ObjC.Object(result), {
-                name: ctx.name,
-                method,
-                dir: "native" as Direction,
-              });
+              bindResult(result, ctx.name, method, "native", id);
               hookBlock(result, resultHook);
             }
           },
@@ -69,14 +68,11 @@ export function start() {
         const a = args[3].isNull() ? null : toJS(new ObjC.Object(args[3]));
         const result = args[4];
 
-        emit("method", "native", name, { method, args: a });
+        const id = callId();
+        emit("method", "native", name, { method, args: a, callId: id, phase: "request", expectsReply: !result.isNull() });
 
         if (!result.isNull()) {
-          ObjC.bind(new ObjC.Object(result), {
-            name,
-            method,
-            dir: "dart" as Direction,
-          });
+          bindResult(result, name, method, "dart", id);
           hookBlock(result, resultHook);
         }
       },
@@ -87,7 +83,7 @@ export function start() {
         const method = new ObjC.Object(args[2]).toString();
         const a = args[3].isNull() ? null : toJS(new ObjC.Object(args[3]));
 
-        emit("method", "native", name, { method, args: a });
+        emit("method", "native", name, { method, args: a, callId: callId(), phase: "request", expectsReply: false });
       },
     },
   };
@@ -113,7 +109,7 @@ export function start() {
               const ctx = ObjC.getBoundData(new ObjC.Object(args[0])) as
                 | { name: string }
                 | undefined;
-              if (!ctx) return;
+              if (!ctx?.name) return;
               let msg: unknown;
               try {
                 msg = args[1].isNull() ? null : toJS(new ObjC.Object(args[1]));
@@ -172,17 +168,29 @@ export function start() {
   }
 }
 
+type ResultContext = { name: string; method: string; dir: Direction; callId?: string; complete?: boolean };
+function bindResult(pointer: NativePointer, name: string, method: string, dir: Direction, id: string) {
+  const block = new ObjC.Object(pointer);
+  const previous = ObjC.getBoundData(block) as ResultContext | undefined;
+  // A reused outstanding callback cannot identify which invocation completed.
+  ObjC.bind(block, { name, method, dir, callId: previous?.complete === false ? undefined : id, complete: false });
+  results.set(pointer.toString(), block);
+  if (results.size > 4096) { const oldest = results.keys().next().value!; ObjC.unbind(results.get(oldest)!); results.delete(oldest); }
+}
 const resultHook: InvocationListenerCallbacks = {
   onEnter(args) {
     const ctx = ObjC.getBoundData(new ObjC.Object(args[0])) as
-      | { name: string; method: string; dir: Direction }
+      | ResultContext
       | undefined;
-    if (!ctx) return;
+    if (!ctx?.name) return;
     let res: unknown;
     try {
       res = args[1].isNull() ? null : toJS(new ObjC.Object(args[1]));
     } catch (_) {}
-    emit("method", ctx.dir, ctx.name, { method: ctx.method, result: res });
+    emit("method", ctx.dir, ctx.name, { method: ctx.method, result: res, callId: ctx.complete ? undefined : ctx.callId, phase: "result" });
+    ctx.complete = true;
+    results.delete(args[0].toString());
+    ObjC.unbind(new ObjC.Object(args[0]));
   },
 };
 
@@ -192,6 +200,8 @@ export function stop() {
   }
   hooks.length = 0;
   hookedBlocks.clear();
+  for (const block of results.values()) ObjC.unbind(block);
+  results.clear();
   running = false;
 }
 
@@ -223,7 +233,7 @@ function hookStreamHandler(handler: ObjC.Object) {
           const ctx = ObjC.getBoundData(new ObjC.Object(args[0])) as
             | { name: string }
             | undefined;
-          if (!ctx) return;
+          if (!ctx?.name) return;
           let a: unknown;
           try {
             a = args[2].isNull() ? null : toJS(new ObjC.Object(args[2]));
@@ -239,7 +249,7 @@ function hookBlock(
   block: NativePointer,
   callbacks: InvocationListenerCallbacks,
 ) {
-  const invoke = block.add(16).readPointer();
+  const invoke = block.add(Process.pointerSize + 8).readPointer();
   const key = invoke.strip().toString();
   if (hookedBlocks.has(key)) return;
   hookedBlocks.add(key);
@@ -252,5 +262,5 @@ function emit(
   channel: string,
   detail: Record<string, unknown>,
 ) {
-  send({ subject, type, dir, channel, ...detail });
+  if (running) send({ subject, type, dir, channel, capturedAt: Date.now(), ...detail });
 }

@@ -1,3 +1,4 @@
+import { callId } from "@/common/hooks/call-id.js";
 import Java from "frida-java-bridge";
 
 import { hook } from "@/common/hooks/java.js";
@@ -74,6 +75,20 @@ function hookMethodChannel() {
   const MethodCallHandler = Java.use(
     "io.flutter.plugin.common.MethodChannel$MethodCallHandler",
   );
+  const Result = Java.use("io.flutter.plugin.common.MethodChannel$Result");
+  const ResultProxy = Java.registerClass({
+    name: nextClassName("Result"), implements: [Result],
+    fields: { delegate: "io.flutter.plugin.common.MethodChannel$Result", channelName: "java.lang.String", methodName: "java.lang.String", requestId: "java.lang.String", direction: "java.lang.String" },
+    methods: {
+      $init: [{ returnType: "void", argumentTypes: ["io.flutter.plugin.common.MethodChannel$Result", "java.lang.String", "java.lang.String", "java.lang.String", "java.lang.String"], implementation(this: Java.Wrapper, delegate: Java.Wrapper, channel: Java.Wrapper, method: Java.Wrapper, id: Java.Wrapper, dir: Java.Wrapper) { this.delegate.value = delegate; this.channelName.value = channel; this.methodName.value = method; this.requestId.value = id; this.direction.value = dir; } }],
+      success: [{ returnType: "void", argumentTypes: ["java.lang.Object"], implementation(this: Java.Wrapper, value: Java.Wrapper) { reply(this, safelyConvert(value), "success"); this.delegate.value.success(value); } }],
+      error: [{ returnType: "void", argumentTypes: ["java.lang.String", "java.lang.String", "java.lang.Object"], implementation(this: Java.Wrapper, code: Java.Wrapper, message: Java.Wrapper, details: Java.Wrapper) { reply(this, { code: code?.toString(), message: message?.toString(), details: safelyConvert(details) }, "error"); this.delegate.value.error(code, message, details); } }],
+      notImplemented: [{ returnType: "void", argumentTypes: [], implementation(this: Java.Wrapper) { reply(this, null, "notImplemented"); this.delegate.value.notImplemented(); } }],
+    },
+  });
+  function reply(self: Java.Wrapper, result: unknown, outcome: string) {
+    emit("method", self.direction.value.toString() as Direction, self.channelName.value.toString(), { method: self.methodName.value.toString(), callId: self.requestId.value.toString(), phase: "result", outcome, result });
+  }
   const classNameBase = "MCH";
   const HandlerProxy = Java.registerClass({
     name: nextClassName(classNameBase),
@@ -112,8 +127,9 @@ function hookMethodChannel() {
             const method = call.method.value?.toString() || "<unknown>";
             const args = safelyConvert(call.arguments.value);
 
-            emit("method", "dart", name, { method, args });
-            this.delegate.value.onMethodCall(call, result);
+            const id = callId();
+            emit("method", "dart", name, { method, args, callId: id, phase: "request", expectsReply: !!result });
+            this.delegate.value.onMethodCall(call, result ? ResultProxy.$new(result, name, method, id, "native") : result);
           },
         },
       ],
@@ -128,19 +144,6 @@ function hookMethodChannel() {
     HandlerProxy,
   );
 
-  // invokeMethod(String, Object)
-  hooks.push(hook(
-    MethodChannel.invokeMethod.overload("java.lang.String", "java.lang.Object"),
-    (original, self, args) => {
-      const [method, a] = args as [Java.Wrapper, Java.Wrapper];
-      emit("method", "native", self.name.value, {
-        method: method?.toString() || "<unknown>",
-        args: safelyConvert(a),
-      });
-      return original.call(self, method, a);
-    },
-  ));
-
   // invokeMethod(String, Object, Result)
   hooks.push(hook(
     MethodChannel.invokeMethod.overload(
@@ -154,11 +157,9 @@ function hookMethodChannel() {
         Java.Wrapper,
         Java.Wrapper,
       ];
-      emit("method", "native", self.name.value, {
-        method: method?.toString() || "<unknown>",
-        args: safelyConvert(a),
-      });
-      return original.call(self, method, a, cb);
+      const name = self.name.value.toString(), label = method?.toString() || "<unknown>", id = callId();
+      emit("method", "native", name, { method: label, args: safelyConvert(a), callId: id, phase: "request", expectsReply: !!cb });
+      return original.call(self, method, a, cb ? ResultProxy.$new(cb, name, label, id, "dart") : cb);
     },
   ));
 }
@@ -431,5 +432,5 @@ function emit(
   channel: string,
   detail: Record<string, unknown>,
 ) {
-  send({ subject, type, dir, channel, ...detail });
+  if (running) send({ subject, type, dir, channel: String(channel), capturedAt: Date.now(), ...detail });
 }

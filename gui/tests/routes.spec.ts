@@ -1657,3 +1657,32 @@ test("Android UI graph reveals listeners and generates hooks only on request", a
   await expect(page.getByRole("tab", { name: "Scratch Pad", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".monaco-editor .view-lines").last()).toContainText("onClick");
 });
+
+test("Flutter sequence pairs explicit call IDs and keeps large histories virtualized", async ({ page }, info) => {
+  const time = 1000;
+  const records = [
+    { phase: "request", callId: "a", direction: "dart", capturedAt: time, args: "first" },
+    { phase: "request", callId: "b", direction: "dart", capturedAt: time+10, args: "second" },
+    { phase: "result", callId: "b", direction: "native", capturedAt: time+20, result: "second result" },
+    { phase: "result", callId: "a", direction: "native", capturedAt: time+30, result: "first result" },
+    ...Array.from({ length: 2000 }, (_, i) => ({ direction: "dart", capturedAt: time+40+i, args: i })),
+  ].map((data, id) => ({ id, type: "method", direction: data.direction, channel: "fixture/storage", timestamp: new Date(data.capturedAt).toISOString(), data: { ...data, method: "read" } }));
+  await page.route("**/api/history/flutter/**", (route) => route.fulfill({ json: { logs: [...records].reverse(), total: records.length } }));
+  await tool(page, "Flutter");
+  await page.getByRole("complementary", { name: "Flutter", exact: true }).getByRole("button", { name: "Flutter Traffic", exact: true }).click();
+  const doc = page.getByTestId("documents");
+  await expect(doc.getByText("2004 events", { exact: true })).toBeVisible();
+  await expect.poll(() => doc.getByRole("option").count()).toBeLessThan(80);
+  await doc.getByRole("option", { name: "fixture/storage · read · message", exact: true }).first().click();
+  await doc.getByRole("button", { name: "30 ms · Related result", exact: true }).click();
+  await expect(doc.getByText("first result", { exact: true })).toBeVisible();
+  expect(calls).not.toContain("pins.start");
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.screenshot({ path: info.outputPath(`flutter-sequence-${width}.png`) }); }
+  await doc.getByRole("button", { name: "Close", exact: true }).click();
+  await doc.getByRole("listbox", { name: "Bridge messages", exact: true }).focus();
+  await page.keyboard.press("End");
+  await expect(doc.getByText("No confirmed pair in captured history", { exact: true })).toBeVisible();
+  await expect.poll(() => doc.getByRole("option").count()).toBeLessThan(80);
+  await doc.getByRole("tab", { name: "table", exact: true }).click();
+  await expect(doc.getByRole("table")).toBeVisible();
+});

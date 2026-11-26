@@ -1,3 +1,5 @@
+import { BridgeSequence } from "@/components/shared/BridgeSequence";
+import { pairs } from "@/lib/bridge-sequence";
 import { Loading } from "@/components/shared/Loading";
 import { SourceLink, type EvidenceSource } from "@/components/shared/EvidenceSource";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +27,11 @@ import { usePin } from "@/lib/use-pin";
 const TAP_ID = "flutter";
 
 interface FlutterEvent {
+  callId?: string;
+  phase?: string;
+  capturedAt?: number;
+  expectsReply?: boolean;
+  outcome?: string;
   type: "method" | "event" | "message";
   dir: "native" | "dart";
   channel: string;
@@ -160,6 +167,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
   const [searchFilter, setSearchFilter] = useState("");
   const [scope, setScope] = useState(channel);
   useEffect(() => { setScope(channel); }, [channel]);
+  const [view, setView] = useState<"sequence" | "table">("sequence");
   const [showDart, setShowDart] = useState(true);
   const [showNative, setShowNative] = useState(true);
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -239,6 +247,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
     });
   }, [entries, searchFilter, showDart, showNative, scope]);
 
+  const correlations = useMemo(() => pairs(entries), [entries]);
   const selectedEntry = useMemo(
     () => filteredEntries.find((e) => e.id === selectedId) ?? null,
     [filteredEntries, selectedId],
@@ -307,6 +316,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
                 Start
               </Button>
             )}
+            <div className="flex items-center" role="tablist" aria-label="Traffic view">{(["sequence", "table"] as const).map((mode) => <button key={mode} role="tab" aria-selected={view === mode} className={`border-b-2 px-2 py-1 text-xs capitalize ${view === mode ? "border-primary" : "border-transparent text-muted-foreground"}`} onClick={() => setView(mode)}>{mode}</button>)}</div>
             <Input
               data-search
               aria-label={t("runtime_search_traffic")}
@@ -354,13 +364,13 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
 
 
           {/* Virtualized table */}
-          <LogTable
+          {view === "sequence" ? <BridgeSequence entries={filteredEntries} selected={selectedId} select={setSelectedId} scrollRef={tableContainerRef} /> : <LogTable
             data={filteredEntries}
             columns={columns}
             selectedId={selectedId}
             onSelect={setSelectedId}
             scrollRef={tableContainerRef}
-          />
+          />}
         </div>
       </ResizablePanel>
 
@@ -370,6 +380,8 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
           <ResizablePanel defaultSize="35%" minSize="15%">
             <div className="h-full overflow-auto p-3 text-xs">
               <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">{selectedEntry.event.phase ?? "Uncorrelated message"}{selectedEntry.event.outcome ? ` · ${selectedEntry.event.outcome}` : ""}</span><Button size="xs" variant="ghost" className="ml-auto" onClick={() => setSelectedId(null)}>Close</Button></div>
+                {correlations.has(selectedEntry.id) ? <Button size="xs" variant="secondary" onClick={() => { setSearchFilter(""); setShowDart(true); setShowNative(true); setSelectedId(correlations.get(selectedEntry.id)!.peer); }}>{correlations.get(selectedEntry.id)!.elapsed} ms · Related {selectedEntry.event.phase === "result" ? "request" : "result"}</Button> : <p className="text-muted-foreground">{selectedEntry.event.expectsReply === false ? "No reply requested" : "No confirmed pair in captured history"}</p>}
                 <div className="space-y-1">
                   <div>
                     <span className="text-muted-foreground">{t("time")}: </span>
