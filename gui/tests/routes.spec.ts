@@ -55,6 +55,8 @@ test.beforeEach(async ({ page }) => {
     sessions.push(socket);
     socket.on("rpc", async (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
+      if (key === "hierarchy.capture") { ack(null, { capturedAt: Date.now(), partial: false, issues: [], matches: ["Child"], nodes: [{ id: "Child", name: "Child", owner: "/app/Fixture", kind: "class", parent: "Parent", contracts: ["Protocol"] }, { id: "Parent", name: "Parent", owner: "/system", kind: "class", contracts: [] }, { id: "Protocol", name: "Protocol", kind: "protocol", owner: "", contracts: [] }] }); return; }
+      if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
       if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
       if (key === "il2cpp.classes" && args[0] === "Optional" && il2cppError) { ack("Assembly unavailable"); return; }
       if (key === "native.hook") { custom.set(args[1], { type: "native", module: args[0], name: args[1], sig: args[2], active: true }); ack(null, true); return; }
@@ -1718,4 +1720,17 @@ test("React Native bridge viewer reports bridgeless capture as unavailable", asy
   await page.getByRole("button", { name: "Bridge traffic 0x1234", exact: true }).click();
   await expect(page.getByText("Bridgeless/JSI capture is not supported by the legacy bridge observer.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Capture 60 s", exact: true })).toBeDisabled();
+});
+
+
+test("class hierarchy keeps ancestry, optional protocols and implementation navigation", async ({ page }, info) => {
+  await tool(page, "Classes");
+  await page.getByRole("button", { name: "Class hierarchy", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Graph object #0 Child", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Graph object #1 Parent", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Protocols / interfaces" }).check();
+  await expect(page.getByRole("button", { name: "Graph object #2 Protocol", exact: true })).toBeVisible();
+  for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`hierarchy-${width}.png`) }); }
+  await page.getByRole("complementary", { name: "Class hierarchy details" }).getByRole("button", { name: /update/ }).click();
+  await expect(tab(page, "- update")).toBeVisible();
 });

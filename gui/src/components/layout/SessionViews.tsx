@@ -1,3 +1,4 @@
+import { ClassHierarchyTab } from "../tabs/ClassHierarchyTab";
 import { ReactTrafficTab } from "../tabs/ReactTrafficTab";
 import { DroidUIEventsTab } from "../tabs/DroidUIEventsTab";
 import { UIEventsTab } from "../tabs/UIEventsTab";
@@ -65,6 +66,7 @@ import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 export const views = {
+    classHierarchy: ClassHierarchyTab,
     home: HomeTab,
     timeline: TimelineTab,
     handles: FruityHandlesTab,

@@ -1,3 +1,4 @@
+import * as hierarchy from "./modules/hierarchy.js";
 import * as assetcatalog from "./modules/assetcatalog.js";
 import * as checksec from "./modules/checksec/index.js";
 import * as classdump from "./modules/classdump.js";
@@ -36,6 +37,7 @@ if (!Process.findModuleByName("UIKit")) {
 }
 
 export default {
+  hierarchy,
   assetcatalog,
   il2cpp,
   checksec,

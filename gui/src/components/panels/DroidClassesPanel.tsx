@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -41,6 +42,7 @@ export function DroidClassesPanel() {
         <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
         {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
       </div>
+      <div className="shrink-0 border-b px-2 py-1"><Button size="xs" variant="ghost" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class hierarchy", params: { className: search } })}>Class hierarchy</Button></div>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
           <div className="px-3 py-1.5 space-y-2">
