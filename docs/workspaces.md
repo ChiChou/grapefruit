@@ -326,7 +326,7 @@ deferred; these additions do not collect heap or memory-content snapshots.
 | --- | --- | --- |
 | Class hierarchy | Classes: **Class hierarchy** | Filter classes, expand ancestry and optionally show protocols/interfaces. Inspect declared methods and open Objective-C implementations or existing method/hook tools. Android classes retain loader identity. |
 | Binary layout | A module's actions: **Binary layout** | Compare segments and sections in runtime-address or header-file-offset coordinates. Zoom a selected range, explicitly load symbol addresses, open disassembly or read a small byte range. |
-| Module dependencies | A module's actions: **Dependencies** | Distinguish declared dependencies from resolved import providers and unresolved imports. Open related modules in separate documents without losing the current graph. |
+| Module dependencies | A module's actions: **Dependencies** | Expand a dependency tree one module at a time. Declared dependencies are the default; import providers are a separate mode. Repeated libraries retain each parent relationship, cycles stop expansion, and collapsed branches reuse fetched metadata. |
 | Code map | **Memory Map**, executable filter, select a region, **Inspect code** | Inspect permissions and overlapping sections, locate an address, isolate regions outside known images and show active native export-hook addresses. |
 | dyld shared cache | iOS activity bar: **dyld Shared Cache** | Automatically load the cache catalog, filter cached versus loaded images, and open images or mappings as independent dockable documents. Inspect backing files and segments, and request local symbols when available. Loaded images link to runtime module tools. |
 

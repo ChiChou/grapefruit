@@ -59,7 +59,12 @@ test.beforeEach(async ({ page }) => {
       if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
       if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
       if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
-      if (key === "symbol.links") { ack(null, { path: args[0], name: "Fixture", capturedAt: Date.now(), partial: false, issues: [], dependencies: [{ name: "Facade", path: "/facade", type: "regular" }], imports: [{ name: "call", declared: "Facade", provider: "/provider", address: "0x1100", type: "function" }, { name: "optional", declared: "Missing", type: "function" }] }); return; }
+      if (key === "symbol.links") {
+        if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
+        if (args[0] === "/facade" && branchError) { ack("Branch unavailable"); return; }
+        const dependencies = args[0] === "/facade" ? [{ name: "provider", path: "/provider", type: "regular" }] : args[0] === "/provider" ? [{ name: "Fixture", path: "/app/Fixture", type: "regular" }] : [{ name: "Facade", path: "/facade", type: "regular" }];
+        ack(null, { path: args[0], name: args[0].split("/").at(-1), capturedAt: Date.now(), partial: false, issues: [], dependencies, imports: [{ name: "call", declared: "Facade", provider: "/provider", address: "0x1100", type: "function" }, { name: "optional", declared: "Missing", type: "function" }] }); return;
+      }
       if (key === "memory.codeInfo") { ack(null, { capturedAt: Date.now(), base: args[0], size: 4096, protection: "r-x", module: { name: "Fixture", path: "/app/Fixture", base: args[0] }, partial: false, sections: [{ name: "__text", address: args[0], size: 4096 }] }); return; }
       if (key === "native.locations") { ack(null, { capturedAt: Date.now(), partial: false, items: [{ name: "fixtureHook", address: "0xfffffff000000100", module: "/app/Fixture" }] }); return; }
       if (key === "dyld.capture") { ack(null, { capturedAt: Date.now(), uuid: "fixture-cache", base: "0x1000", size: 65536, files: ["/System/cache", "/System/cache.1"], total: 2, partial: false, issues: [], images: [{ path: "/System/Loaded", loaded: true, address: "0x1000" }, { path: "/System/Unused", loaded: false }], mappings: [{ address: "0x1000", size: 65536, protection: "r-x", file: "/System/cache" }] }); return; }
@@ -1761,19 +1766,34 @@ test("binary layout separates file and memory extents and reads only on explicit
 });
 
 
-test("module relationships distinguish declared libraries from resolved imports", async ({ page }, info) => {
+test("module dependencies load branches lazily and preserve cycles, retries and context", async ({ page }, info) => {
   await page.goto(`${base}/modules/dependencies?path=${encodeURIComponent('/app/Fixture')}`);
-  await page.getByLabel("Select related module").selectOption("/provider");
+  const tree = page.getByRole("tree", { name: "Module dependencies" });
+  const facade = tree.getByRole("treeitem", { name: "Facade", exact: true });
+  await facade.click();
+  expect(requests.filter((r) => r.key === "symbol.links").map((r) => r.args[0])).toEqual(["/app/Fixture"]);
   await expect(page.getByRole("complementary", { name: "Module relationship details" })).toContainText("call");
-  await page.getByLabel("Module relationship type").selectOption("declared");
-  await expect(page.getByLabel("Select related module").locator('option')).toHaveCount(2);
+  branchError = true; delays["symbol.links"] = 500;
+  await facade.getByRole("button", { name: "Expand Facade" }).click();
+  await expect(facade).toHaveAttribute("aria-busy", "true");
+  await expect(facade.getByRole("button", { name: "Retry Facade" })).toBeVisible();
+  branchError = false;
+  await facade.getByRole("button", { name: "Retry Facade" }).click();
+  const provider = tree.getByRole("treeitem", { name: "provider", exact: true });
+  await expect(provider).toHaveAttribute("aria-level", "3");
+  await provider.focus(); await provider.press("ArrowRight");
+  await expect(tree.getByText("Cycle in this branch", { exact: true })).toBeVisible();
+  expect(requests.filter((r) => r.key === "symbol.links").map((r) => r.args[0])).toEqual(["/app/Fixture", "/facade", "/facade", "/provider"]);
+  await facade.getByRole("button", { name: "Collapse Facade" }).click();
+  await expect(provider).toHaveCount(0);
+  await facade.getByRole("button", { name: "Expand Facade" }).click();
+  await expect(provider).toBeVisible();
+  expect(calls.filter((key) => key === "symbol.links")).toHaveLength(4);
+  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`module-tree-${width}.png`) }); }
   await page.getByLabel("Module relationship type").selectOption("resolved");
-  await page.getByLabel("Select related module").selectOption("Unresolved: Missing");
+  await tree.getByRole("treeitem", { name: "Missing", exact: true }).click();
   await expect(page.getByRole("button", { name: /optional.*Unresolved/ })).toBeDisabled();
-  for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`module-graph-${width}.png`) }); }
-  await page.getByLabel("Select related module").selectOption("/provider");
-  await page.getByRole("button", { name: "Explore dependencies", exact: true }).click();
-  await expect(tab(page, "provider: Dependencies")).toBeVisible();
+  await expect(tree.getByRole("treeitem", { name: "Missing", exact: true })).not.toHaveAttribute("aria-expanded");
 });
 
 
