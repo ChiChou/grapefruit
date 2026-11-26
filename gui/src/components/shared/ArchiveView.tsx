@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeft, ArrowRight, Search, Network, List, PanelLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -36,13 +36,17 @@ function Detail({ node, archive, open }: { node: Node; archive: Archive; open: (
   </>;
 }
 
-export function ArchiveView({ archive }: { archive: Archive }) {
+export function ArchiveView({ archive, focus }: { archive: Archive; focus?: { id: number; revision: number } }) {
   const [search, setSearch] = useState("");
   const [graph, setGraph] = useState(true);
   const [list, setList] = useState(false);
   const first = archive.roots.find((root) => root.target !== undefined)?.target ?? 0;
   const [history, setHistory] = useState({ source: archive, ids: [first], cursor: 0 });
   if (history.source !== archive) setHistory({ source: archive, ids: [first], cursor: 0 });
+  useEffect(() => {
+    if (!focus || !archive.nodes[focus.id]) return;
+    setHistory((old) => ({ source: archive, ids: [...old.ids.slice(0, old.cursor + 1), focus.id].slice(-256), cursor: Math.min(old.cursor + 1, 255) }));
+  }, [focus, archive]);
   const id = history.ids[history.cursor];
   const node = archive.nodes[id];
   const scroll = useRef<HTMLDivElement>(null);

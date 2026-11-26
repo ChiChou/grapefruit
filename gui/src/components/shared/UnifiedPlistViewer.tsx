@@ -10,6 +10,8 @@ import { useTheme } from "@/components/providers/ThemeProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parse } from "@/lib/plist";
 import { detects, inspect } from "@/lib/keyed-archive";
+import { model as coreData } from "@/lib/core-data";
+import { CoreDataView } from "./CoreDataView";
 import { ArchiveView } from "./ArchiveView";
 import PlistTreeView, { type PlistValue } from "./PlistTreeView";
 
@@ -34,7 +36,9 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
       return detects(input) ? { data: inspect(input) } : requireArchive ? { error: "This plist is not an NSKeyedArchiver archive." } : null;
     } catch (error) { return { error: String(error) }; }
   }, [value, xml, requireArchive]);
-  const [mode, setMode] = useState(() => archive ? "archive" : "tree");
+  const model = useMemo(() => archive?.data ? coreData(archive.data) : null, [archive]);
+  const [focus, setFocus] = useState<{ id: number; revision: number }>();
+  const [mode, setMode] = useState(() => model ? "model" : archive ? "archive" : "tree");
   const [search, setSearch] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
@@ -57,7 +61,7 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
     }
   }}>
     <div role="toolbar" aria-label={`${filename} controls`} className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-2">
-      <TabsList variant="line" className="h-9 shrink-0">{archive && <TabsTrigger value="archive">Archive</TabsTrigger>}<TabsTrigger value="tree">{t("tree")}</TabsTrigger><TabsTrigger value="text">{t("text")}</TabsTrigger></TabsList>
+      <TabsList variant="line" className="h-9 shrink-0">{model && <TabsTrigger value="model">Model</TabsTrigger>}{archive && <TabsTrigger value="archive">Archive</TabsTrigger>}<TabsTrigger value="tree">{t("tree")}</TabsTrigger><TabsTrigger value="text">{t("text")}</TabsTrigger></TabsList>
       {mode === "tree" && <div className="relative min-w-36 max-w-md flex-1 py-1"><Search className="pointer-events-none absolute left-2 top-3 size-3.5 text-muted-foreground" /><Input ref={input} data-search aria-label="Filter keys or values" placeholder="Filter keys or values" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setSearch(""); } }} className="h-7 pl-7 text-xs" /></div>}
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {mode === "tree" && <>
@@ -68,7 +72,8 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
         <Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} onClick={download} disabled={!xml}><Download /></Button>
       </div>
     </div>
-    {archive && <TabsContent value="archive" keepMounted hidden={mode !== "archive"} className="m-0 min-h-0 flex-1 overflow-hidden">{archive.data ? <ArchiveView archive={archive.data} /> : <p role="alert" className="p-4 text-xs text-destructive">{archive.error}</p>}</TabsContent>}
+    {model && <TabsContent value="model" keepMounted hidden={mode !== "model"} className="m-0 min-h-0 flex-1 overflow-hidden"><CoreDataView model={model} inspect={(id) => { setFocus((old) => ({ id, revision: (old?.revision ?? 0) + 1 })); setMode("archive"); }} /></TabsContent>}
+    {archive && <TabsContent value="archive" keepMounted hidden={mode !== "archive"} className="m-0 min-h-0 flex-1 overflow-hidden">{archive.data ? <ArchiveView archive={archive.data} focus={focus} /> : <p role="alert" className="p-4 text-xs text-destructive">{archive.error}</p>}</TabsContent>}
     <TabsContent value="tree" keepMounted hidden={mode !== "tree"} className="m-0 min-h-0 flex-1 overflow-auto">
       {value !== null || xml ? <PlistTreeView data={value} expanded={fold.open} revision={fold.revision} search={search} /> : <p className="p-4 text-xs text-muted-foreground">{t("no_content")}</p>}
     </TabsContent>

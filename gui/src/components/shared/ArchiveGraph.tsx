@@ -11,13 +11,14 @@ type Snapshot = { ids: number[]; classes: boolean; view: View; selected: number;
 const empty: Graph = { width: 1, height: 1, omitted: 0, nodes: [], edges: [] };
 const caption = (text: string, max = 27) => text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-export function ArchiveGraph({ archive, selected, select }: {
+export function ArchiveGraph({ archive, selected, select, semantic = false }: {
   archive: Archive;
+  semantic?: boolean;
   selected: number;
   select: (id: number) => void;
 }) {
   const [classes, setClasses] = useState(false);
-  const [state, setState] = useState(() => ({ archive, ids: expand(archive, [selected], selected, false) }));
+  const [state, setState] = useState(() => ({ archive, ids: semantic ? archive.nodes.slice(0, limit).map((node) => node.id) : expand(archive, [selected], selected, false) }));
   if (state.archive !== archive) setState({ archive, ids: expand(archive, [selected], selected, classes) });
   else if (!state.ids.includes(selected) && state.ids.length < limit && archive.nodes[selected]) {
     setState({ archive, ids: [...state.ids, selected] });
@@ -208,7 +209,7 @@ export function ArchiveGraph({ archive, selected, select }: {
         <Button variant="ghost" size="xs" aria-label="Expand selected object references" title={`Add up to 20 connected objects (${remaining} hidden)`} disabled={!remaining || state.ids.length >= limit || busy} onClick={() => grow(selected)}><Expand />Expand{remaining > 0 && <span className="text-muted-foreground">{remaining}</span>}</Button>
         <Button variant="ghost" size="xs" aria-label="Focus graph on selected object" title="View this neighborhood; return with Undo focus" disabled={busy} onClick={focus}><Focus />Focus</Button>
         {history.length > 0 && <Button variant="ghost" size="icon-xs" aria-label="Undo graph focus" title="Undo focus" disabled={busy} onClick={undo}><Undo2 /></Button>}
-        <label className="ml-1 flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={classes} onChange={(event) => { setClasses(event.target.checked); if (event.target.checked) setState({ archive, ids: expand(archive, state.ids, selected, true) }); }} />Class metadata</label>
+        {!semantic && <label className="ml-1 flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={classes} onChange={(event) => { setClasses(event.target.checked); if (event.target.checked) setState({ archive, ids: expand(archive, state.ids, selected, true) }); }} />Class metadata</label>}
         <div className="ml-auto flex items-center">
           <Button variant="ghost" size="icon-xs" aria-label="Zoom out archive graph" title="Zoom out" onClick={() => zoom(0.8)}><Minus /></Button>
           <Button variant="ghost" size="xs" aria-label="Archive graph actual size" title="100% · center selected object" onClick={() => { const node = graph.nodes.find((node) => node.id === selected); setView({ scale: 1, x: size.current.width / 2 - (node?.x ?? graph.width / 2), y: size.current.height / 2 - (node?.y ?? graph.height / 2) }); }}>{Math.round(view.scale * 100)}%</Button>

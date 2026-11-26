@@ -1528,3 +1528,20 @@ test("UI inspection keeps a browser baseline and isolates 3D branches without ne
   await expect(slider).toHaveCount(0);
   await expect(documents.getByRole("button", { name: "Compare UI screenshots", exact: true })).toBeDisabled();
 });
+
+
+test("Core Data model diagrams expose semantic relationships and the original archive", async ({ page }) => {
+  archiveXml = readFileSync(new URL("./fixtures/core-data.plist", import.meta.url), "utf8");
+  await files(page);
+  await page.getByRole("row").filter({ hasText: "Music.plist" }).getByRole("button", { name: "Music.plist", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Model", exact: true })).toHaveAttribute("aria-selected", "true");
+  const properties = page.getByRole("complementary", { name: "Entity properties" });
+  await expect(properties).toContainText("0..*");
+  await expect(properties).toContainText("Cascade");
+  await properties.getByRole("button", { name: "Item", exact: true }).click();
+  await expect(properties.getByRole("heading", { name: "Item", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Archive object", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Archive object", exact: true }).getByRole("heading", { name: "#3 · NSEntityDescription", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Model", exact: true }).click();
+  await expect(properties.getByRole("heading", { name: "Item", exact: true })).toBeVisible();
+});
