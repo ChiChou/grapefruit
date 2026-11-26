@@ -309,7 +309,7 @@ export function MemoryScanTab() {
       autoSaveId="memory-scan-split"
     >
       {/* Left: toolbar + results */}
-      <ResizablePanel defaultSize="60%" minSize="30%">
+      <ResizablePanel id="scan-results" defaultSize={selectedAddress ? "60%" : "100%"} minSize="30%">
         <div className="h-full flex flex-col overflow-hidden">
           {/* Toolbar */}
           <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b shrink-0 flex-wrap">
@@ -447,18 +447,12 @@ export function MemoryScanTab() {
         </div>
       </ResizablePanel>
 
-      <ResizableHandle />
-
-      {/* Right: detail hex dump */}
-      <ResizablePanel defaultSize="40%" minSize="20%">
-        {selectedAddress ? (
-          <DetailPanel address={selectedAddress} />
-        ) : (
-          <div className="h-full flex items-center justify-center text-muted-foreground text-xs">
-            Select a result to view hex dump
-          </div>
-        )}
-      </ResizablePanel>
+      {selectedAddress && <>
+        <ResizableHandle />
+        <ResizablePanel id="scan-detail" defaultSize="40%" minSize="20%">
+          <section aria-label="Memory result" className="h-full"><DetailPanel address={selectedAddress} /></section>
+        </ResizablePanel>
+      </>}
     </ResizablePanelGroup>
   );
 }

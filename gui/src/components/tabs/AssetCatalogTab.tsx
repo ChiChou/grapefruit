@@ -174,7 +174,7 @@ export function AssetCatalogTab({
       ) : (
         <div className="flex flex-1 overflow-hidden">
           {/* Left: asset name list */}
-          <div className="w-64 shrink-0 flex flex-col border-r">
+          <div className={`${selectedName ? "w-64 shrink-0 border-r" : "flex-1"} flex min-w-0 flex-col`}>
             <div className="p-2 border-b">
               <div className="relative">
                 <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -216,7 +216,7 @@ export function AssetCatalogTab({
           </div>
 
           {/* Middle: variant list */}
-          <div className="w-48 shrink-0 flex flex-col border-r">
+          {selectedName && <div className={`${selectedIndex !== null ? "w-48 shrink-0 border-r" : "flex-1"} flex min-w-0 flex-col`}>
             <div className="px-3 py-2 border-b text-xs font-medium text-muted-foreground">
               Variants
               {variantList && (
@@ -227,10 +227,6 @@ export function AssetCatalogTab({
               {variantsLoading ? (
                 <div className="flex items-center justify-center h-20 text-muted-foreground">
                   <Spinner className="w-4 h-4" />
-                </div>
-              ) : !selectedName ? (
-                <div className="flex items-center justify-center h-20 text-xs text-muted-foreground">
-                  Select an asset
                 </div>
               ) : variantList && variantList.length > 0 ? (
                 variantList.map((v) => (
@@ -251,11 +247,10 @@ export function AssetCatalogTab({
                 </div>
               )}
             </div>
-          </div>
+          </div>}
 
           {/* Right: image preview */}
-          <div className="flex-1 flex flex-col min-w-0">
-            {selectedIndex !== null ? (
+          {selectedIndex !== null && <div className="flex-1 flex flex-col min-w-0">
               <>
                 {/* Image toolbar */}
                 <div className="flex items-center gap-2 px-3 py-2 border-b bg-muted/30">
@@ -339,14 +334,7 @@ export function AssetCatalogTab({
                   )}
                 </div>
               </>
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                {selectedName
-                  ? "Select a variant to preview"
-                  : "Select an asset to preview"}
-              </div>
-            )}
-          </div>
+          </div>}
         </div>
       )}
     </div>

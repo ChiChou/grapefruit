@@ -183,7 +183,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
         </dd>
       </dl>
       <div className="flex min-h-0 flex-1">
-        {!module && <div className="w-[45%] min-w-56 overflow-auto border-r">
+        {!module && <div className={`${className ? "w-[45%] border-r" : "flex-1"} min-w-56 overflow-auto`}>
           {query.isPending && <Loading />}
           <Table>
             <TableHeader>
@@ -230,9 +230,8 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
             </p>
           )}
         </div>}
-        <div className="min-w-0 flex-1 overflow-auto">
+        {className && <div className="min-w-0 flex-1 overflow-auto">
           <Issues error={methods.error} />
-          {className ? (
             <>
               <div className="flex min-h-9 flex-wrap items-center gap-2 border-b px-3 py-1">
                 <ClassLink name={className} />
@@ -261,12 +260,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
                 </Table>
               )}
             </>
-          ) : (
-            <p className="p-3 text-xs text-muted-foreground">
-              {t("select_item")}
-            </p>
-          )}
-        </div>
+        </div>}
       </div>
     </div>
   );

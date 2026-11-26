@@ -59,7 +59,7 @@ export function FruityKeychainTab() {
       </div>
     </div>
     {query.error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
-    <div className="grid min-h-0 flex-1 grid-rows-[minmax(140px,35%)_minmax(0,1fr)] @min-[1000px]:grid-cols-[minmax(360px,42%)_minmax(0,1fr)] @min-[1000px]:grid-rows-1">
+    <div className={`grid min-h-0 flex-1 ${item ? "grid-rows-[minmax(140px,35%)_minmax(0,1fr)] @min-[1000px]:grid-cols-[minmax(360px,42%)_minmax(0,1fr)] @min-[1000px]:grid-rows-1" : "grid-cols-1 grid-rows-1"}`}>
       <div ref={list} {...keys} data-testid="keychain-list" className="min-h-0 min-w-0 overflow-auto border-b @min-[1000px]:border-r @min-[1000px]:border-b-0">
         <table className="w-full table-fixed border-collapse text-xs"><colgroup><col className="w-[50%]" /><col className="w-[23%]" /><col className="w-[27%]" /></colgroup><thead className="sticky top-0 z-10 bg-background"><tr>{([['name', 'name'], ['clazz', 'keychain_kind'], ['modification', 'modification_time']] as const).map(([field, label]) => <th key={field} aria-sort={sort.field === field ? sort.desc ? "descending" : "ascending" : "none"} className="border-b px-3 py-1.5 text-left font-medium text-muted-foreground"><button className="flex w-full items-center gap-1 text-left" onClick={() => setSort({ field, desc: sort.field === field && !sort.desc })}><span className="truncate">{t(label)}</span>{sort.field === field && (sort.desc ? <ArrowDown className="size-3 shrink-0" /> : <ArrowUp className="size-3 shrink-0" />)}</button></th>)}</tr></thead><tbody>{filtered.map((entry) => <tr key={id(entry)} tabIndex={0} aria-selected={selected && id(selected) === id(entry)} className="tree-row cursor-pointer border-b border-border/40 hover:bg-muted/40 aria-selected:bg-accent" onClick={() => select(entry)} onDoubleClick={() => open(entry)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); select(entry); open(entry); } else activate(event); }}>
           <td className="px-3 py-2"><div className="flex items-center gap-2"><KeyRound className="size-3.5 shrink-0 text-muted-foreground" /><div className="min-w-0"><div className="truncate" title={name(entry)}>{name(entry)}</div><div className="mt-0.5 truncate text-[11px] text-muted-foreground" title={entry.account}>{entry.account || entry.entitlementGroup || "—"}</div></div></div></td>
@@ -68,7 +68,7 @@ export function FruityKeychainTab() {
         </tr>)}</tbody></table>
         {query.isPending ? <LoadingRows /> : !query.error && !filtered.length && <p className="p-4 text-xs text-muted-foreground">{t("no_keychain_items")}</p>}
       </div>
-      <div className="min-h-0 min-w-0" data-testid="keychain-inspector">{item ? <ItemInspector key={id(item)} item={item} missing={!!query.data && !current} open={() => open(item)} /> : <div className="flex h-full items-center justify-center text-xs text-muted-foreground">{t("select_item")}</div>}</div>
+      {item && <div className="min-h-0 min-w-0" data-testid="keychain-inspector"><ItemInspector key={id(item)} item={item} missing={!!query.data && !current} open={() => open(item)} /></div>}
     </div>
   </div>;
 }

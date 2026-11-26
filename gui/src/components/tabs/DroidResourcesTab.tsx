@@ -298,12 +298,12 @@ export function DroidResourcesTab() {
         </div>
       </ResizablePanel>
 
+      {selectedCategory && <>
       <ResizableHandle withHandle />
 
       {/* Names panel */}
       <ResizablePanel defaultSize="30%" minSize="15%">
         <div className="h-full flex flex-col">
-          {selectedCategory ? (
             <>
               <div className="p-2 border-b border-border space-y-1">
                 <div className="relative">
@@ -352,30 +352,23 @@ export function DroidResourcesTab() {
                 )}
               </div>
             </>
-          ) : (
-            <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-              Select a category
-            </div>
-          )}
         </div>
       </ResizablePanel>
 
+      </>}
+
+      {selectedCategory && selectedName && <>
       <ResizableHandle withHandle />
 
       {/* Content panel */}
       <ResizablePanel minSize="20%">
-        {selectedCategory && selectedName ? (
           <ResourceContent
             category={selectedCategory}
             name={selectedName}
             hexId={entries.find((e) => e.name === selectedName)?.id ?? ""}
           />
-        ) : (
-          <div className="flex items-center justify-center h-full text-sm text-muted-foreground">
-            Select a resource to view
-          </div>
-        )}
       </ResizablePanel>
+      </>}
     </ResizablePanelGroup>
   );
 }
