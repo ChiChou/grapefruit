@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Loader2,
   Package,
-  RefreshCw,
 } from "lucide-react";
 import {
   ResizablePanelGroup,
@@ -208,7 +207,6 @@ function ZipFileTable({
   onNavigate,
   onDownload,
   onOpen,
-  onRefresh,
 }: {
   items: DirEntry[];
   isLoading: boolean;
@@ -216,7 +214,6 @@ function ZipFileTable({
   onNavigate: (name: string) => void;
   onDownload: (name: string) => void;
   onOpen?: (name: string, windowed?: boolean) => void;
-  onRefresh?: () => void;
 }) {
   const { t } = useTranslation();
 
@@ -239,18 +236,6 @@ function ZipFileTable({
   if (items.length === 0) {
     return (
       <div className="flex flex-col h-full">
-        {onRefresh && (
-          <div className="flex items-center gap-2 px-2 py-1 border-b">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={onRefresh}
-            >
-              <RefreshCw className="h-3 w-3" />
-            </Button>
-          </div>
-        )}
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           {t("empty_directory")}
         </div>
@@ -263,20 +248,6 @@ function ZipFileTable({
 
   return (
     <div className="flex flex-col h-full">
-      {onRefresh && (
-        <div className="flex items-center gap-2 px-2 py-1 border-b shrink-0">
-          <div className="flex items-center gap-2 ml-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs"
-              onClick={onRefresh}
-            >
-              <RefreshCw className="h-3 w-3" />
-            </Button>
-          </div>
-        </div>
-      )}
       <div className="flex-1 overflow-auto">
         <Table>
           <TableHeader>
@@ -353,7 +324,7 @@ export function ApkBrowserTab() {
   const apiReady = status === Status.Ready && !!droid;
 
   // Fetch APK list
-  const { data: apks } = useDroidQuery(
+  const { data: apks, error: listError, isFetching: listBusy, refetch: retryList } = useDroidQuery(
     ["apk", "list"],
     (api) => api.apk.list(),
     { enabled: apiReady },
@@ -371,6 +342,8 @@ export function ApkBrowserTab() {
   const {
     data: allEntries,
     isLoading,
+    isFetching,
+    error,
     refetch,
   } = useDroidQuery(
     ["apk", "entries", effectiveApk!],
@@ -453,6 +426,11 @@ export function ApkBrowserTab() {
     void open(fileName, { path: effectiveApk, entry }, windowed);
   };
 
+  if (listError || error) return <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-3 text-xs text-destructive">
+    <span>{(listError ?? error)?.message}</span>
+    <Button size="xs" variant="ghost" disabled={listBusy || isFetching} onClick={() => void (listError ? retryList() : refetch())}>{t("retry")}</Button>
+  </div>;
+
   const hasMultipleApks = apks && apks.length > 1;
 
   return (
@@ -523,7 +501,6 @@ export function ApkBrowserTab() {
           onNavigate={handleNavigate}
           onDownload={handleDownload}
           onOpen={handleOpen}
-          onRefresh={effectiveApk ? () => refetch() : undefined}
         />
       </ResizablePanel>
     </ResizablePanelGroup>

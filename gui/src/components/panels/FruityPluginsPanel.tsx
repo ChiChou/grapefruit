@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search, Copy, RefreshCw } from "lucide-react";
+import { Search, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,9 +22,8 @@ export function FruityPluginsPanel() {
     <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
       <span className="text-xs tabular-nums text-muted-foreground">{filtered.length} / {plugins.length}</span>
-      <Button variant="ghost" size="icon-xs" data-action="refresh" title={t("reload")} aria-label={t("reload")} disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
     </div>
-    {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message}</div>}
+    {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message} <Button variant="ghost" size="xs" disabled={isFetching} onClick={() => void refetch()}>{t("retry")}</Button></div>}
     <div className="min-h-0 flex-1 overflow-auto">
       {isLoading ? <p className="p-4 text-xs text-muted-foreground">{t("loading")}</p> : !filtered.length ? <p className="p-4 text-xs text-muted-foreground">{query ? t("no_results") : t("no_extensions")}</p> : <div>{filtered.map((plugin) => <div key={plugin.identifier} className="space-y-1 border-b border-border/40 px-3 py-2">
         <div className="flex items-center gap-2"><span className="min-w-0 flex-1 truncate text-[13px]" title={plugin.identifier}>{plugin.displayName === "N/A" ? plugin.identifier.split(".").pop() : plugin.displayName}</span><Button variant="ghost" size="icon-xs" aria-label={`${t("copy")} · ${plugin.identifier}`} onClick={() => void copy(plugin.identifier)}><Copy /></Button></div>

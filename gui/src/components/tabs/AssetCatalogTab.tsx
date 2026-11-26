@@ -149,23 +149,6 @@ export function AssetCatalogTab({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Toolbar */}
-      <div className="flex min-h-9 items-center gap-2 px-3 py-1 border-b">
-        <Button variant="ghost"
-          size="sm"
-          data-action="refresh" onClick={() => refetch()}
-          disabled={catalogLoading}
-        >
-          <RefreshCw className="w-4 h-4 " />
-          {t("reload")}
-        </Button>
-        {catalogInfo && (
-          <span className="text-sm text-muted-foreground">
-            {catalogInfo.names.length} assets
-          </span>
-        )}
-      </div>
-
       {catalogLoading ? (
         <div className="flex items-center justify-center h-full gap-2 text-muted-foreground">
           <Spinner className="w-5 h-5" />
@@ -186,11 +169,9 @@ export function AssetCatalogTab({
                   className="pl-8 h-8"
                 />
               </div>
-              {search && (
-                <div className="text-xs text-muted-foreground mt-1">
-                  {filteredNames.length} / {catalogInfo?.names.length ?? 0}
-                </div>
-              )}
+              <div className="mt-1 text-xs text-muted-foreground">
+                {search ? `${filteredNames.length} / ` : ""}{catalogInfo?.names.length ?? 0} assets
+              </div>
             </div>
             <div className="flex-1 overflow-auto">
               {filteredNames.map((name) => (
