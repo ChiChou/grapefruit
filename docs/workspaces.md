@@ -328,10 +328,12 @@ deferred; these additions do not collect heap or memory-content snapshots.
 | Binary layout | A module's actions: **Binary layout** | Compare segments and sections in runtime-address or header-file-offset coordinates. Zoom a selected range, explicitly load symbol addresses, open disassembly or read a small byte range. |
 | Module dependencies | A module's actions: **Dependencies** | Distinguish declared dependencies from resolved import providers and unresolved imports. Open related modules in separate documents without losing the current graph. |
 | Code map | **Memory Map**, executable filter, select a region, **Inspect code** | Inspect permissions and overlapping sections, locate an address, isolate regions outside known images and show active native export-hook addresses. |
-| dyld shared cache | iOS Modules: **Cache** | Explicitly load cache metadata, filter cached versus loaded images, inspect backing files and segments, and request local symbols when available. Loaded images link to runtime module tools. |
+| dyld shared cache | iOS activity bar: **dyld Shared Cache** | Automatically load the cache catalog, filter cached versus loaded images, and open images or mappings as independent dockable documents. Inspect backing files and segments, and request local symbols when available. Loaded images link to runtime module tools. |
 
 These are timestamped metadata captures, not live memory views. Refresh is explicit.
 Memory Map captures region metadata when opened; switching tabs preserves that capture.
+The shared-cache sidebar and restored cache documents also load metadata on first open
+and share the same capture. Local symbols and byte reads remain explicit actions.
 Byte reads are separate actions limited to small ranges; no full memory snapshot is
 collected. Native export-hook markers do not include built-in or Objective-C hooks.
 Symbol markers identify addresses, not inferred function extents. File offsets from

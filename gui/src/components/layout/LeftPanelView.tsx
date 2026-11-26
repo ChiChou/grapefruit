@@ -10,6 +10,7 @@ import { useDock } from "@/context/DockContext";
 import { useList } from "@/lib/use-list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ModulesPanel } from "../panels/ModulesPanel";
+import { DyldCachePanel } from "../panels/DyldCachePanel";
 import { FruityClassesPanel } from "../panels/FruityClassesPanel";
 import { DroidClassesPanel } from "../panels/DroidClassesPanel";
 import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
@@ -84,6 +85,7 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
   const panels: Record<string, React.ReactNode> = {
     inspect: <InspectPanel document={document} />,
     hooks: <HooksPanel />,
+    "dyld-cache": <DyldCachePanel />,
     flutter: <RuntimeGate runtime="flutter"><FlutterPanel /></RuntimeGate>,
     "react-native": <RuntimeGate runtime="reactNative"><ReactNativePanel /></RuntimeGate>,
     files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,

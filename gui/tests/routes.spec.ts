@@ -1793,10 +1793,8 @@ test("code map loads sections and hook addresses without reading code bytes", as
 
 
 test("dyld explorer distinguishes cached and loaded images and gates symbol reads", async ({ page }, info) => {
-  await tool(page, "Modules");
-  await page.getByRole("button", { name: "Cache", exact: true }).click();
-  expect(calls).not.toContain("dyld.capture");
-  await page.getByRole("button", { name: "Load shared cache", exact: true }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "dyld Shared Cache", exact: true }).click();
+  await expect.poll(() => calls.filter((key) => key === "dyld.capture").length).toBe(1);
   await page.getByRole("button", { name: "Cached image /System/Unused", exact: true }).click();
   await expect(page.getByText("Cached, not loaded in this process", { exact: true })).toBeVisible();
   expect(calls).not.toContain("dyld.symbols"); expect(calls).not.toContain("memory.dump");
@@ -1809,6 +1807,9 @@ test("dyld explorer distinguishes cached and loaded images and gates symbol read
   await expect(page.getByRole("button", { name: "Cached image /System/Unused", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Cached image /System/Loaded", exact: true }).click();
   await expect(page.getByRole("button", { name: "Binary layout", exact: true })).toBeVisible();
+  await expect(tab(page, "Unused: Cache")).toBeVisible();
+  await expect(tab(page, "Loaded: Cache")).toBeVisible();
+  expect(calls.filter((key) => key === "dyld.capture")).toHaveLength(1);
   for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`dyld-cache-${width}.png`) }); }
 });
 
@@ -1838,4 +1839,12 @@ test("memory address reader groups tools under Runtime and captures only submitt
   await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(3);
   await read.click();
   await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(4);
+});
+
+test("shared cache overview loads on document creation without opening Modules", async ({ page }) => {
+  await page.goto(`${base}/modules/cache`);
+  await expect(page.getByRole("button", { name: "Cache files (2)", exact: true })).toBeVisible();
+  expect(calls.filter((key) => key === "dyld.capture")).toHaveLength(1);
+  expect(calls).not.toContain("dyld.symbols");
+  expect(calls).not.toContain("memory.dump");
 });
