@@ -49,6 +49,7 @@ import { CryptoTab } from "../tabs/CryptoTab";
 import { Il2CppClassDetailTab } from "../tabs/Il2CppClassDetailTab";
 import { Il2CppClassDumpTab } from "../tabs/Il2CppClassDumpTab";
 import { BinaryOverviewTab } from "../tabs/BinaryOverviewTab";
+import { TimelineTab } from "../tabs/TimelineTab";
 import { MemoryRegionsTab } from "../tabs/MemoryRegionsTab";
 import { MemoryMapsTab } from "../tabs/MemoryMapsTab";
 import { BinariesTab } from "../tabs/BinariesTab";
@@ -61,6 +62,7 @@ import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 export const views = {
     home: HomeTab,
+    timeline: TimelineTab,
     handles: FruityHandlesTab,
     infoPlist: FruityInfoPlistTab,
     entitlements: FruityEntitlementsTab,

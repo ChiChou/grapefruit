@@ -31,6 +31,7 @@ import {
   Archive,
   Lock,
   Map,
+  ChartNoAxesGantt,
 } from "lucide-react";
 import { SiFlutter, SiReact, SiUnity } from "@icons-pack/react-simple-icons";
 
@@ -302,5 +303,5 @@ export function getPanelFeatures(
   _runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", "")];
+  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", ""), pf("timeline_tab", "timeline", ChartNoAxesGantt, "Timeline", "")];
 }
