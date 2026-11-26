@@ -58,7 +58,8 @@ export function page(path: string, table: string, options: { offset?: number; li
     const meta = describe(db, table), cols = meta.columns.filter((col) => col.hidden !== 1);
     const names = cols.map((col) => col.name);
     if (options.sort && !names.includes(options.sort) || options.column && !names.includes(options.column)) throw new Error("Unknown column");
-    const expressions = cols.flatMap(({ name }) => { const id = quote(name); return [`CASE WHEN typeof(${id}) = 'integer' THEN CAST(${id} AS TEXT) WHEN typeof(${id}) IN ('blob', 'text') THEN substr(${id}, 1, 65536) ELSE ${id} END`, `typeof(${id})`, `CASE WHEN typeof(${id}) IN ('blob', 'text') THEN length(${id}) ELSE 0 END`]; });
+    const cellLimit = Math.max(1, Math.min(65536, Math.floor(500_000 / cols.length)));
+    const expressions = cols.flatMap(({ name }) => { const id = quote(name); return [`CASE WHEN typeof(${id}) = 'integer' THEN CAST(${id} AS TEXT) WHEN typeof(${id}) IN ('blob', 'text') THEN substr(${id}, 1, ${cellLimit}) ELSE ${id} END`, `typeof(${id})`, `CASE WHEN typeof(${id}) IN ('blob', 'text') THEN length(${id}) ELSE 0 END`]; });
     const args: unknown[] = [];
     let where = "";
     if (options.column && options.filter) { where = ` WHERE instr(CAST(${quote(options.column)} AS TEXT), ?) > 0`; args.push(options.filter); }
@@ -67,7 +68,7 @@ export function page(path: string, table: string, options: { offset?: number; li
     const rows: Cell[][] = []; let more = false, size = 0;
     try { for (let row; (row = statement.step()) !== null;) {
       if (rows.length >= limit || size > 2_000_000) { more = true; break; }
-      rows.push(cols.map((_, i) => { const value = cell(row[i*3], String(row[i*3+1])); if (Number(row[i*3+2]) > 65536) value.truncated = true; size += value.value.length; return value; }));
+      rows.push(cols.map((_, i) => { const value = cell(row[i*3], String(row[i*3+1])); if (Number(row[i*3+2]) > cellLimit) value.truncated = true; size += value.value.length; return value; }));
     } } finally { statement.reset(); }
     return { columns: names, types: cols.map((col) => col.type), rows, more, offset, editable: meta.kind === "table" && cols.some((col) => col.pk) && !/CREATE\s+VIRTUAL\s+TABLE/i.test(meta.sql), elapsed: Date.now()-start };
   });
@@ -107,7 +108,7 @@ export function commit(path: string, table: string, edits: Edit[]) {
           if (!col || col.hidden || changed.has(column)) throw new Error("Column cannot be edited");
           changed.add(column); return `${quote(column)} = ${bind(value)}`;
         });
-        const where = cols.map((col, i) => `${quote(col.name)} IS ${bind(edit.before[i])} AND typeof(${quote(col.name)}) = '${edit.before[i].kind === "real" ? "real" : edit.before[i].kind}'`);
+        const where = cols.map((col, i) => `${quote(col.name)} COLLATE BINARY IS ${bind(edit.before[i])} AND typeof(${quote(col.name)}) = '${edit.before[i].kind === "real" ? "real" : edit.before[i].kind}'`);
         db.rows(`UPDATE ${quote(table)} SET ${set.join(", ")} WHERE ${where.join(" AND ")}`, args);
         const count = Number(db.rows("SELECT changes()")[0][0]);
         if (count !== 1) throw new Error("Row changed or disappeared since loading. Revert and reload before trying again.");

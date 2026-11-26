@@ -51,3 +51,21 @@ test("SQLite values validate lossless bindings and identifier quoting", () => {
   assert.throws(() => parameter({ kind: "blob", value: "0" }));
   assert.throws(() => parameter({ kind: "text", value: "partial", truncated: true }));
 });
+
+
+test("SQLite edit conflicts are case-sensitive and wide row previews stay bounded", () => {
+  const dir = mkdtempSync(join(tmpdir(), "igf-sqlite-bounds-")), path = join(dir, "test.db");
+  try {
+    const db = new DatabaseSync(path);
+    db.exec("CREATE TABLE names(id INTEGER PRIMARY KEY, name TEXT COLLATE NOCASE); INSERT INTO names VALUES(1,'original')");
+    const before = api.page(path, "names").rows[0];
+    db.exec("UPDATE names SET name='ORIGINAL'");
+    assert.throws(() => api.commit(path, "names", [{ before, changes: [{ column: "name", value: { kind: "text", value: "replacement" } }] }]), /changed/);
+    db.exec(`CREATE TABLE wide(${Array.from({ length: 64 }, (_, i) => `col${i} BLOB`).join(",")}); INSERT INTO wide VALUES(${Array(64).fill("zeroblob(65536)").join(",")})`);
+    db.close();
+    const row = api.page(path, "wide").rows[0];
+    assert.ok(row.every((value: any) => value.truncated));
+    assert.ok(row.reduce((sum: number, value: any) => sum + value.value.length, 0) <= 1_000_000);
+    assert.equal(connections, 0);
+  } finally { rmSync(dir, { recursive: true }); }
+});
