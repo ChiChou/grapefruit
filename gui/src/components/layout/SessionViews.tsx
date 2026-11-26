@@ -124,5 +124,5 @@ export function SessionDocument({ component, params }: { component: string; para
     </div>;
   }
   const Component = views[component as keyof typeof views];
-  return <ErrorBoundary><div className="flex h-full min-h-0 flex-col">{component.startsWith("module") && typeof params.path === "string" && <ModuleHeader path={params.path} active={component} />}<div className="min-h-0 flex-1 overflow-auto"><Component params={params as never} /></div></div></ErrorBoundary>;
+  return <ErrorBoundary><div className="flex h-full min-h-0 flex-col">{component.startsWith("module") && typeof params.path === "string" && <ModuleHeader path={params.path} />}<div className="min-h-0 flex-1 overflow-auto"><Component params={params as never} /></div></div></ErrorBoundary>;
 }
