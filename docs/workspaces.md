@@ -348,3 +348,9 @@ mappings and 256 segments per image. Local symbol reads are opt-in, bounded to 2
 entries examined, 1,000 results and a 200 ms scan budget. A missing local-symbol file
 is shown as unavailable. Unloaded images retain unslid symbol values without offering
 runtime navigation to an invented address.
+
+These five workflows have browser coverage at 2560 px and 1024 px widths, alongside
+parser, graph-identity and native-lifecycle tests. Live Books checks on iOS covered
+UIButton ancestry and declared methods, Foundation's shared-cache binary layout,
+and cache enumeration (2,710 images across 44 backing files). Android hierarchy
+inspection still needs live-device validation.
