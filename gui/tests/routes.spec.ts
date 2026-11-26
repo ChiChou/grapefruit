@@ -1009,9 +1009,12 @@ test("IL2CPP searches unopened assemblies, reports failed indexing and keeps doc
   await expect(tab(page, "Fixture.GameState")).toBeVisible();
   await page.getByRole("tab", { name: "Static values", exact: true }).click();
   await expect(page.getByText("9223372036854775807", { exact: true })).toBeVisible();
-  await panel.getByRole("tab", { name: "Runtime", exact: true }).click();
-  await expect(panel.getByText("2022.3", { exact: true })).toBeVisible();
-  await panel.getByRole("tab", { name: "Assemblies", exact: true }).click();
+  await panel.getByRole("button", { name: "Runtime", exact: true }).click();
+  await expect(page.getByTestId("documents").getByText("2022.3", { exact: true })).toBeVisible();
+  await panel.getByRole("button", { name: "Threads", exact: true }).click();
+  await expect(tab(page, "Managed threads")).toBeVisible();
+  await expect(tab(page, "Unity runtime")).toBeVisible();
+  await expect(tab(page, "Fixture.GameState")).toBeVisible();
   await expect(search).toHaveValue("GameState");
   await page.screenshot({ path: info.outputPath("il2cpp-ipad.png") });
   expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

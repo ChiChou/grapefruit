@@ -2,6 +2,8 @@ import { LoadingRows } from "@/components/shared/Loading";
 import { useRef, useState, useDeferredValue, useEffect } from "react";
 import {
   Search,
+  Activity,
+  Cpu,
   FileCode,
   ChevronRight,
   ChevronDown,
@@ -12,9 +14,7 @@ import { SiUnity } from "@icons-pack/react-simple-icons";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 import { useDock } from "@/context/DockContext";
 import { Platform, useSession } from "@/context/SessionContext";
@@ -31,15 +31,8 @@ interface FlatEntry {
   fullName?: string;
 }
 
-function formatBytes(s: string): string {
-  const n = Number(s);
-  if (Number.isNaN(n) || n === 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB"];
-  const i = Math.min(Math.floor(Math.log2(n) / 10), units.length - 1);
-  return `${(n / 2 ** (i * 10)).toFixed(1)} ${units[i]}`;
-}
-
 export function Il2CppPanel() {
+  const { openSingletonPanel } = useDock();
   const { platform, fruity, droid } = useSession();
   const api = platform === Platform.Droid ? droid : fruity;
   const [version, setVersion] = useState("");
@@ -113,96 +106,16 @@ export function Il2CppPanel() {
   if (!runtime.data) return <LoadingRows />;
 
   return (
-    <Tabs defaultValue="assemblies" className="h-full min-h-0 gap-0">
-      <div className="shrink-0 border-b">
-        <TabsList variant="line" className="w-full">
-          <TabsTrigger value="runtime" className="flex-1">
-            Runtime
-          </TabsTrigger>
-          <TabsTrigger value="assemblies" className="flex-1">
-            Assemblies
-          </TabsTrigger>
-          <TabsTrigger value="threads" className="flex-1">
-            Threads
-          </TabsTrigger>
-        </TabsList>
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 gap-1 border-b p-1">
+        <Button variant="ghost" size="sm" className="flex-1" onClick={() => openSingletonPanel({
+          id: "il2cppRuntime", component: "il2cppRuntime", title: "Unity runtime", params: {},
+        })}><Activity className="size-3.5" />Runtime</Button>
+        <Button variant="ghost" size="sm" className="flex-1" onClick={() => openSingletonPanel({
+          id: "il2cppThreads", component: "il2cppThreads", title: "Managed threads", params: {},
+        })}><Cpu className="size-3.5" />Threads</Button>
       </div>
-
-      <TabsContent keepMounted value="runtime" className="flex-1 min-h-0 overflow-auto">
-        <RuntimeTab />
-      </TabsContent>
-      <TabsContent keepMounted
-        value="assemblies"
-        className="flex-1 min-h-0 flex flex-col overflow-hidden"
-      >
-        <AssembliesTab />
-      </TabsContent>
-      <TabsContent keepMounted value="threads" className="flex-1 min-h-0 overflow-auto">
-        <ThreadsTab />
-      </TabsContent>
-    </Tabs>
-  );
-}
-
-function RuntimeTab() {
-  const { data: info, isLoading, refetch, error } = usePlatformQuery(
-    ["il2cpp", "info"],
-    (api) => api.il2cpp.info(),
-  );
-
-  if (isLoading) {
-    return (
-      <div className="p-3 space-y-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <Skeleton key={i} className="h-5 w-3/4" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!info) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-        Unavailable
-      </div>
-    );
-  }
-
-  return (
-    <div className="p-3 space-y-4"><Issues error={error} />
-      <Section title="Application">
-        <InfoRow label="Unity" value={info.unityVersion} />
-        <InfoRow label="Module" value={info.moduleName} />
-        <InfoRow label="Base" value={info.moduleBase} />
-        <InfoRow label="Identifier" value={info.appIdentifier} />
-        <InfoRow label="Version" value={info.appVersion} />
-        <InfoRow label="Data Path" value={info.appDataPath ?? "N/A"} />
-        <InfoRow label="Assemblies" value={String(info.assemblyCount)} />
-      </Section>
-
-      <Section
-        title="Garbage Collector"
-        action={
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 w-6" aria-label="Refresh runtime"
-            onClick={() =>
-              refetch()
-            }
-          >
-            <RefreshCw className="h-3 w-3" />
-          </Button>
-        }
-      >
-        <InfoRow label="Heap" value={formatBytes(info.gc.heapSize)} />
-        <InfoRow label="Used" value={formatBytes(info.gc.usedHeapSize)} />
-        <InfoRow label="Enabled" value={info.gc.isEnabled ? "Yes" : "No"} />
-        <InfoRow
-          label="Incremental"
-          value={info.gc.isIncremental ? "Yes" : "No"}
-        />
-      </Section>
+      <AssembliesTab />
     </div>
   );
 }
@@ -287,101 +200,4 @@ function AssembliesTab() {
       </div>}
     </div>
   </>;
-}
-
-function ThreadsTab() {
-  const { data: threads = [], isLoading, refetch, error } = usePlatformQuery(
-    ["il2cpp", "threads"],
-    (api) => api.il2cpp.threads(),
-  );
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-full gap-2 text-muted-foreground">
-        <Spinner />
-      </div>
-    );
-  }
-
-  return (
-    <div><Issues error={error} />
-      <div className="flex h-9 items-center border-b px-3">
-        <span className="text-xs text-muted-foreground flex-1">
-          {threads.length} managed thread{threads.length !== 1 ? "s" : ""}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 w-6" aria-label="Refresh managed threads"
-          onClick={() =>
-            refetch()
-          }
-        >
-          <RefreshCw className="h-3 w-3" />
-        </Button>
-      </div>
-      {threads.length === 0 ? (
-        <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
-          No managed threads
-        </div>
-      ) : (
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="bg-muted/50">
-              <th className="px-4 py-1.5 text-left font-medium">ID</th>
-              <th className="px-4 py-1.5 text-left font-medium">Managed</th>
-              <th className="px-4 py-1.5 text-left font-medium">Type</th>
-            </tr>
-          </thead>
-          <tbody>
-            {threads.map((t) => (
-              <tr
-                key={t.id}
-                className="border-t border-border hover:bg-accent/30"
-              >
-                <td className="px-4 py-1.5 font-mono">{t.id}</td>
-                <td className="px-4 py-1.5 font-mono">{t.managedId}</td>
-                <td className="px-4 py-1.5">
-                  {t.isFinalizer ? "Finalizer" : "User"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-          {title}
-        </h3>
-        {action}
-      </div>
-      <div className="space-y-0.5">{children}</div>
-    </div>
-  );
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center gap-3 py-0.5">
-      <span className="text-xs text-muted-foreground w-24 shrink-0">
-        {label}
-      </span>
-      <span className="text-xs font-mono truncate">{value}</span>
-    </div>
-  );
 }

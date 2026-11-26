@@ -383,3 +383,8 @@ and cache enumeration (2,710 images across 44 backing files). Pixel 4a checks co
 libart dependency expansion and ELF address stacks; sections with no runtime address
 are excluded from runtime coordinates. Android hierarchy inspection still needs
 live-device validation.
+
+The IL2CPP activity panel keeps its assembly/class tree visible. Runtime and
+managed-thread actions open singleton docked documents; class details and C#
+dumps remain independently dockable. Switching between them preserves the tree
+filter and expansion state, and the workspace layout persists them normally.
