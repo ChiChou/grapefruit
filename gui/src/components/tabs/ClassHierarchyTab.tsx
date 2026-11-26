@@ -1,3 +1,4 @@
+import { FruityHierarchyTab } from './FruityHierarchyTab';
 import { useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { RefreshCw } from 'lucide-react';
@@ -13,7 +14,12 @@ import { graph } from '@/lib/class-graph';
 import { useList } from '@/lib/use-list';
 import type { ViewProps } from '@/lib/workspace';
 
-export function ClassHierarchyTab({ params }: ViewProps<{ className?: string }>) {
+export function ClassHierarchyTab(props: ViewProps<{ className?: string }>) {
+  const { platform } = useSession();
+  return platform === Platform.Fruity ? <FruityHierarchyTab key={props.params.className ?? ''} {...props} /> : <HierarchyGraph {...props} />;
+}
+
+function HierarchyGraph({ params }: ViewProps<{ className?: string }>) {
   const { platform, pid } = useSession(), { openFilePanel } = useDock();
   const [filter, setFilter] = useState(params.className ?? ''), [term, setTerm] = useState(params.className ?? '');
   const [selected, select] = useState(''), [contracts, setContracts] = useState(false), [methodFilter, setMethodFilter] = useState('');

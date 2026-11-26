@@ -2,6 +2,18 @@ import ObjC from "frida-objc-bridge";
 import { copyProtocols, resolveMethod } from "../bridge/runtime.js";
 import type { ClassNode, Hierarchy, ClassMethod } from "../../common/hierarchy.js";
 
+export function inspect(name: string, protocols = false): { node: ClassNode; partial: boolean } {
+  if (!ObjC.available) throw new Error("Objective-C runtime unavailable");
+  if (typeof name !== "string" || !name || name.length > 1024) throw new Error("Enter an exact class name");
+  const cls = ObjC.classes[name];
+  if (!cls) throw new Error(`Class not found: ${name}`);
+  const contracts = protocols ? copyProtocols(cls) : [];
+  return {
+    node: { id: name, name, kind: "class", owner: cls.$moduleName, parent: cls.$superClass?.$className, contracts: contracts.slice(0, 128) },
+    partial: contracts.length > 128,
+  };
+}
+
 export function capture(filter = ""): Hierarchy {
   if (!ObjC.available) throw new Error("Objective-C runtime unavailable");
   const names = Object.keys(ObjC.classes);

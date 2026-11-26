@@ -56,6 +56,11 @@ test.beforeEach(async ({ page }) => {
     socket.on("rpc", async (ns, method, args, ack) => {
       const key = `${ns}.${method}`; calls.push(key); requests.push({ key, args });
       if (key === "hierarchy.capture") { ack(null, { capturedAt: Date.now(), partial: false, issues: [], matches: ["Child"], nodes: [{ id: "Child", name: "Child", owner: "/app/Fixture", kind: "class", parent: "Parent", contracts: ["Protocol"] }, { id: "Parent", name: "Parent", owner: "/system", kind: "class", contracts: [] }, { id: "Protocol", name: "Protocol", kind: "protocol", owner: "", contracts: [] }] }); return; }
+      if (key === "hierarchy.inspect") {
+        if (delays[key]) await new Promise((resolve) => setTimeout(resolve, delays[key]));
+        const parent = args[0] === "Child" ? "Parent" : args[0] === "Parent" ? "NSObject" : undefined;
+        ack(null, { node: { id: args[0], name: args[0], kind: "class", owner: "/Fixture", parent, contracts: args[1] ? ["Protocol"] : [] }, partial: false }); return;
+      }
       if (key === "hierarchy.methods") { ack(null, [{ name: "- update", signature: "v16@0:8", address: "0x1000", overrides: true }]); return; }
       if (key === "symbol.layout") { ack(null, { capturedAt: Date.now(), path: args[0], base: "0x1000", size: 16384, partial: false, issues: [], segments: [{ name: "__TEXT", address: "0x1000", offset: "0x0", size: 8192, fileSize: 4096, protection: "r-x" }], sections: [{ id: "0.__TEXT.__text", name: "__text", addr: "0x1000", offset: "0x0", size: 4096, fileSize: 4096, protection: "r-x" }, { id: "1.__DATA.__bss", name: "__bss", addr: "0x3000", size: 4096, fileSize: 0, protection: "rw-" }] }); return; }
       if (key === "symbol.points") { ack(null, { total: 1, items: [{ name: "entry", address: "0x1100", type: "function" }] }); return; }
@@ -1736,13 +1741,37 @@ test("React Native bridge viewer reports bridgeless capture as unavailable", asy
 });
 
 
-test("class hierarchy keeps ancestry, optional protocols and implementation navigation", async ({ page }, info) => {
+test("Objective-C ancestry loads exact superclasses without enumerating descendants", async ({ page }, info) => {
   await tool(page, "Classes");
   await page.getByRole("button", { name: "Class hierarchy", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Graph object #0 Child", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Graph object #1 Parent", exact: true })).toBeVisible();
-  await page.getByRole("checkbox", { name: "Protocols / interfaces" }).check();
-  await expect(page.getByRole("button", { name: "Graph object #2 Protocol", exact: true })).toBeVisible();
+  expect(calls).not.toContain("hierarchy.capture");
+  expect(calls).not.toContain("hierarchy.inspect");
+  await page.getByLabel("Class name", { exact: true }).fill("Child");
+  await page.getByRole("button", { name: "Inspect class", exact: true }).click();
+  const tree = page.getByRole("tree", { name: "Objective-C ancestry" });
+  const parent = tree.getByRole("treeitem", { name: "Parent", exact: true });
+  await expect(parent).toBeVisible();
+  expect(requests.filter((r) => r.key === "hierarchy.inspect").map((r) => r.args)).toEqual([["Child"]]);
+  expect(calls).not.toContain("hierarchy.methods");
+  delays["hierarchy.inspect"] = 500;
+  await parent.focus(); await parent.press("ArrowRight");
+  await expect(parent).toHaveAttribute("aria-busy", "true");
+  const object = tree.getByRole("treeitem", { name: "NSObject", exact: true });
+  await expect(object).toHaveAttribute("aria-level", "3");
+  await object.getByRole("button", { name: "Expand NSObject" }).click();
+  await expect(object).not.toHaveAttribute("aria-expanded");
+  await expect(tree.getByRole("treeitem")).toHaveCount(3);
+  await parent.getByRole("button", { name: "Collapse Parent" }).click();
+  await expect(object).toHaveCount(0);
+  await parent.getByRole("button", { name: "Expand Parent" }).click();
+  await expect(object).toBeVisible();
+  expect(requests.filter((r) => r.key === "hierarchy.inspect").map((r) => r.args)).toEqual([["Child"], ["Parent"], ["NSObject"]]);
+  await tree.getByRole("treeitem", { name: "Child", exact: true }).click();
+  await page.getByRole("button", { name: "Load protocols", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Class hierarchy details" })).toContainText("Protocol");
+  await page.getByRole("button", { name: "Load methods", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Class hierarchy details" }).getByRole("button", { name: /update/ })).toBeVisible();
+  expect(calls).not.toContain("hierarchy.capture");
   for (const width of [2560, 1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(300); await page.screenshot({ path: info.outputPath(`hierarchy-${width}.png`) }); }
   await page.getByRole("complementary", { name: "Class hierarchy details" }).getByRole("button", { name: /update/ }).click();
   await expect(tab(page, "- update")).toBeVisible();

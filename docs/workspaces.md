@@ -324,7 +324,7 @@ deferred; these additions do not collect heap or memory-content snapshots.
 
 | View | Open from | Interaction |
 | --- | --- | --- |
-| Class hierarchy | Classes: **Class hierarchy** | Filter classes, expand ancestry and optionally show protocols/interfaces. Inspect declared methods and open Objective-C implementations or existing method/hook tools. Android classes retain loader identity. |
+| Class hierarchy | Classes: **Class hierarchy** | Objective-C starts with an exact class and lazily expands toward its superclass; NSObject is a leaf, never a descendant-enumeration root. Methods and protocols load on request. Android classes retain loader identity. |
 | Binary layout | A module's actions: **Binary layout** | Inspect a zoomable vertical stack of segments or sections in runtime-address or header-file-offset coordinates. Gaps are explicitly condensed and small ranges keep readable labels. Zoom a selection, load symbol markers, open disassembly or read a small byte range. |
 | Module dependencies | A module's actions: **Dependencies** | Expand a dependency tree one module at a time. Declared dependencies are the default; import providers are a separate mode. Repeated libraries retain each parent relationship, cycles stop expansion, and collapsed branches reuse fetched metadata. |
 | Code map | **Memory Map**, executable filter, select a region, **Inspect code** | Inspect permissions and overlapping sections, locate an address, isolate regions outside known images and show active native export-hook addresses. |
@@ -341,8 +341,9 @@ collected. Native export-hook markers do not include built-in or Objective-C hoo
 Symbol markers identify addresses, not inferred function extents. File offsets from
 shared-cache image headers can refer to cache files rather than standalone dylibs.
 
-Class collection bounds metadata traversal by count, depth and elapsed time; native
-class enumeration itself cannot be interrupted by that budget. Large captures report
+The Objective-C ancestry UI uses exact lookup and never enumerates the class registry.
+Android class collection bounds metadata traversal by count, depth and elapsed time;
+native class enumeration itself cannot be interrupted by that budget. Large captures report
 partial results and can be narrowed with the class filter. Graph expansion preserves
 the current neighborhood instead of replacing the view when its node limit is reached.
 
