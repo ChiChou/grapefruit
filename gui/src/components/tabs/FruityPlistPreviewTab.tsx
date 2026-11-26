@@ -8,6 +8,7 @@ import { useFruityQuery } from "@/lib/queries";
 
 export interface PlistFilePreviewTabParams {
   path: string;
+  archive?: boolean;
 }
 
 export function FruityPlistPreviewTab({
@@ -46,6 +47,7 @@ export function FruityPlistPreviewTab({
 
   return (
     <PlistView
+      requireArchive={params.archive}
       xml={data?.xml ?? ""}
       value={(data?.value as PlistValue) ?? null}
       filename={fullPath.split("/").pop() || "plist"}

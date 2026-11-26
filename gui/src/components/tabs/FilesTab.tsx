@@ -202,6 +202,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         image: "imagePreview",
         audio: "audioPreview",
         plist: "plistPreview",
+        archive: "plistPreview",
         xcprivacy: "xcprivacy",
         font: "fontPreview",
         car: "assetCatalog",
@@ -216,7 +217,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         id: panelId,
         component,
         title: fileName,
-        params: { path: fullPath, writable: cwdWritable },
+        params: { path: fullPath, writable: cwdWritable, archive: type === "archive" },
       });
     },
     [cwdWritable, fullCwd, openSingletonPanel],

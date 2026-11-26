@@ -75,9 +75,13 @@ export function typeFor(filename: string): string {
 
     case "strings":
     case "loctable":
-    case "archiver":
     case "plist":
       return "plist";
+
+    case "mom":
+    case "archive":
+    case "archiver":
+      return "archive";
 
     case "xcprivacy":
       return "xcprivacy";

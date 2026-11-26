@@ -19,20 +19,21 @@ export interface PlistViewParams {
   xml: string;
   value: PlistValue;
   filename?: string;
+  requireArchive?: boolean;
 }
 
-export function PlistView({ xml, value, filename = "Info.plist" }: PlistViewParams) {
+export function PlistView({ xml, value, filename = "Info.plist", requireArchive = false }: PlistViewParams) {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const [copied, setCopied] = useState(false);
   const [fold, setFold] = useState({ open: false, revision: 0 });
   const archive = useMemo(() => {
-    if (!detects(value) && !xml.includes("NSKeyedArchiver")) return null;
+    if (!requireArchive && !detects(value) && !xml.includes("NSKeyedArchiver")) return null;
     try {
       const input = xml ? parse(xml) : value;
-      return detects(input) ? { data: inspect(input) } : null;
+      return detects(input) ? { data: inspect(input) } : requireArchive ? { error: "This plist is not an NSKeyedArchiver archive." } : null;
     } catch (error) { return { error: String(error) }; }
-  }, [value, xml]);
+  }, [value, xml, requireArchive]);
   const [mode, setMode] = useState(() => archive ? "archive" : "tree");
   const [search, setSearch] = useState("");
   const input = useRef<HTMLInputElement>(null);

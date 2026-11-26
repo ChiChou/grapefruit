@@ -1,3 +1,4 @@
+import { useSession } from "@/context/SessionContext";
 import { FileActions } from "../files/FileActions";
 import { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -87,6 +88,7 @@ export function FileTable({
   isReadOnly,
 }: FileTableProps) {
   const { t } = useTranslation();
+  const { platform } = useSession();
   const [editingFile, setEditingFile] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
@@ -575,6 +577,9 @@ export function FileTable({
                                 <FileJson className="mr-2 h-4 w-4" />
                                 {t("plist_preview")}
                               </DropdownMenuItem>
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>
+                                <FileJson className="mr-2 h-4 w-4" />Keyed Archive
+                              </DropdownMenuItem>}
                               <DropdownMenuItem
                                 onClick={() => onPreview(item.name, "font")}
                               >
