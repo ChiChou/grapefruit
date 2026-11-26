@@ -22,9 +22,9 @@ import { FlutterPanel } from "../panels/FlutterPanel";
 import { ReactNativePanel } from "../panels/ReactNativePanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
-const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions"]);
+const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memoryScan", "memory"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
-const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "memoryScan", "uiDump", "timeline"]);
+const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "uiDump", "timeline"]);
 export const groupFor = (tool: string) => runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : instruments.has(tool) ? "instrumentation" : "target";
 
 export function ActivityBar({ selected, visible, select }: { selected: string; visible: boolean; select(tool: string): void }) {

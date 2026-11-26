@@ -1811,3 +1811,31 @@ test("dyld explorer distinguishes cached and loaded images and gates symbol read
   await expect(page.getByRole("button", { name: "Binary layout", exact: true })).toBeVisible();
   for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`dyld-cache-${width}.png`) }); }
 });
+
+test("memory address reader groups tools under Runtime and captures only submitted ranges", async ({ page }) => {
+  await tool(page, "Memory at Address");
+  const runtime = page.getByRole("region", { name: "Runtime", exact: true });
+  await expect(runtime.getByRole("button", { name: "Memory Scanner", exact: true })).toBeVisible();
+  await expect(runtime.getByRole("button", { name: "Memory Map", exact: true })).toBeVisible();
+  const docs = page.getByTestId("documents");
+  expect(calls).not.toContain("memory.dump");
+  const address = docs.getByLabel("Memory address", { exact: true });
+  const size = docs.getByLabel("Memory byte length");
+  const read = docs.getByRole("button", { name: "Read memory", exact: true });
+  await address.fill("bad"); await read.click();
+  await expect(docs.getByRole("alert")).toContainText("hexadecimal address");
+  expect(calls).not.toContain("memory.dump");
+  await address.fill("0x1000"); await size.fill("1048577"); await read.click();
+  await expect(docs.getByRole("alert")).toContainText("1 MiB");
+  expect(calls).not.toContain("memory.dump");
+  await size.fill("0x100"); await read.click();
+  await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(1);
+  expect(requests.find((r) => r.key === "memory.dump")?.args).toEqual(["0x1000", 256]);
+  await expect(docs.getByText(/^Captured /)).toBeVisible();
+  await address.fill("0x2000"); await read.click();
+  await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(2);
+  await address.fill("0x1000"); await read.click();
+  await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(3);
+  await read.click();
+  await expect.poll(() => requests.filter((r) => r.key === "memory.dump").length).toBe(4);
+});

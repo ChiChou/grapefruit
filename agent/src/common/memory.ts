@@ -3,16 +3,15 @@ function safeBound(p: NativePointer): NativePointer {
   if (range && range.protection.includes("r"))
     return range.base.add(range.size);
 
-  const mod = Process.findModuleByAddress(p);
-  if (mod) return mod.base.add(mod.size);
-
   throw new Error(`memory address ${p} cannot be read`);
 }
 
 export function dump(address: string, size: number) {
-  const LIMIT = 2048;
+  const LIMIT = 1024 * 1024;
+  if (!Number.isSafeInteger(size) || size < 1 || size > LIMIT)
+    throw new Error("Read between 1 byte and 1 MiB at a time");
   const p = ptr(address);
-  const maxSize = Math.min(size, safeBound(p).sub(p).toUInt32(), LIMIT);
+  const maxSize = Math.min(size, Number(safeBound(p).sub(p).toString()));
   return p.readByteArray(maxSize);
 }
 
