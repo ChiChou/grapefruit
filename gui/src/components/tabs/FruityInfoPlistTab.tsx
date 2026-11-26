@@ -1,24 +1,16 @@
-import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
+import { LoadingRows } from "@/components/shared/Loading";
 
 import { PlistView, type PlistValue } from "@/components/shared/UnifiedPlistViewer";
 import { useFruityQuery } from "@/lib/queries";
 
 export function FruityInfoPlistTab() {
-  const { t } = useTranslation();
 
-  const { data, isLoading } = useFruityQuery(["infoPlist"], (api) =>
+  const { data, isPending, error } = useFruityQuery(["infoPlist"], (api) =>
     api.info.plist()
   );
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-        {t("loading")}
-      </div>
-    );
-  }
+  if (isPending) return <LoadingRows rows={8} />;
+  if (error) return <p role="alert" className="p-4 text-xs text-destructive">{error.message}</p>;
 
   return (
     <PlistView

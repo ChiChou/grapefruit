@@ -1,18 +1,16 @@
 import { Loading } from "@/components/shared/Loading";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Download, Copy, Check, ChevronDown, ChevronUp } from "lucide-react";
-import Editor, { loader } from "@monaco-editor/react";
+import { Input } from "@/components/ui/input";
+import { Download, Copy, Check, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
+import Editor from "@monaco-editor/react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import PlistTreeView, { type PlistValue } from "./PlistTreeView";
 
 export type { PlistValue };
-
-loader.init().then((monaco) => {
-  monaco.languages.register({ id: "xml" });
-});
 
 export interface PlistViewParams {
   xml: string;
@@ -20,132 +18,52 @@ export interface PlistViewParams {
   filename?: string;
 }
 
-export function PlistView({
-  xml,
-  value,
-  filename = "Info.plist",
-}: PlistViewParams) {
+export function PlistView({ xml, value, filename = "Info.plist" }: PlistViewParams) {
   const { t } = useTranslation();
   const { theme } = useTheme();
-  const [copied, setCopied] = useState<boolean>(false);
-  const [expandAll, setExpandAll] = useState({ open: false, version: 0 });
-  const [viewMode, setViewMode] = useState<"tree" | "text">("text");
-
-  const handleDownload = () => {
-    const blob = new Blob([xml], { type: "application/xml" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  const [copied, setCopied] = useState(false);
+  const [fold, setFold] = useState({ open: false, revision: 0 });
+  const [mode, setMode] = useState("tree");
+  const [search, setSearch] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
+    const link = document.createElement("a");
+    link.href = url; link.download = filename; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(xml);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(xml);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) { toast.error(String(error)); }
   };
-
-  const handleExpandAll = () => setExpandAll(old => ({ open: true, version: old.version + 1 }));
-  const handleCollapseAll = () => setExpandAll(old => ({ open: false, version: old.version + 1 }));
-
-  return (
-    <div className="h-full flex flex-col">
-      <div className="flex min-h-9 items-center justify-between gap-2 border-b px-3">
-        <Tabs
-          value={viewMode}
-          onValueChange={(v) => setViewMode(v as "tree" | "text")}
-        >
-          <TabsList className="w-auto h-7">
-            <TabsTrigger value="tree" className="px-2.5 text-xs">
-              {t("tree")}
-            </TabsTrigger>
-            <TabsTrigger value="text" className="px-2.5 text-xs">
-              {t("text")}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <div className="flex items-center gap-1">
-          {viewMode === "tree" && (
-            <>
-              <Button variant="ghost" size="sm" aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} onClick={handleExpandAll}>
-                <ChevronDown className="size-3.5" />
-                {t("expand_all")}
-              </Button>
-              <Button variant="ghost" size="sm" aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} onClick={handleCollapseAll}>
-                <ChevronUp className="size-3.5" />
-                {t("collapse_all")}
-              </Button>
-            </>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCopy}
-            disabled={!xml}
-          >
-            {copied ? (
-              <Check className="size-3.5 text-green-500" />
-            ) : (
-              <Copy className="size-3.5" />
-            )}
-            {t("copy")}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleDownload}
-            disabled={!xml}
-          >
-            <Download className="size-3.5" />
-            {t("download")}
-          </Button>
-        </div>
-      </div>
-      <div className="flex-1 overflow-hidden">
-        <Tabs
-          value={viewMode}
-          onValueChange={(v) => setViewMode(v as "tree" | "text")}
-          className="h-full flex flex-col"
-        >
-          <TabsContent value="tree" className="flex-1 overflow-auto p-4 m-0">
-            {value ? (
-              <PlistTreeView data={value} expanded={expandAll.open} revision={expandAll.version} />
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                {t("no_content")}
-              </div>
-            )}
-          </TabsContent>
-          <TabsContent value="text" className="flex-1 m-0">
-            {xml ? (
-              <Editor loading={<Loading className="h-full" />}
-                height="100%"
-                language="xml"
-                value={xml}
-                theme={theme === "dark" ? "vs-dark" : "light"}
-                options={{
-                  readOnly: true,
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  wordWrap: "on",
-                  fontSize: 13,
-                  lineNumbers: "on",
-                  folding: true,
-                  automaticLayout: true,
-                }}
-              />
-            ) : (
-              <div className="flex items-center justify-center h-full text-muted-foreground">
-                {t("no_content")}
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
+  return <Tabs value={mode} onValueChange={setMode} className="flex h-full min-h-0 flex-col gap-0" onKeyDown={(event) => {
+    if (mode === "tree" && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f") {
+      event.preventDefault(); event.stopPropagation(); input.current?.focus(); input.current?.select();
+    }
+  }}>
+    <div role="toolbar" aria-label={`${filename} controls`} className="flex min-h-9 shrink-0 flex-wrap items-center gap-2 border-b px-2">
+      <TabsList variant="line" className="h-9 shrink-0"><TabsTrigger value="tree">{t("tree")}</TabsTrigger><TabsTrigger value="text">{t("text")}</TabsTrigger></TabsList>
+      {mode === "tree" && <div className="relative min-w-36 max-w-md flex-1 py-1"><Search className="pointer-events-none absolute left-2 top-3 size-3.5 text-muted-foreground" /><Input ref={input} data-search aria-label="Filter keys or values" placeholder="Filter keys or values" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setSearch(""); } }} className="h-7 pl-7 text-xs" /></div>}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {mode === "tree" && <>
+          <Button variant="ghost" size="icon-xs" aria-label={t("expand_all")} title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: true, revision: old.revision + 1 }))}><ChevronsUpDown /></Button>
+          <Button variant="ghost" size="icon-xs" aria-label={t("collapse_all")} title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: false, revision: old.revision + 1 }))}><ChevronsDownUp /></Button>
+        </>}
+        <Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} onClick={() => void copy()} disabled={!xml}>{copied ? <Check className="text-emerald-500" /> : <Copy />}</Button>
+        <Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} onClick={download} disabled={!xml}><Download /></Button>
       </div>
     </div>
-  );
+    <TabsContent value="tree" keepMounted hidden={mode !== "tree"} className="m-0 min-h-0 flex-1 overflow-auto">
+      {value !== null || xml ? <PlistTreeView data={value} expanded={fold.open} revision={fold.revision} search={search} /> : <p className="p-4 text-xs text-muted-foreground">{t("no_content")}</p>}
+    </TabsContent>
+    <TabsContent value="text" keepMounted hidden={mode !== "text"} className="m-0 min-h-0 flex-1 overflow-hidden">
+      {xml ? <Editor loading={<Loading className="h-full" />} height="100%" language="xml" value={xml} theme={editorTheme}
+        options={{ ariaLabel: filename, readOnly: true, minimap: { enabled: false }, scrollBeyondLastLine: false, wordWrap: "on", fontSize: 12, lineNumbers: "on", folding: true, automaticLayout: true, padding: { top: 12, bottom: 12 } }} />
+        : <p className="p-4 text-xs text-muted-foreground">{t("no_content")}</p>}
+    </TabsContent>
+  </Tabs>;
 }
