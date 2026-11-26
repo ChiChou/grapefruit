@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { X, RotateCcw, ArrowUpRight } from "lucide-react";
+import { X, RotateCcw, ArrowUpRight, Camera, Columns2, Focus } from "lucide-react";
+import { ImageCompare } from "../shared/ImageCompare";
 import { UIFrame } from "./UIFrame";
 import type { Box } from "@/lib/frame";
 import { useZoom } from "@/lib/use-zoom";
@@ -30,7 +31,10 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
   const [size, setSize] = useState({ width: 400, height: 500 });
   const [rotation, setRotation] = useState({ x: -20, y: -30 });
   const [spacing, setSpacing] = useState(20);
-  const zoom = useZoom(host, mode === "3d");
+  const [isolated, setIsolated] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState<{ image: string; width: number; height: number; at: number }>();
+  const [comparing, setComparing] = useState(false);
+  const zoom = useZoom(host, mode === "3d" && !comparing);
   useEffect(() => {
     if (!host.current) return;
     const observer = new ResizeObserver(([entry]) => setSize({ width: entry.contentRect.width, height: entry.contentRect.height }));
@@ -43,7 +47,7 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
     drag.current = null;
     suppress.current = false;
   }, [mode]);
-  const nodes = useMemo(() => {
+  const allNodes = useMemo(() => {
     const result: { node: UIDumpNode; depth: number }[] = [];
     function walk(node: UIDumpNode, depth: number) {
       if (node.visible && node.frame) result.push({ node, depth });
@@ -52,16 +56,31 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
     walk(tree, 0);
     return result;
   }, [tree]);
-  const [width, height] = tree.bounds[1];
+  const isolatedNode = allNodes.find(({ node }) => node.id === isolated)?.node;
+  const nodes = useMemo(() => {
+    if (!isolatedNode) return allNodes;
+    const ids = new Set<string>();
+    const walk = (node: UIDumpNode) => { ids.add(node.id); node.children?.forEach(walk); };
+    walk(isolatedNode);
+    return allNodes.filter(({ node }) => ids.has(node.id));
+  }, [allNodes, isolatedNode]);
+  const [width, height] = isolatedNode?.frame?.[1] ?? tree.bounds[1];
+  const compatible = baseline && baseline.width === tree.bounds[1][0] && baseline.height === tree.bounds[1][1];
+  const compare = comparing && baseline && tree.screenshot && compatible;
   const fit = Math.min((size.width - 80) / width, (size.height - 80) / height, 1) * zoom.view.zoom;
   const scale = Math.max(0.05, fit);
-  const origin = tree.bounds[0];
-  const center = Math.max(0, ...nodes.map(({ depth }) => depth)) / 2;
+  const origin = isolatedNode?.frame?.[0] ?? tree.bounds[0];
+  const center = nodes.length ? (Math.max(...nodes.map(({ depth }) => depth)) + Math.min(...nodes.map(({ depth }) => depth))) / 2 : 0;
   const active = nodes.find(({ node }) => node.id === selected)?.node;
   return <div className="flex flex-col h-full min-h-0">
-    <div className="grid grid-cols-[minmax(2.5rem,1fr)_minmax(0,auto)_minmax(2.5rem,1fr)] items-center gap-3 p-2 border-b text-xs min-h-12">
-      <Button size="sm" className="justify-self-start" variant={mode === "3d" ? "default" : "outline"} aria-pressed={mode === "3d"} onClick={onModeChange}>{t("ui_3d")}</Button>
-      <div className="flex flex-wrap justify-center items-center gap-x-3 gap-y-2 min-w-0 min-h-8">
+    <div className="flex flex-wrap items-center gap-3 p-2 border-b text-xs min-h-12">
+      <div className="flex flex-wrap items-center gap-1"><Button size="sm" variant={mode === "3d" && !compare ? "default" : "outline"} aria-pressed={mode === "3d" && !compare} onClick={() => { setComparing(false); if (!compare) onModeChange(); }}>{t("ui_3d")}</Button>
+        <Button variant="ghost" size="icon-xs" aria-label="Isolate selected UI branch" title="Isolate selected UI branch" aria-pressed={!!isolatedNode} disabled={!selected && !isolatedNode} onClick={() => { setIsolated(isolatedNode ? null : selected); setComparing(false); zoom.reset(); }}><Focus /></Button>
+        <Button variant="ghost" size="icon-xs" aria-label={baseline ? "Replace UI baseline" : "Keep UI baseline"} title={baseline ? `Replace baseline from ${new Date(baseline.at).toLocaleTimeString()}` : "Keep current screenshot as baseline"} disabled={!tree.screenshot} onClick={() => { setBaseline({ image: tree.screenshot!, width: tree.bounds[1][0], height: tree.bounds[1][1], at: Date.now() }); }}><Camera /></Button>
+        <Button variant="ghost" size="icon-xs" aria-label="Compare UI screenshots" title={baseline && !compatible ? "Capture dimensions differ; replace the baseline to compare" : "Compare UI screenshots"} aria-pressed={!!compare} disabled={!compatible || !tree.screenshot} onClick={() => setComparing(!comparing)}><Columns2 /></Button>
+        {baseline && <Button variant="ghost" size="icon-xs" aria-label="Clear UI baseline" title="Clear UI baseline" onClick={() => { setBaseline(undefined); setComparing(false); }}><X /></Button>}
+      </div>
+      {!compare && <div className="flex flex-wrap justify-center items-center gap-x-3 gap-y-2 min-w-0 min-h-8">
       {mode === "3d" && <div className="flex shrink-0 items-center gap-2">
         <span>{t("ui_spacing")}</span>
         <Slider aria-label={t("ui_spacing")} className="w-24" min={0} max={80} step={1} value={[spacing]}
@@ -73,16 +92,16 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
         <Slider aria-label={t("ui_zoom")} className="w-24" min={0.25} max={4} step={0.01} value={[zoom.view.zoom]}
           onValueChange={value => zoom.set(Array.isArray(value) ? value[0] : value)} />
       </div>
-      </div>
-      <Tooltip>
-        <TooltipTrigger render={<Button size="icon-sm" variant="ghost" className="justify-self-end" aria-label={t("ui_reset")}
+      </div>}
+      {!compare && <Tooltip>
+        <TooltipTrigger render={<Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t("ui_reset")}
           onClick={() => { setRotation({ x: -20, y: -30 }); setSpacing(20); zoom.reset(); }} />}><RotateCcw /></TooltipTrigger>
         <TooltipContent>{t("ui_reset")}</TooltipContent>
-      </Tooltip>
+      </Tooltip>}
     </div>
     <div ref={host} className="flex-1 relative overflow-hidden bg-muted/30" style={{ perspective: 1600, touchAction: "none" }}
       onPointerDown={e => {
-        if (mode !== "3d" || e.button !== 0) return;
+        if (compare || mode !== "3d" || e.button !== 0) return;
         pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pointers.current.size >= 2) {
           const [a, b] = [...pointers.current.values()];
@@ -145,9 +164,10 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
           drag.current = null;
         }
       }}>
+      {compare ? <ImageCompare before={baseline.image} after={tree.screenshot!} width={baseline.width} height={baseline.height} /> : <>
       <div style={{ position: "absolute", left: "50%", top: "50%", width, height, marginLeft: -width / 2, marginTop: -height / 2,
         transformStyle: "preserve-3d", transform: `translate(${zoom.view.x}px, ${zoom.view.y}px) scale(${scale}) ${mode === "3d" ? `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)` : ""}` }}>
-        {mode === "screenshot" && tree.screenshot && <img draggable={false} alt={t("ui_screenshot")} src={`data:image/png;base64,${tree.screenshot}`} className="absolute inset-0 w-full h-full pointer-events-none" />}
+        {mode === "screenshot" && !isolatedNode && tree.screenshot && <img draggable={false} alt={t("ui_screenshot")} src={`data:image/png;base64,${tree.screenshot}`} className="absolute inset-0 w-full h-full pointer-events-none" />}
         {nodes.map(({ node, depth }) => {
           const frame = node.frame!;
           const clip = node.clip;
@@ -160,13 +180,14 @@ export function UIPreview({ tree, mode, selected, hovered, onHover, onSelect, on
               transform: mode === "3d" ? `translateZ(${(depth - center) * spacing}px)` : undefined,
               border: `${node.id === selected || node.id === hovered ? 3 : 1}px solid ${node.id === selected ? "#f59e0b" : node.id === hovered ? "#06b6d4" : mode === "3d" ? "#38bdf855" : "transparent"}`,
               background: mode === "3d" && !node.image ? "#38bdf80a" : "transparent", padding: 0 }}>
-            {mode === "3d" && node.image && <img alt="" draggable={false} src={`data:image/png;base64,${node.image}`} className="w-full h-full pointer-events-none" />}
+            {(mode === "3d" || isolatedNode) && node.image && <img alt="" draggable={false} src={`data:image/png;base64,${node.image}`} className="w-full h-full pointer-events-none" />}
           </button>;
         })}
         {mode === "screenshot" && nodes.filter(({ node }) => node.id === selected || node.id === hovered).map(({ node }) => <div key={`outline:${node.id}`} aria-hidden="true"
           style={{ position: "absolute", pointerEvents: "none", left: node.frame![0][0] - origin[0], top: node.frame![0][1] - origin[1], width: node.frame![1][0], height: node.frame![1][1], border: `3px solid ${node.id === selected ? "#f59e0b" : "#06b6d4"}` }} />)}
       </div>
       {active && <div className="absolute bottom-2 left-2 px-2 py-1 bg-background/90 text-xs pointer-events-none">{active.clazz}</div>}
+      </>}
     </div>
   </div>;
 }
