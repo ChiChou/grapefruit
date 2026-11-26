@@ -241,3 +241,81 @@ certificates and keys, live memory, captures, and analysis-engine views remain r
 App languages come from [NSBundle localizations](https://developer.apple.com/documentation/foundation/bundle/localizations)
 and Android's [non-system asset locales](https://android.googlesource.com/platform/frameworks/base/+/309ebd6/core/java/android/content/res/AssetManager.java).
 Unavailable metadata is omitted rather than inferred from the device's language list.
+
+## Interactive data views
+
+| View | Open from | Interaction |
+| --- | --- | --- |
+| Core Data model | Files: open a `.mom` inside a `.momd` directory, then **Model** | Select entities, inspect attributes, cardinality, inverses and delete rules; open their original archive objects. |
+| Android component map | Inspect: **Component Map** | Follow components, permissions, aliases and intent filters; open classes or prepare an explicit intent. |
+| iOS UI events | **Inspect UI**: select a view, then **Event handlers** | Follow event registrations to selector classes and implementations; explicitly install a method hook. |
+| Android UI events | Inspect: **UI Events** | Explore attached activity views, inspect registered listeners, open their classes or generate a hook in Scratch Pad. |
+| SQLite workbench | Files: **Open with / SQLite Editor** | Browse data, structure, foreign-key relationships and SQL results in one document. |
+| Flutter sequence | Flutter: open **Traffic** from an engine/channel panel | Switch between Sequence and Table, inspect payloads, follow confirmed request/reply pairs. |
+| React Native sequence | React Native: an instance's **Bridge traffic** action | Record legacy bridge messages, read the capture, inspect payloads and open recognized native modules. |
+
+Core Data graphs interpret the decoded archive without loading it into the target's
+object unarchiver. Unknown archive fields remain accessible in the Archive view.
+Android entry points show package-manager export/permission information when
+available. Dispatching an intent runs as the attached app; it does not establish
+whether an external caller has access.
+
+UI event inspection reports registrations, not a complete control-flow graph.
+UIAction block implementations, SwiftUI dispatch and gesture target/action details
+are not exposed by the public UIKit API used here. Android inspection follows
+attached activity roots without heap enumeration and is bounded to 1,500 views,
+64 levels and a 200 ms collection budget. It reports partial results and reflection
+errors. Compose and dialog event paths are outside this first Android implementation.
+
+### SQLite workbench
+
+The schema/data/SQL separation takes reference from
+[DBeaver's Data Editor](https://dbeaver.com/docs/dbeaver/Data-Editor/),
+[its relationship diagrams](https://dbeaver.com/docs/dbeaver/ER-Diagrams/), and
+[DB Browser for SQLite](https://sqlitebrowser.org/).
+
+Data pages contain up to 100 rows, with column sorting, a column-specific substring
+filter and saved column widths. Structure includes columns, primary keys, defaults,
+indexes, foreign keys and the original definition. Relationships opens a selectable
+graph of declared foreign keys. SQL uses Monaco, supports running a selection with
+Ctrl/Command+Enter, and keeps the editor and 20 recent statements per device, target
+and database. Each execution runs one prepared statement on its own connection;
+transactions spanning separate executions are not retained. CSV exports the loaded
+rows, not the entire database.
+
+Select a cell to inspect its type and value. Edit and **Stage cell** prepare a draft;
+**Commit changes** applies all staged rows in a transaction, while **Revert** drops
+the draft. Row updates compare original values and reject conflicts. Foreign-key
+checks are enabled for these commits. Editing requires an ordinary table with a
+non-null primary key and a complete row; views, generated columns and arbitrary SQL
+results are read-only. SQL itself may execute writes when explicitly run.
+
+Table browsing preserves signed 64-bit integers as decimal strings. BLOBs retain
+hexadecimal data instead of being replaced by decorative preview text. Large values
+are marked as partial and cannot be committed. Query results are bounded to 500 rows
+by default; unsafe integers returned by Frida's general SQL API are marked as
+precision-unavailable rather than offered for editing. Result limits bound transfer
+and rendering, not the execution time of an arbitrary SQL statement.
+
+### Bridge capture
+
+Flutter method calls receive capture IDs at interception. Replies are paired only
+when IDs, channels, methods and directions agree; repeated or ambiguous callbacks
+remain unpaired. Old history without IDs stays usable. Sequence rendering is
+virtualized, and keyboard navigation moves through messages. Capture remains an
+explicit Start/Stop action in Traffic and the active-hooks controls.
+
+React Native capture observes the legacy MessageQueue and preserves a previous spy.
+It runs for at most 60 seconds, keeps at most 1,000 messages / approximately 1 MB of
+serialized records, and bounds payload depth and size. **Read capture** retrieves a
+snapshot; the UI does not continuously execute inspection scripts in the target.
+Stop restores the previous observer without overwriting a replacement installed by
+the app. Export saves the captured records. Legacy bridge observations do not imply
+request/reply pairing; bridgeless/JSI capture is explicitly unavailable.
+
+Validation includes frontend builds, agent builds, production SQLite statements
+executed against host SQLite, callback-forwarding tests, and browser workflows at
+2560 px and 1024 px widths. The Core Data model and UIKit registrations were also
+checked against Books on the connected iPhone. New SQLite writes, Android runtime
+inspection, and bridge capture still require live-device validation. Unity work is
+deferred; these additions do not collect heap or memory-content snapshots.
