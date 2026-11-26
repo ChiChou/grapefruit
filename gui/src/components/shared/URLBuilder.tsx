@@ -1,8 +1,10 @@
+import { Loading } from "@/components/shared/Loading";
 import { useEffect, useRef, useState } from "react";
 import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
 import type { editor, languages, Position } from "monaco-editor";
 import { useTranslation } from "react-i18next";
-import { Play, RotateCcw, Send, Square } from "lucide-react";
+import { Play, RotateCcw, Send } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -90,29 +92,29 @@ export function URLBuilder({ value, initial, schemes, pending, change, send }: {
   };
   const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
 
+  const backgroundColor = editorTheme === "vs-dark" ? "#1e1e1e" : "#ffffff";
+
   return <div className="space-y-3">
-    <div className="flex items-center justify-between gap-3">
+    <div role="toolbar" aria-label="URL actions" className="flex flex-wrap items-center gap-2">
       <Tabs value={mode} onValueChange={(mode) => { setError(""); change({ mode }); }}>
         <TabsList><TabsTrigger value="url">URL</TabsTrigger><TabsTrigger value="javascript">JavaScript</TabsTrigger></TabsList>
       </Tabs>
-      <span className="text-xs text-muted-foreground">{script ? t("urls_return") : "⌘ / Ctrl + Enter"}</span>
+      {script && (running ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Spinner aria-label={t("loading")} />{t("stop")}</Button> : <Button size="sm" variant="secondary" onClick={() => void run()}><Play />{t("urls_generate")}</Button>)}
+      <Button size="sm" variant="secondary" disabled={pending || running || !output.trim()} onClick={() => send(output)}>{pending ? <Spinner aria-label={t("loading")} /> : <Send />}{t("send")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => { job.current?.abort(); change(script ? { code: undefined, result: undefined } : { url: initial }); setError(""); editorRef.current?.focus(); }}><RotateCcw />{t("reset")}</Button>
+      <span className="text-[11px] text-muted-foreground">⌘ / Ctrl + Enter</span>
     </div>
     {script && <div className="truncate font-mono text-xs text-muted-foreground" title={value.url}>url = {JSON.stringify(value.url)}</div>}
-    <div className="overflow-hidden rounded-md border" style={{ height: script ? 240 : 176 }}>
-      <Editor language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
+    <div className="overflow-hidden rounded-md border px-3" style={{ height: script ? 240 : 176, backgroundColor }}>
+      <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
         value={script ? code : value.url} onChange={(text) => { setError(""); change(script ? { code: text ?? "" } : { url: text ?? "" }); }}
         options={{ ...options, ariaLabel: script ? "URL JavaScript" : "URL", lineNumbers: script ? "on" : "off", lineDecorationsWidth: script ? 8 : 0, glyphMargin: false, quickSuggestions: true, tabCompletion: "on" }} />
     </div>
     {script && <>
-      <div className="flex items-center justify-between"><span className="text-xs text-muted-foreground">{t("urls_preview")}</span>
-        {running ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Square />{t("stop")}</Button> : <Button size="sm" variant="secondary" onClick={() => void run()}><Play />{t("urls_generate")}</Button>}
-      </div>
+      <div className="text-xs text-muted-foreground">{t("urls_preview")}</div>
       {error && <p role="alert" className="break-all text-xs text-destructive">{error}</p>}
-      <div className="h-28 overflow-hidden rounded-md border"><Editor language="igf-url" beforeMount={setup} theme={editorTheme} value={result} options={{ ...options, ariaLabel: t("urls_preview"), readOnly: true, lineNumbers: "off", lineDecorationsWidth: 0 }} /></div>
+      <div className="h-28 overflow-hidden rounded-md border px-3" style={{ backgroundColor }}><Editor loading={<Loading className="h-full" />} language="igf-url" beforeMount={setup} theme={editorTheme} value={result} options={{ ...options, ariaLabel: t("urls_preview"), readOnly: true, lineNumbers: "off", lineDecorationsWidth: 0 }} /></div>
     </>}
-    <div className="flex items-center justify-end gap-2">
-      <Button size="sm" variant="ghost" onClick={() => { job.current?.abort(); change(script ? { code: undefined, result: undefined } : { url: initial }); setError(""); editorRef.current?.focus(); }}><RotateCcw />{t("reset")}</Button>
-      <Button size="sm" variant="secondary" disabled={pending || running || !output.trim()} onClick={() => send(output)}><Send />{t("send")}</Button>
-    </div>
+
   </div>;
 }
