@@ -332,8 +332,10 @@ deferred; these additions do not collect heap or memory-content snapshots.
 
 These are timestamped metadata captures, not live memory views. Refresh is explicit.
 Memory Map captures region metadata when opened; switching tabs preserves that capture.
-The shared-cache sidebar and restored cache documents also load metadata on first open
-and share the same capture. Local symbols and byte reads remain explicit actions.
+The shared-cache sidebar and restored cache documents load the immutable catalog on
+first open and share the result. There is no cache refresh action. Process load status
+comes from the separate Modules query and follows updates to that list. Failed reads
+offer Retry; local symbols and byte reads remain explicit actions.
 Byte reads are separate actions limited to small ranges; no full memory snapshot is
 collected. Native export-hook markers do not include built-in or Objective-C hooks.
 Symbol markers identify addresses, not inferred function extents. File offsets from

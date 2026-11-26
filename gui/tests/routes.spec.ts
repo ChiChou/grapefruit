@@ -1793,6 +1793,7 @@ test("code map loads sections and hook addresses without reading code bytes", as
 
 
 test("dyld explorer distinguishes cached and loaded images and gates symbol reads", async ({ page }, info) => {
+  modules.push({ name: "Loaded", path: "/System/Loaded", base: "0x1000", size: 8192 });
   await page.getByRole("navigation").getByRole("button", { name: "dyld Shared Cache", exact: true }).click();
   await expect.poll(() => calls.filter((key) => key === "dyld.capture").length).toBe(1);
   await page.getByRole("button", { name: "Cached image /System/Unused", exact: true }).click();
@@ -1800,6 +1801,7 @@ test("dyld explorer distinguishes cached and loaded images and gates symbol read
   expect(calls).not.toContain("dyld.symbols"); expect(calls).not.toContain("memory.dump");
   await page.getByRole("button", { name: "Load local symbols", exact: true }).click();
   await expect(page.getByRole("button", { name: /_local_entry/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Load local symbols", exact: true })).toBeDisabled();
   await page.getByLabel("Cache symbol filter").fill("local");
   await page.getByRole("button", { name: "Load local symbols", exact: true }).click();
   await expect.poll(() => requests.filter((r) => r.key === "dyld.symbols").at(-1)?.args).toEqual(["/System/Unused", "local"]);
@@ -1811,6 +1813,15 @@ test("dyld explorer distinguishes cached and loaded images and gates symbol read
   await expect(tab(page, "Loaded: Cache")).toBeVisible();
   expect(calls.filter((key) => key === "dyld.capture")).toHaveLength(1);
   for (const width of [2560,1024]) { await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(400); await page.screenshot({ path: info.outputPath(`dyld-cache-${width}.png`) }); }
+  await expect(page.getByRole("button", { name: /Refresh.*cache|Load shared cache/ })).toHaveCount(0);
+  modules.push({ name: "Unused", path: "/System/Unused", base: "0x9000", size: 8192 });
+  await tool(page, "Modules");
+  await page.getByRole("complementary", { name: "Modules", exact: true }).getByRole("button", { name: "Reload", exact: true }).click();
+  await tool(page, "dyld Shared Cache");
+  await page.getByRole("button", { name: "Cached image /System/Unused", exact: true }).click();
+  await expect(page.locator("span:visible").filter({ hasText: /^Loaded in this process$/ })).toBeVisible();
+  expect(calls.filter((key) => key === "dyld.capture")).toHaveLength(1);
+
 });
 
 test("memory address reader groups tools under Runtime and captures only submitted ranges", async ({ page }) => {
