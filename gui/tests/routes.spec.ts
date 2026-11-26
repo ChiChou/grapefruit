@@ -16,7 +16,8 @@ let branchDelay = 0;
 let branchError = false;
 let il2cppError = false;
 let delays: Record<string, number> = {};
-const archiveXml = readFileSync(new URL("./fixtures/keyed-archive.plist", import.meta.url), "utf8");
+const archiveFixture = readFileSync(new URL("./fixtures/keyed-archive.plist", import.meta.url), "utf8");
+let archiveXml = archiveFixture;
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -32,6 +33,7 @@ async function text(editor: Locator, value: string) {
 
 test.beforeEach(async ({ page }) => {
   delays = {};
+  archiveXml = archiveFixture;
   sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
@@ -1302,11 +1304,38 @@ test("Android resources only reserve panes for selected categories and entries",
 test("container plist documents reuse the viewer and navigate keyed archive references", async ({ page }, info) => {
   await files(page);
   const row = page.getByRole("row").filter({ hasText: "Music.plist" });
-  await row.getByRole("button", { name: "Music.plist", exact: true }).click();
+  await row.getByTitle("Open with", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Keyed Archive", exact: true }).click();
   const documents = page.getByTestId("documents");
   await expect(documents.getByRole("tab", { name: "Archive", exact: true })).toBeVisible();
   const detail = documents.getByRole("region", { name: "Archive object", exact: true });
   await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+  await expect(documents.getByRole("complementary", { name: "Archive objects" })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Graph view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const graph = detail.getByRole("group", { name: "Object references", exact: true });
+  await graph.getByRole("button", { name: "Graph object #4 NSDate", exact: true }).click();
+  await expect(detail.getByRole("region", { name: "Object properties", exact: true })).toContainText("2001-01-01T00:00:00.000Z");
+  await detail.getByRole("button", { name: "Previous object", exact: true }).click();
+  await detail.getByRole("button", { name: "Archive graph actual size", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "Archive graph actual size", exact: true })).toHaveText("100%");
+  await detail.getByRole("button", { name: "Zoom in archive graph", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "Archive graph actual size", exact: true })).toHaveText("125%");
+  await detail.getByRole("button", { name: "Fit archive graph", exact: true }).click();
+  await detail.getByRole("checkbox", { name: "Class metadata", exact: true }).check();
+  await expect(graph.locator('[data-archive-node="5"]')).toHaveCount(1);
+  await detail.getByRole("checkbox", { name: "Class metadata", exact: true }).uncheck();
+  await expect(graph.locator('[data-archive-node="5"]')).toHaveCount(0);
+  const beforeFocus = await graph.locator('[data-graph-viewport]').getAttribute("transform");
+  const beforeNodes = await graph.locator('[data-archive-node]').count();
+  await detail.getByRole("button", { name: "Focus graph on selected object", exact: true }).click();
+  await detail.getByRole("button", { name: "Undo graph focus", exact: true }).click();
+  await expect(graph.locator('[data-archive-node]')).toHaveCount(beforeNodes);
+  await expect(graph.locator('[data-graph-viewport]')).toHaveAttribute("transform", beforeFocus!);
+  await detail.getByRole("button", { name: "Object list", exact: true }).click();
+  await expect(documents.getByRole("button", { name: "Object #1 NSDictionary", exact: true })).toBeVisible();
+  await detail.getByRole("button", { name: "Object list", exact: true }).click();
+  await expect(documents.getByRole("complementary", { name: "Archive objects" })).toHaveCount(0);
+
   await expect(detail.getByRole("region", { name: "Decoded contents", exact: true })).toContainText("created");
   await expect(documents.getByText("7 objects · 6 references · cycle links: 1", { exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "Open object #4", exact: true }).first().click();
@@ -1326,6 +1355,43 @@ test("container plist documents reuse the viewer and navigate keyed archive refe
   await expect(documents.getByRole("textbox", { name: "Music.plist", exact: true })).toBeVisible();
   await documents.getByRole("tab", { name: "Archive", exact: true }).click();
   await expect(detail.getByRole("heading", { name: "#1 · NSDictionary", exact: true })).toBeVisible();
+});
+
+test("archive graph limits retain the canvas and neighborhood focus can be undone", async ({ page }) => {
+  const uid = (id: number) => `<dict><key>CF$UID</key><integer>${id}</integer></dict>`;
+  archiveXml = `<plist><dict><key>$archiver</key><string>NSKeyedArchiver</string><key>$version</key><integer>100000</integer><key>$top</key><dict><key>root</key>${uid(1)}</dict><key>$objects</key><array><string>$null</string><dict><key>refs</key><array>${Array.from({ length: 500 }, (_, i) => uid(i + 2)).join("")}</array></dict>${Array.from({ length: 500 }, (_, i) => `<string>item ${i}</string>`).join("")}</array></dict></plist>`;
+  await files(page);
+  await page.getByRole("row").filter({ hasText: "Music.plist" }).getByRole("button", { name: "Music.plist", exact: true }).click();
+  const detail = page.getByRole("region", { name: "Archive object", exact: true });
+  const canvas = detail.getByRole("group", { name: "Object references", exact: true });
+  const expand = detail.getByRole("button", { name: "Expand selected object references", exact: true });
+  await expect(canvas.locator('[data-archive-node]')).toHaveCount(21);
+  await detail.getByRole("button", { name: "Archive graph actual size", exact: true }).click();
+  for (let count = 21; count < 400; count = Math.min(count + 20, 400)) {
+    await expand.click();
+    await expect(canvas.locator('[data-archive-node]')).toHaveCount(Math.min(count + 20, 400));
+    await expect(detail.getByRole("button", { name: "Archive graph actual size", exact: true })).toHaveText("100%");
+  }
+  await expect(expand).toBeDisabled();
+  const center = () => canvas.evaluate((svg) => {
+    const matrix = svg.querySelector<SVGGElement>("[data-graph-viewport]")!.transform.baseVal.consolidate()!.matrix;
+    const rect = svg.getBoundingClientRect();
+    return [(rect.width / 2 - matrix.e) / matrix.a, (rect.height / 2 - matrix.f) / matrix.d];
+  });
+  const before = await center();
+  await detail.getByRole("button", { name: "Object list", exact: true }).click();
+  await page.getByRole("textbox", { name: "Search archive objects", exact: true }).fill("item 498");
+  await page.getByRole("button", { name: "Object #500 string", exact: true }).click();
+  await expect(detail).toContainText("Selected object #500 is outside this canvas.");
+  await expect(canvas.locator('[data-archive-node]')).toHaveCount(400);
+  await detail.getByRole("button", { name: "Object list", exact: true }).click();
+  await expect.poll(async () => (await center()).map((value, i) => Math.abs(value - before[i]) < 1)).toEqual([true, true]);
+  const focused = await center();
+  await detail.getByRole("button", { name: "Focus graph on selected object", exact: true }).click();
+  await expect(canvas.locator('[data-archive-node="500"]')).toHaveCount(1);
+  await detail.getByRole("button", { name: "Undo graph focus", exact: true }).click();
+  await expect(canvas.locator('[data-archive-node]')).toHaveCount(400);
+  await expect.poll(async () => (await center()).map((value, i) => Math.abs(value - focused[i]) < 1)).toEqual([true, true]);
 });
 
 test("plist XML inspection preserves wide integers and rejects excessive or ambiguous inputs", async ({ page }) => {
