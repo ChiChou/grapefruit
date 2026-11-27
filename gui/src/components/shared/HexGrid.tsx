@@ -22,6 +22,7 @@ import {
   type Selection,
 } from "@/lib/hex"
 import { parse, type Draft } from "@/lib/hex-edit"
+import { ArrowDown, ArrowUp } from "lucide-react"
 
 const ROW_HEIGHT = 22
 const DEFAULT_VISIBLE_ROWS = 20
@@ -530,7 +531,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
             onClick={() => moveToRow((row) => row - 1)}
             type="button"
           >
-            ↑
+            <ArrowUp aria-hidden="true" className="size-3.5" />
           </button>
           <div
             aria-label="First visible row"
@@ -574,7 +575,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
             onClick={() => moveToRow((row) => row + 1)}
             type="button"
           >
-            ↓
+            <ArrowDown aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       </div>

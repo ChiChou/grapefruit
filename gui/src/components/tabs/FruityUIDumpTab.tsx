@@ -58,7 +58,7 @@ function TreeNode(props: TreeNodeProps) {
       onMouseEnter={() => onHover(node)} onMouseLeave={() => onHover(null)}>
       <button data-tree-toggle aria-hidden="true" type="button" tabIndex={-1} aria-label={node.clazz} aria-expanded={children ? open : undefined}
         className="shrink-0 w-4 text-muted-foreground" disabled={!children}
-        onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}>{children ? open ? "−" : "+" : "·"}</button>
+        onClick={e => { e.stopPropagation(); setExpanded(v => !v); }}>{children ? open ? "−" : "+" : ""}</button>
       <span className="font-mono truncate min-w-0">{node.clazz}</span>
       {node.text !== undefined && <span className="text-muted-foreground truncate">{node.text}</span>}
     </div>
@@ -215,13 +215,13 @@ export function FruityUIDumpTab() {
             <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={t("expand_all")} aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" onClick={handleExpandAll} />}>
                 <ChevronsUpDown className="h-4 w-4" />
             </TooltipTrigger>
-            <TooltipContent>{t("expand_all")} (Ctrl/⌘+Alt+→)</TooltipContent>
+            <TooltipContent>{t("expand_all")}</TooltipContent>
           </Tooltip>
           <Tooltip>
             <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={t("collapse_all")} aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" onClick={handleCollapseAll} />}>
                 <ChevronsDownUp className="h-4 w-4" />
             </TooltipTrigger>
-            <TooltipContent>{t("collapse_all")} (Ctrl/⌘+Alt+←)</TooltipContent>
+            <TooltipContent>{t("collapse_all")}</TooltipContent>
           </Tooltip>
         </ButtonGroup>
           </div>

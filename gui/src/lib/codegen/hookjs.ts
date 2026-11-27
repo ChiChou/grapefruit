@@ -1,6 +1,6 @@
 /**
  * Format an Objective-C method name in standard notation
- * e.g., cls="NSObject", sel="- release" → "-[NSObject release]"
+ * e.g., cls="NSObject", sel="- release" becomes "-[NSObject release]"
  */
 export function formatObjCMethod(cls: string, sel: string): string {
   const sign = sel.charAt(0);

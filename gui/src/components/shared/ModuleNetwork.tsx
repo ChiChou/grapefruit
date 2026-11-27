@@ -12,6 +12,7 @@ export function ModuleNetwork({ data, selected, select }: {
   const host = useRef<HTMLDivElement>(null);
   const worker = useRef<Worker | null>(null);
   const request = useRef(0);
+  const source = useRef(data);
   const [graph, setGraph] = useState<Graph | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
@@ -38,6 +39,7 @@ export function ModuleNetwork({ data, selected, select }: {
     return () => { instance.terminate(); worker.current = null; };
   }, []);
   useEffect(() => {
+    source.current = data;
     setBusy(true); setError('');
     worker.current?.postMessage({ request: ++request.current, archive: data.archive, ids: data.items.map((_, id) => id) });
   }, [data]);
@@ -52,7 +54,7 @@ export function ModuleNetwork({ data, selected, select }: {
     const x = (host.current?.clientWidth ?? 600) / 2, y = (host.current?.clientHeight ?? 400) / 2;
     return { scale, x: x - (x - old.x) * scale / old.scale, y: y - (y - old.y) * scale / old.scale };
   });
-  const ready = !busy && graph;
+  const ready = !busy && graph && source.current === data;
   return <section aria-label="Dependency graph" className="flex min-h-48 min-w-0 flex-1 flex-col">
     <div className="flex flex-wrap items-center gap-2 border-b px-2 py-1 text-xs">
       <Button size="xs" variant="ghost" onClick={fit} disabled={!ready}>Fit graph</Button>
@@ -87,7 +89,7 @@ export function ModuleNetwork({ data, selected, select }: {
         <defs><marker id={marker} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="context-stroke" /></marker></defs>
         {ready && <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
           {graph.edges.map(edge => <g key={`${edge.from}:${edge.to}`} data-dependency-edge>
-            <title>{`${data.items[edge.from]?.name} → ${data.items[edge.to]?.name}: ${edge.labels.join(', ')}${edge.cycle ? ' (cycle)' : ''}`}</title>
+            <title>{`${data.items[edge.from]?.name ?? `Module ${edge.from}`} depends on ${data.items[edge.to]?.name ?? `Module ${edge.to}`}: ${edge.labels.join(', ')}${edge.cycle ? ' (cycle)' : ''}`}</title>
             <path d={edge.points.map((p, i) => `${i ? 'L' : 'M'} ${p.x} ${p.y}`).join(' ')} fill="none" className={edge.cycle ? 'stroke-amber-600 dark:stroke-amber-400' : 'stroke-muted-foreground'} strokeWidth={1.5} strokeDasharray={edge.cycle ? '5 3' : undefined} markerEnd={`url(#${marker})`} />
           </g>)}
           {graph.nodes.map(node => {

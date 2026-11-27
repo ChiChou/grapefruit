@@ -81,7 +81,7 @@ test("opens Hermes through the same code and references operations", async ({ pa
   await page.getByRole("button", { name: "Code view", exact: true }).click();
   await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]")).toContainText("42");
-  await expect(page.getByText("References · 0", { exact: true })).toBeVisible();
+  await expect(page.getByText("References / 0", { exact: true })).toBeVisible();
 });
 
 test("fetches into the session, opens a saved copy separately, and refetches a new snapshot", async ({ page, context }) => {
@@ -137,7 +137,7 @@ test("Hermes inner tabs retain xref context, graph scale and code mode across na
   await page.getByRole("button", { name: /0x.* endpoint$/ }).click();
   const strip = page.getByRole("tablist", { name: "Analysis documents" });
   await expect(strip.getByRole("tab", { name: "endpoint", exact: true })).toBeVisible();
-  await expect(page.getByText("References · 1", { exact: true })).toBeVisible();
+  await expect(page.getByText("References / 1", { exact: true })).toBeVisible();
   await page.getByRole("tabpanel", { name: "endpoint", exact: true }).getByRole("button", { name: /0x.* main$/ }).click();
   await expect(strip.getByRole("tab", { name: "endpoint", exact: true })).toBeVisible();
   await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveAttribute("aria-selected", "true");
@@ -213,7 +213,7 @@ test("Hermes resolves operands, draws branches and opens closure targets without
   await expect(code.locator("svg polygon").first()).toBeVisible();
   await page.getByRole("button", { name: "Instruction addresses", exact: true }).click();
   await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await code.getByRole("button", { name: "→ child()", exact: true }).click();
+  await code.getByRole("button", { name: "Open child()", exact: true }).click();
   await expect(page.getByRole("tab", { name: "main", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "child", exact: true })).toHaveAttribute("aria-selected", "true");
 });
@@ -283,7 +283,7 @@ test("Flutter metadata exposes fields, methods, complete reference inventory and
   await page.getByRole("button", { name: "void run()", exact: true }).click();
   await expect(page.getByRole("tab", { name: "run", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /^References 1$/ }).click();
-  await page.getByRole("button", { name: /run → https:\/\/example.test/ }).click();
+  await page.getByRole("button", { name: /run references https:\/\/example.test/ }).click();
   await expect(page.getByText("object-pool", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "https://example.test", exact: true }).click();
   await expect(page.getByRole("tab", { name: "https://example.test", exact: true })).toHaveAttribute("aria-selected", "true");

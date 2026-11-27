@@ -27,7 +27,7 @@ interface PermissionEntry {
   descKey?: string;
 }
 
-// Maps android.permission.FOO → translation key "perm_desc_FOO"
+// Maps android.permission.FOO to translation key "perm_desc_FOO"
 const DANGEROUS_PERM_DESC_KEYS: Record<string, string> = {
   "android.permission.CAMERA": "perm_desc_CAMERA",
   "android.permission.RECORD_AUDIO": "perm_desc_RECORD_AUDIO",

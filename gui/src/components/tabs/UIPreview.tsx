@@ -295,7 +295,7 @@ export function UIEditor({ node, busy, onApply, onDismiss, onOpenClass, onOpenEv
     </section>
     <footer className="sticky bottom-0 flex items-center justify-between gap-2 border-t bg-background/95 p-3 backdrop-blur-sm">
       <span className="text-[11px] text-muted-foreground">{t(changed ? "ui_unsaved" : "ui_no_changes")}</span>
-      <Button type="submit" size="sm" className="text-xs" aria-keyshortcuts="Control+Enter Meta+Enter" title={`${t("ui_apply")} (Ctrl/⌘+Enter)`} disabled={!valid || !changed || busy}>{t("ui_apply")}</Button>
+      <Button type="submit" size="sm" className="text-xs" aria-keyshortcuts="Control+Enter Meta+Enter" title={t("ui_apply")} disabled={!valid || !changed || busy}>{t("ui_apply")}</Button>
     </footer>
   </form>;
 }

@@ -65,8 +65,8 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
       {mode === "tree" && <div className="relative min-w-36 max-w-md flex-1 py-1"><Search className="pointer-events-none absolute left-2 top-3 size-3.5 text-muted-foreground" /><Input ref={input} data-search aria-label="Filter keys or values" placeholder="Filter keys or values" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setSearch(""); } }} className="h-7 pl-7 text-xs" /></div>}
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {mode === "tree" && <>
-          <Button variant="ghost" size="icon-xs" aria-label={t("expand_all")} title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: true, revision: old.revision + 1 }))}><ChevronsUpDown /></Button>
-          <Button variant="ghost" size="icon-xs" aria-label={t("collapse_all")} title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: false, revision: old.revision + 1 }))}><ChevronsDownUp /></Button>
+          <Button variant="ghost" size="icon-xs" aria-label={t("expand_all")} title={t("expand_all")} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: true, revision: old.revision + 1 }))}><ChevronsUpDown /></Button>
+          <Button variant="ghost" size="icon-xs" aria-label={t("collapse_all")} title={t("collapse_all")} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: false, revision: old.revision + 1 }))}><ChevronsDownUp /></Button>
         </>}
         <Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} onClick={() => void copy()} disabled={!xml}>{copied ? <Check className="text-emerald-500" /> : <Copy />}</Button>
         <Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} onClick={download} disabled={!xml}><Download /></Button>

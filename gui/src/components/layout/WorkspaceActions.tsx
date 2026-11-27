@@ -36,13 +36,13 @@ export function WorkspaceActions() {
     <div className="native-chrome flex h-full items-center gap-0.5 px-1">
       {actions.onSplit && <><Button variant="ghost" size="icon-xs" aria-label={t("split_right")} title={t("split_right")} disabled={!actions.canSplit} onClick={() => actions.onSplit?.("right")}><Columns2 /></Button><Button variant="ghost" size="icon-xs" aria-label={t("split_down")} title={t("split_down")} disabled={!actions.canSplit} onClick={() => actions.onSplit?.("bottom")}><Rows2 /></Button></>}
       {actions.onMaximize && <Button variant="ghost" size="icon-xs" aria-label={t(actions.maximized ? "restore_group" : "maximize_group")} title={t(actions.maximized ? "restore_group" : "maximize_group")} onClick={actions.onMaximize}>{actions.maximized ? <Minimize2 /> : <Maximize2 />}</Button>}
-      <Button variant="ghost" size="icon-xs" aria-label={t("shortcuts")} title={`${t("shortcuts")} (?)`} onClick={() => window.dispatchEvent(new Event("workspace:shortcuts"))}><Keyboard className="text-muted-foreground" /></Button>
+      <Button variant="ghost" size="icon-xs" aria-label={t("shortcuts")} title={t("shortcuts")} onClick={() => window.dispatchEvent(new Event("workspace:shortcuts"))}><Keyboard className="text-muted-foreground" /></Button>
       <Button
         variant="ghost"
         size="icon-xs"
         aria-label={t("command_palette")}
         aria-keyshortcuts={mac ? "Meta+k" : "Control+k"}
-        title={`${t("command_palette")} (${mac ? "⌘" : "Ctrl+"}K)`}
+        title={t("command_palette")}
         onClick={onOpenCommandPalette}
       >
         <Search className="text-muted-foreground" />

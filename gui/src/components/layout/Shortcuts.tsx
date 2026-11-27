@@ -58,8 +58,8 @@ export function Shortcuts({ dock }: { dock: DockviewApi | null }) {
     ["command_palette", `${mod} K`], ["shortcut_search", `${mod} F / /`], ["shortcut_refresh", "F5"],
     ["toggle_sidebar", `${mod} B`], ["toggle_panel", `${mod} J`],
     ["hooks", `${mod} Alt H`], ...(platform === "fruity" ? [["location", `${mod} Alt L`]] : []),
-    ["shortcut_files", /Mac|iPhone|iPad/.test(navigator.platform) ? "⌥ W" : "Alt W"], ["shortcut_list", "↑ ↓ Home End"], ["shortcut_fold", "← →"],
-    ["shortcut_open", "Enter"], ["shortcut_select", "Space"], ["expand_all", `${mod} Alt →`], ["collapse_all", `${mod} Alt ←`],
+    ["shortcut_files", /Mac|iPhone|iPad/.test(navigator.platform) ? "Option W" : "Alt W"], ["shortcut_list", "Arrow Up / Down / Home / End"], ["shortcut_fold", "Arrow Left / Right"],
+    ["shortcut_open", "Enter"], ["shortcut_select", "Space"], ["expand_all", `${mod} Alt Arrow Right`], ["collapse_all", `${mod} Alt Arrow Left`],
   ];
   return <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-w-md"><DialogHeader><DialogTitle>{t("shortcuts")}</DialogTitle></DialogHeader>
     <dl className="space-y-2 text-[13px]">{rows.map(([label, key]) => <div key={label} className="flex items-center justify-between gap-4"><dt>{t(label)}</dt><dd><kbd className="font-mono text-xs text-muted-foreground">{key}</kbd></dd></div>)}</dl>

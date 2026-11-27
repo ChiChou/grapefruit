@@ -80,7 +80,7 @@ export function parse(raw: string): Line[] {
   return lines;
 }
 
-/** Build hex offset → string lookup from string table (disassembler outputs file offsets). */
+/** Build a hex-offset lookup from the string table (disassembler outputs file offsets). */
 function buildOffsetMap(strings: HBCString[]): Map<string, HBCString> {
   const map = new Map<string, HBCString>();
   for (const s of strings) {
@@ -124,7 +124,7 @@ export function resolve(
         const offset = parseInt(operand, 16);
         const func = funcByOffset.get(offset);
         if (func) {
-          annotations.set(i, `→ ${func.name}()`);
+          annotations.set(i, `Open ${func.name}()`);
           continue;
         }
       }
@@ -147,7 +147,7 @@ export function resolve(
 
 /** Identify branch instructions and compute jump edges. */
 export function findJumps(lines: Line[]): Jump[] {
-  // Build address → line index map
+  // Build an address-to-line-index map
   const addrToIdx = new Map<string, number>();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -205,7 +205,7 @@ export function buildCfg(
   const insts = lines.filter((l) => l.type === "instruction" && l.address);
   if (insts.length === 0) return { nodes: [], edges: [] };
 
-  // Build address → index map
+  // Build an address-to-index map
   const addrIdx = new Map<string, number>();
   for (let i = 0; i < insts.length; i++) addrIdx.set(insts[i].address!, i);
 

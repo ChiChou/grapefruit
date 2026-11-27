@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { fold } from "@/lib/keyboard";
 import type { ReactNode, KeyboardEvent } from "react";
 
@@ -24,7 +23,6 @@ export function Tree({ children, label, onExpand, onCollapse, shortcuts = true }
   onCollapse?: () => void;
   shortcuts?: boolean;
 }) {
-  const { t } = useTranslation();
   const host = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   const [command, setCommand] = useState<{ open: boolean; version: number } | null>(null);
@@ -89,7 +87,7 @@ export function Tree({ children, label, onExpand, onCollapse, shortcuts = true }
     next?.focus();
     next?.scrollIntoView({ block: "nearest" });
   };
-  return <Context value={command}><div ref={host} role="tree" aria-label={label} title={t(shortcuts ? "tree_keys" : "tree_arrows")}
+  return <Context value={command}><div ref={host} role="tree" aria-label={label}
     aria-keyshortcuts={shortcuts ? "Control+Alt+ArrowRight Meta+Alt+ArrowRight Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" : undefined} onKeyDown={key}
     onFocusCapture={e => {
       const row = (e.target as HTMLElement).closest<HTMLElement>('[role="treeitem"]');

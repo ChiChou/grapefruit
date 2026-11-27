@@ -313,7 +313,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         <button
           type="button"
           className="flex h-7 shrink-0 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          title={`${t("expand_all")} (Ctrl/⌘+Alt+→)`} aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" onClick={expandAll}
+          title={t("expand_all")} aria-keyshortcuts="Control+Alt+ArrowRight Meta+Alt+ArrowRight" onClick={expandAll}
         >
           <span>⤢</span>
           {t("expand_all")}
@@ -321,7 +321,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         <button
           type="button"
           className="flex h-7 shrink-0 items-center gap-1 rounded px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-          title={`${t("collapse_all")} (Ctrl/⌘+Alt+←)`} aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" onClick={collapseAll}
+          title={t("collapse_all")} aria-keyshortcuts="Control+Alt+ArrowLeft Meta+Alt+ArrowLeft" onClick={collapseAll}
         >
           <span>⤡</span>
           {t("collapse_all")}

@@ -24,7 +24,7 @@ interface Props {
 function TypeSelect({ value, change, returns = false }: { value: string; change(value: string): void; returns?: boolean }) {
   return <Select value={value} onValueChange={(value) => { if (value) change(value); }}>
     <SelectTrigger className="h-7 w-full font-mono text-xs"><SelectValue /></SelectTrigger>
-    <SelectContent>{signatures.types.filter((type) => returns || type !== "void").map((type) => <SelectItem key={type} value={type}>{type === "char *" ? "pointer → UTF-8" : type === "id" ? "pointer → ObjC" : type}</SelectItem>)}</SelectContent>
+    <SelectContent>{signatures.types.filter((type) => returns || type !== "void").map((type) => <SelectItem key={type} value={type}>{type === "char *" ? "pointer as UTF-8" : type === "id" ? "pointer as ObjC" : type}</SelectItem>)}</SelectContent>
   </Select>;
 }
 
@@ -135,7 +135,7 @@ export function NativeHookDialog({ open, onOpenChange, functionName, modulePath,
       <div className="flex h-11 items-center gap-3 border-b px-4">
         <Tabs value={mode} onValueChange={switchMode}><TabsList><TabsTrigger value="parameters">Parameters</TabsTrigger><TabsTrigger value="prototype">C prototype</TabsTrigger></TabsList></Tabs>
         <span className="ml-auto flex min-w-0 items-center gap-1.5 truncate text-[11px] text-muted-foreground" title={error || template?.header}>
-          {loading ? <><Loader2 className="size-3 animate-spin" />Offline template…</> : error ? "Template unavailable" : template ? `${template.source}${template.nameOnly ? " · name match" : ""}` : "Custom signature"}
+          {loading ? <><Loader2 className="size-3 animate-spin" />Offline template…</> : error ? "Template unavailable" : template ? `${template.source}${template.nameOnly ? " / name match" : ""}` : "Custom signature"}
         </span>
       </div>
       <div className="min-h-[220px]">
@@ -146,7 +146,7 @@ export function NativeHookDialog({ open, onOpenChange, functionName, modulePath,
           <div className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2 border-b pb-3">
             <span className="text-xs text-muted-foreground">Returns</span><TypeSelect value={returns} returns change={(value) => manual(args, value)} /><span />
           </div>
-          <div className="flex h-10 items-center justify-between"><span className="text-xs text-muted-foreground">Arguments · {args.length}</span><Button size="xs" variant="ghost" onClick={() => manual([...args, "pointer"], returns)}><Plus className="size-3" />Add argument</Button></div>
+          <div className="flex h-10 items-center justify-between"><span className="text-xs text-muted-foreground">Arguments / {args.length}</span><Button size="xs" variant="ghost" onClick={() => manual([...args, "pointer"], returns)}><Plus className="size-3" />Add argument</Button></div>
           {!args.length && <p className="py-5 text-center text-xs text-muted-foreground">No arguments</p>}
           {args.map((arg, index) => <div key={index} className="grid grid-cols-[80px_minmax(0,1fr)_28px] items-center gap-2 py-1">
             <span className="truncate font-mono text-xs text-muted-foreground" title={template?.args[index]?.c}>{template?.args[index]?.name || `arg${index}`}</span>

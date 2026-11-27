@@ -30,7 +30,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
       const buffer = file.data.slice(0);
       await rpc.call({ type: "open", buffer }, [buffer]);
       const data = await rpc.call<AnalysisData & { xrefs: HBCXrefs }>({ type: "analyze" });
-      const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name || `function ${f.id}`, address: f.offset, detail: `${f.paramCount} args · ${f.size} B` }));
+      const functions = data.functions.map((f): Item => ({ id: String(f.id), name: f.name || `function ${f.id}`, address: f.offset, detail: `${f.paramCount} args / ${f.size} B` }));
       const strings = data.strings.map((s) => ({ id: String(s.index), name: s.value, address: s.offset, detail: s.kind }));
       const refs = index(functions, strings, data.xrefs);
       const cache = new Map<string, Promise<string>>();
@@ -74,9 +74,9 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
         info: { format: "Flutter AOT", ...data.header, components: data.sbom.components?.length ?? 0, componentInventoryComplete: data.sbom.complete, componentInventoryNote: data.sbom.note },
         lists: {
           functions, strings,
-          components: (data.sbom.components ?? []).map((entry, i) => ({ id: String(i), name: entry.name, detail: [entry.type, entry.version, entry.confidence, entry.evidence, entry.source].filter((value) => value !== undefined && value !== null).join(" · ") })),
-          xrefs: data.xrefs.map((ref, i) => ({ id: String(i), name: `${ref.src.name ?? ref.src.type} → ${ref.dst.name ?? ref.dst.type}`, detail: `${ref.kind} · ${ref.origin}`, address: ref.src.addr })),
-          types: data.classes.map((c) => ({ id: String(c.ref), name: c.name ?? `class ${c.class_id}`, address: c.ref, detail: [c.library?.name, c.super?.name].filter(Boolean).join(" · "), members: c.methods?.filter((m) => m.entry !== undefined).map((m) => ({ id: address(m.entry!), name: m.name ?? m.signature ?? "method", address: m.entry })) })),
+          components: (data.sbom.components ?? []).map((entry, i) => ({ id: String(i), name: entry.name, detail: [entry.type, entry.version, entry.confidence, entry.evidence, entry.source].filter((value) => value !== undefined && value !== null).join(" / ") })),
+          xrefs: data.xrefs.map((ref, i) => ({ id: String(i), name: `${ref.src.name ?? ref.src.type} references ${ref.dst.name ?? ref.dst.type}`, detail: `${ref.kind} / ${ref.origin}`, address: ref.src.addr })),
+          types: data.classes.map((c) => ({ id: String(c.ref), name: c.name ?? `class ${c.class_id}`, address: c.ref, detail: [c.library?.name, c.super?.name].filter(Boolean).join(" / "), members: c.methods?.filter((m) => m.entry !== undefined).map((m) => ({ id: address(m.entry!), name: m.name ?? m.signature ?? "method", address: m.entry })) })),
         },
         disassemble: (item) => cmd(`pd 64 @ ${hex(item)}`),
         references: async (item) => data.xrefs.filter((ref) => ref.dst.addr === item.address || ref.dst.ref === item.address).map((ref, i) => ({ id: ref.src.addr !== undefined ? address(ref.src.addr) : String(i), name: ref.src.name ?? ref.src.type, address: ref.src.addr, detail: ref.kind })),
