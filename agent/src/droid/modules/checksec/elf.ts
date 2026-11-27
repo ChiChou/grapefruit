@@ -177,91 +177,44 @@ function checkFortify(elf: ELFParsed): {
 function checkCFI(elf: ELFParsed): ELFCFI {
   const result: ELFCFI = { clang: "none" };
 
-  // Find .note.gnu.property via Frida's section API
-  let noteData: NativePointer | null = null;
-  let noteSize = 0;
-
-  const gnuProp = elf.sections.find((s) => s.name === ".note.gnu.property");
-  if (gnuProp && !gnuProp.address.isNull()) {
-    noteData = gnuProp.address;
-    noteSize = gnuProp.size;
-  }
-
-  // Fallback: scan PT_NOTE segments
-  if (!noteData) {
-    for (const ph of elf.phdrs) {
-      if (ph.type !== PT_NOTE) continue;
-      const noteBase = elf.base.add(ph.offset);
-      const noteLimit = ph.filesz.toNumber();
-      let off = 0;
-      while (off + 12 <= noteLimit) {
-        const namesz = noteBase.add(off).readU32();
-        const descsz = noteBase.add(off + 4).readU32();
-        const ntype = noteBase.add(off + 8).readU32();
-        const alignedNamesz = (namesz + 3) & ~3;
-        const alignedDescsz = (descsz + 3) & ~3;
-        if (ntype === NT_GNU_PROPERTY_TYPE_0 && namesz === 4) {
-          const noteName = noteBase.add(off + 12).readCString(4) ?? "";
-          if (noteName === "GNU") {
-            noteData = noteBase.add(off + 12 + alignedNamesz);
-            noteSize = descsz;
-            break;
-          }
-        }
-        off += 12 + alignedNamesz + alignedDescsz;
-      }
-      if (noteData) break;
+  // Program headers describe mapped addresses; section/file offsets may differ.
+  const align = (size: number, boundary: number) => Math.ceil(size / boundary) * boundary;
+  for (const ph of elf.phdrs) {
+    if (ph.type !== PT_NOTE) continue;
+    const size = ph.filesz.toNumber();
+    if (!Number.isSafeInteger(size) || size > 1024 * 1024) {
+      throw new Error("Invalid ELF note segment size");
     }
-  }
-
-  if (noteData && noteSize > 0) {
-    let propData: NativePointer;
-    let propSize: number;
-
-    // Check if starts with note header (namesz=4 for "GNU\0")
-    const firstU32 = noteData.readU32();
-    if (firstU32 === 4) {
-      const descsz = noteData.add(4).readU32();
-      const alignedNamesz = (firstU32 + 3) & ~3;
-      propData = noteData.add(12 + alignedNamesz);
-      propSize = descsz;
-    } else {
-      propData = noteData;
-      propSize = noteSize;
-    }
-
-    const propAlign = elf.is64 ? 8 : 4;
-
-    if (elf.is64 && elf.eMachine === EM_X86_64) {
-      let i = 0;
-      while (i + 8 <= propSize) {
-        const noteType = propData.add(i).readU32();
-        const datasz = propData.add(i + 4).readU32();
-        i += 8;
-        if (datasz === 4 && i + 4 <= propSize) {
-          const bitmask = propData.add(i).readU32();
-          if (noteType === GNU_PROPERTY_X86_FEATURE_1_AND) {
-            result.ibt = (bitmask & GNU_PROPERTY_X86_FEATURE_1_IBT) !== 0;
-            result.shstk = (bitmask & GNU_PROPERTY_X86_FEATURE_1_SHSTK) !== 0;
+    const base = elf.bias.add(ph.vaddr);
+    for (let off = 0; off + 12 <= size;) {
+      const namesz = base.add(off).readU32();
+      const descsz = base.add(off + 4).readU32();
+      const type = base.add(off + 8).readU32();
+      const start = off + 12 + align(namesz, 4);
+      const end = start + align(descsz, 4);
+      if (end > size) throw new Error("Truncated ELF note");
+      if (type === NT_GNU_PROPERTY_TYPE_0 && namesz === 4 &&
+          base.add(off + 12).readU32() === 0x00554e47) {
+        const limit = start + descsz;
+        for (let pos = start; pos + 8 <= limit;) {
+          const kind = base.add(pos).readU32();
+          const length = base.add(pos + 4).readU32();
+          pos += 8;
+          if (length > limit - pos) throw new Error("Truncated ELF GNU property");
+          if (length === 4) {
+            const bits = base.add(pos).readU32();
+            if (elf.eMachine === EM_X86_64 && kind === GNU_PROPERTY_X86_FEATURE_1_AND) {
+              result.ibt = (bits & GNU_PROPERTY_X86_FEATURE_1_IBT) !== 0;
+              result.shstk = (bits & GNU_PROPERTY_X86_FEATURE_1_SHSTK) !== 0;
+            } else if (elf.eMachine === EM_AARCH64 && kind === GNU_PROPERTY_AARCH64_FEATURE_1_AND) {
+              result.bti = (bits & GNU_PROPERTY_AARCH64_FEATURE_1_BTI) !== 0;
+              result.pac = (bits & GNU_PROPERTY_AARCH64_FEATURE_1_PAC) !== 0;
+            }
           }
+          pos += align(length, elf.is64 ? 8 : 4);
         }
-        i += (datasz + propAlign - 1) & ~(propAlign - 1);
       }
-    } else if (elf.is64 && elf.eMachine === EM_AARCH64) {
-      let i = 0;
-      while (i + 8 <= propSize) {
-        const noteType = propData.add(i).readU32();
-        const datasz = propData.add(i + 4).readU32();
-        i += 8;
-        if (datasz === 4 && i + 4 <= propSize) {
-          const bitmask = propData.add(i).readU32();
-          if (noteType === GNU_PROPERTY_AARCH64_FEATURE_1_AND) {
-            result.bti = (bitmask & GNU_PROPERTY_AARCH64_FEATURE_1_BTI) !== 0;
-            result.pac = (bitmask & GNU_PROPERTY_AARCH64_FEATURE_1_PAC) !== 0;
-          }
-        }
-        i += (datasz + propAlign - 1) & ~(propAlign - 1);
-      }
+      off = end;
     }
   }
 

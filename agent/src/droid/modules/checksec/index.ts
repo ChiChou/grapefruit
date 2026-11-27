@@ -1,6 +1,7 @@
 import checksec, { type ELFResult } from "./elf.js";
 
-export type ELFModuleResult = ELFResult & { name: string; path: string };
+export type ELFModuleResult = { name: string; path: string } &
+  (ELFResult | { error: string });
 
 export function all(): ELFModuleResult[] {
   return Process.enumerateModules()
@@ -10,7 +11,14 @@ export function all(): ELFModuleResult[] {
         !mod.path.endsWith(".odex") &&
         !mod.path.endsWith(".oat"),
     )
-    .map((mod) => ({ name: mod.name, path: mod.path, ...checksec(mod) }));
+    .map((mod) => {
+      const identity = { name: mod.name, path: mod.path };
+      try {
+        return { ...identity, ...checksec(mod) };
+      } catch (error) {
+        return { ...identity, error: error instanceof Error ? error.message : String(error) };
+      }
+    });
 }
 
 export function single(name: string): ELFResult | undefined {

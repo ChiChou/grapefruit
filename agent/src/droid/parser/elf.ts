@@ -138,6 +138,7 @@ export interface DynEntry {
 
 export interface ELFParsed {
   base: NativePointer;
+  bias: NativePointer;
   is64: boolean;
   eType: number;
   eMachine: number;
@@ -173,7 +174,10 @@ export function parseELF(mod: Module): ELFParsed {
   }
 
   const phdrs = parsePhdrs(base, is64);
-  const dyn = parseDynamic(base, is64, phdrs);
+  const load = phdrs.find((ph) => ph.type === 1 && ph.offset.compare(0) === 0);
+  if (!load) throw new Error("ELF header has no load segment");
+  const bias = base.sub(load.vaddr);
+  const dyn = parseDynamic(bias, is64, phdrs);
 
   const sections = mod.enumerateSections();
   const symbols = mod.enumerateSymbols();
@@ -186,6 +190,7 @@ export function parseELF(mod: Module): ELFParsed {
 
   return {
     base,
+    bias,
     is64,
     eType,
     eMachine,
@@ -211,6 +216,9 @@ function parsePhdrs(base: NativePointer, is64: boolean): PhdrInfo[] {
     phnum = base.add(C("off_Elf32_Ehdr_e_phnum")).readU16();
   }
 
+  if (phentsize !== (is64 ? 56 : 32) || phnum > 4096) {
+    throw new Error("Invalid ELF program header table");
+  }
   const phdrs: PhdrInfo[] = [];
   for (let i = 0; i < phnum && i < 10000; i++) {
     const ph = base.add(phoff.add(i * phentsize));
@@ -245,9 +253,13 @@ function parseDynamic(
   const entries: DynEntry[] = [];
   for (const ph of phdrs) {
     if (ph.type !== PT_DYNAMIC) continue;
-    const dynBase = base.add(ph.offset);
+    const dynBase = base.add(ph.vaddr);
     const entSize = is64 ? C("sizeof_Elf64_Dyn") : C("sizeof_Elf32_Dyn");
-    const count = (ph.filesz.toNumber() / entSize) | 0;
+    const size = ph.filesz.toNumber();
+    if (!Number.isSafeInteger(size) || size > 1024 * 1024 || size % entSize !== 0) {
+      throw new Error("Invalid ELF dynamic segment size");
+    }
+    const count = size / entSize;
     for (let i = 0; i < count; i++) {
       const p = dynBase.add(i * entSize);
       let tag: number, val: number;

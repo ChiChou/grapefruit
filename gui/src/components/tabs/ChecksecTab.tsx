@@ -1,9 +1,8 @@
 import { LoadingRows } from "@/components/shared/Loading";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useList } from "@/lib/use-list";
-import { useState, useMemo, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ShieldCheck, ShieldX, ShieldAlert, Download, RefreshCw, Search } from "lucide-react";
+import { ShieldCheck, ShieldX, ShieldAlert } from "lucide-react";
 
 import {
   Table,
@@ -13,9 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Platform, useSession } from "@/context/SessionContext";
 import { useFruityQuery, useDroidQuery } from "@/lib/queries";
 
@@ -104,7 +101,7 @@ function SecureBadge({ secure, label }: { secure: boolean; label: string }) {
     <span
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
         secure
-          ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+          ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
           : "bg-muted text-muted-foreground"
       }`}
     >
@@ -160,7 +157,7 @@ function SymbolBadge({
 
 function RelroBadge({ value }: { value: "full" | "partial" | "none" }) {
   const colors: Record<string, string> = {
-    full: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    full: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
     partial:
       "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
     none: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
@@ -192,7 +189,7 @@ function FortifyBadge({
   const ratio = fortified / fortifiable;
   const color =
     ratio >= 0.5
-      ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+      ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
       : ratio > 0
         ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
         : "bg-muted text-muted-foreground";
@@ -229,7 +226,7 @@ function PieBadge({ value }: { value: boolean | "rel" }) {
   return <BoolBadge value={value} />;
 }
 
-function Checks({ row }: { row: MachORow | ELFRow }) {
+function checksFor(row: MachORow | ELFRow) {
   const checks: { name: string; value: ReactNode }[] = [
     { name: "PIE", value: <PieBadge value={row.pie} /> },
     { name: "NX", value: <BoolBadge value={row.nx} /> },
@@ -251,9 +248,7 @@ function Checks({ row }: { row: MachORow | ELFRow }) {
     { name: "RPATH", value: <span className="text-xs">{row.rpath ? "Present" : "Absent"}</span> },
     { name: "RUNPATH", value: <span className="text-xs">{row.runpath ? "Present" : "Absent"}</span> },
   );
-  return <dl aria-label="Module checks" className="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-x-5 px-4 py-2">
-    {checks.map(({ name, value }) => <div key={name} className="flex min-h-10 items-center justify-between gap-3 border-b border-border/40 text-xs"><dt className="text-muted-foreground">{name}</dt><dd>{value}</dd></div>)}
-  </dl>;
+  return checks;
 }
 
 function EncryptionBadge({ value }: { value: boolean | string }) {
@@ -300,51 +295,9 @@ const SECURITY_CONFIG_FLAGS: {
   },
 ];
 
-function RuntimeSecurityPanel({ data }: { data: SecurityConfig }) {
-  const hasAny = SECURITY_CONFIG_FLAGS.some((f) => data[f.key]);
-
-  return (
-    <div>
-      <h3 className="text-sm font-medium mb-2 flex items-center gap-1.5">
-        <ShieldCheck className="h-4 w-4" />
-        Runtime Security Config
-        <span className="text-xs text-muted-foreground font-normal ml-1">
-          (macOS/iOS 26+)
-        </span>
-      </h3>
-      {!hasAny ? (
-        <div className="text-xs text-muted-foreground">
-          No runtime security flags active for this process.
-        </div>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Flag</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Description</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {SECURITY_CONFIG_FLAGS.filter((f) => data[f.key]).map((f) => (
-              <TableRow key={f.key}>
-                <TableCell className="font-mono text-xs">{f.label}</TableCell>
-                <TableCell>
-                  <SecureBadge secure={true} label="Active" />
-                </TableCell>
-                <TableCell className="text-xs text-muted-foreground max-w-80">
-                  {f.desc}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      <div className="text-xs text-muted-foreground mt-2">
-        Raw value: <code className="font-mono">{data.raw}</code>
-      </div>
-    </div>
-  );
+function RuntimeSecurityPanel({ data }: { data: SecurityConfig | null }) {
+  if (!data) return <div><p className="mb-3 text-xs text-muted-foreground">Runtime security configuration is unavailable on this process. No enabled/disabled state was determined.</p><dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs">{SECURITY_CONFIG_FLAGS.map((flag) => <div key={flag.key} className="flex items-center justify-between gap-2" title={flag.desc}><dt>{flag.label}</dt><dd><NaBadge /></dd></div>)}</dl></div>;
+  return <div><dl className="grid grid-cols-2 gap-x-5 gap-y-2 text-xs">{SECURITY_CONFIG_FLAGS.map((flag) => <div key={flag.key} className="flex items-center justify-between gap-2" title={flag.desc}><dt>{flag.label}</dt><dd><BoolBadge value={data[flag.key]} /></dd></div>)}</dl><p className="mt-3 text-[10px] text-muted-foreground">Runtime security configuration (macOS/iOS 26+) / raw <code>{data.raw}</code></p></div>;
 }
 
 
@@ -434,53 +387,36 @@ export function ChecksecTab() {
   const { t } = useTranslation();
   const { platform, bundle } = useSession();
   const isFruity = platform === Platform.Fruity;
-  const [filter, setFilter] = useState("");
-  const [path, setPath] = useState("");
   const list = useRef<HTMLDivElement>(null);
   const fruity = useFruityQuery(["checksec", "all"], (api) => api.checksec.all(), { enabled: isFruity });
   const droid = useDroidQuery(["checksec", "all"], (api) => api.checksec.all(), { enabled: !isFruity });
   const query = isFruity ? fruity : droid;
   const entitlements = useFruityQuery(["entitlements", ""], (api) => api.entitlements.plist(), { enabled: isFruity });
   const config = useFruityQuery(["checksec", "securityConfig"], (api) => api.checksec.securityConfig(), { enabled: isFruity });
-  const modules = useMemo(() => (query.data ?? []).filter((row) => `${row.name} ${row.path}`.toLowerCase().includes(filter.toLowerCase())), [query.data, filter]);
-  const selected = modules.find((row) => row.path === path) ?? modules.find((row) => "isMain" in row && row.isMain) ?? modules[0];
-  const rows = useVirtualizer({ count: modules.length, getScrollElement: () => list.current, estimateSize: () => 48, overscan: 6 });
-  const keys = useList(list, { count: modules.length, scroll: (index) => rows.scrollToIndex(index) });
-  const busy = query.isFetching || (isFruity && (entitlements.isFetching || config.isFetching));
-  const refresh = () => { void query.refetch(); if (isFruity) { void entitlements.refetch(); void config.refetch(); } };
-  const download = () => {
-    const data = isFruity ? { modules: query.data, entitlements: entitlements.data, securityConfig: config.data } : { modules: query.data };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-    const a = document.createElement("a"); a.href = url; a.download = `${bundle ?? "checksec"}.json`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const modules = query.data ?? [];
+  const columns = ["PIE", "NX", "Canary", "Stripped", "Fortify", ...(isFruity ? ["ARC", "Code signature", "Encryption", "PAC", "Secure malloc"] : ["RELRO", "SafeStack", "CFI", "RPATH", "RUNPATH"])];
+  const rows = useVirtualizer({ count: modules.length, getScrollElement: () => list.current, estimateSize: () => 52, overscan: 8 });
+  const visible = rows.getVirtualItems();
   return <div className="@container flex h-full min-h-0 flex-col overflow-hidden">
-    <div role="toolbar" className="flex min-h-9 shrink-0 items-center gap-2 border-b px-3 py-1">
-      <div className="relative min-w-0 max-w-md flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search mitigations" placeholder={t("modules_search")} value={filter} onChange={(event) => setFilter(event.target.value)} className="h-7 pl-7 text-xs" /></div>
-      <span className="text-[11px] tabular-nums text-muted-foreground">{query.data ? `${modules.length} / ${query.data.length}` : "—"}</span>
-      <Button size="icon-sm" variant="ghost" className="ml-auto" aria-label={t("reload")} title={t("reload")} disabled={busy} onClick={refresh}><RefreshCw className={`size-3.5 ${busy ? "animate-spin" : ""}`} /></Button>
-      <Button size="icon-sm" variant="ghost" aria-label={t("export")} title={t("export")} disabled={!query.data} onClick={download}><Download className="size-3.5" /></Button>
-    </div>
     {query.error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
-    <div className="flex min-h-0 flex-1 flex-col @[640px]:flex-row">
-      <div ref={list} {...keys} aria-label="Mitigation modules" className="min-h-24 max-h-[35%] shrink-0 overflow-auto border-b @[640px]:h-full @[640px]:max-h-none @[640px]:w-64 @[640px]:border-r @[640px]:border-b-0">
-        {query.isPending ? <LoadingRows /> : !modules.length ? <p className="p-3 text-xs text-muted-foreground">{t("no_results")}</p> : <div style={{ position: "relative", height: rows.getTotalSize() }}>{rows.getVirtualItems().map((entry) => {
-          const row = modules[entry.index];
-          return <button type="button" key={row.path} data-nav-index={entry.index} aria-pressed={selected?.path === row.path} onClick={() => setPath(row.path)} title={row.path} className="absolute inset-x-0 flex flex-col justify-center border-b border-border/30 px-3 text-left hover:bg-muted/40 aria-pressed:bg-accent" style={{ height: entry.size, transform: `translateY(${entry.start}px)` }}>
-            <span className="flex w-full items-center gap-2 text-xs"><span className="truncate font-medium">{row.name}</span>{"isMain" in row && row.isMain && <span className="ml-auto text-[10px] text-muted-foreground">{t("main")}</span>}</span>
-            <span className="w-full truncate font-mono text-[10px] text-muted-foreground">{row.path}</span>
-          </button>;
-        })}</div>}
-      </div>
-      <div role="region" aria-label="Mitigation details" className="min-h-0 min-w-0 flex-1 overflow-auto">
-        {query.isPending ? <LoadingRows rows={8} /> : selected && <>
-          <div className="space-y-1 border-b px-4 py-3"><h2 className="text-sm font-medium">{selected.name}</h2><p className="break-all font-mono text-[11px] text-muted-foreground">{selected.path}</p></div>
-          <Checks row={selected} />
-        </>}
-        {isFruity && <div className="mt-4 space-y-4 border-t p-4">
-          {config.isPending ? <LoadingRows rows={2} /> : config.error ? <p role="alert" className="text-xs text-destructive">{config.error.message}</p> : config.data && <RuntimeSecurityPanel data={config.data} />}
-          {entitlements.isPending ? <LoadingRows rows={2} /> : entitlements.error ? <p role="alert" className="text-xs text-destructive">{entitlements.error.message}</p> : entitlements.data && <EntitlementsPanel data={entitlements.data as unknown as EntitlementsPlistResult} />}
-        </div>}
+    {isFruity && <div className="grid max-h-[40%] shrink-0 gap-4 overflow-auto border-b bg-muted/20 p-4 @min-[900px]:grid-cols-2">
+      <section aria-label="Process mitigations" className="min-w-0 rounded border bg-background p-3"><h2 className="mb-1 text-sm font-semibold">Process / runtime policy</h2><p className="mb-3 text-xs text-muted-foreground">Applies to the attached process as a whole.</p>{config.isPending ? <LoadingRows rows={2} /> : config.error ? <p role="alert" className="text-xs text-destructive">{config.error.message}</p> : <RuntimeSecurityPanel data={config.data ?? null} />}</section>
+      <section aria-label="App mitigations" className="min-w-0 rounded border bg-background p-3"><h2 className="mb-1 text-sm font-semibold">{bundle ? "App" : "Executable"} / security entitlements</h2><p className="mb-3 break-all text-xs text-muted-foreground">{bundle ?? "Main executable"} / declared capabilities and opt-ins.</p>{entitlements.isPending ? <LoadingRows rows={2} /> : entitlements.error ? <p role="alert" className="text-xs text-destructive">{entitlements.error.message}</p> : entitlements.data && <EntitlementsPanel data={entitlements.data as unknown as EntitlementsPlistResult} />}</section>
+    </div>}
+    <div role="region" aria-label="Mitigation details" className="flex min-h-0 flex-1 flex-col">
+      <div ref={list} className="min-h-0 flex-1 overflow-auto">
+        {query.isPending ? <LoadingRows rows={8} /> : <table aria-label="Module mitigations" className="w-full border-separate border-spacing-0 text-xs">
+          <thead className="sticky top-0 z-20 bg-background"><tr><th scope="col" className="sticky left-0 z-30 min-w-64 border-b bg-background px-3 py-2 text-left">Module / path</th>{columns.map((column) => <th key={column} scope="col" className="whitespace-nowrap border-b px-3 py-2 text-center font-medium">{column}</th>)}</tr></thead>
+          <tbody>
+            {visible.length > 0 && visible[0].start > 0 && <tr aria-hidden="true"><td colSpan={columns.length + 1} style={{ height: visible[0].start }} /></tr>}
+            {visible.map((entry) => {
+              const row = modules[entry.index];
+              return <tr key={row.path} className="group" style={{ height: entry.size }}><th scope="row" title={row.path} className="sticky left-0 z-10 max-w-80 border-b bg-background px-3 py-2 text-left font-normal group-hover:bg-muted"><span className="block truncate font-medium">{row.name}{"isMain" in row && row.isMain && <span className="ml-2 text-[10px] text-muted-foreground">Main</span>}</span><span className="block truncate font-mono text-[10px] text-muted-foreground">{row.path}</span></th>{"error" in row ? <td colSpan={columns.length} className="border-b px-3 text-destructive"><span role="alert">Unable to inspect this module: {row.error}</span></td> : checksFor(row).map((check) => <td key={check.name} className="whitespace-nowrap border-b px-3 text-center group-hover:bg-muted/40">{check.value}</td>)}</tr>;
+            })}
+            {visible.length > 0 && <tr aria-hidden="true"><td colSpan={columns.length + 1} style={{ height: Math.max(0, rows.getTotalSize() - visible[visible.length - 1].end) }} /></tr>}
+            {!modules.length && <tr><td colSpan={columns.length + 1} className="p-6 text-center text-muted-foreground">{t("no_results")}</td></tr>}
+          </tbody>
+        </table>}
       </div>
     </div>
   </div>;
