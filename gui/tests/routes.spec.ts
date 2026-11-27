@@ -142,7 +142,7 @@ test.beforeEach(async ({ page }) => {
         key === "assetcatalog.image" ? null :
         key === "symbol.modules" ? modules :
         key === "classdump.classesForModule" ? Array.from({ length: 12000 }, (_, i) => `UIFixtureClass${String(i).padStart(5, "0")}`) :
-        key === "classdump.inspect" ? { name: args[0], proto: [], module: "/app/Fixture", protocols: [], ivars: [], properties: {}, ownMethods: ["- first", "- second"], methods: ["- first", "- second"].map((name) => ({ name, types: "v16@0:8", impl: "0x1000" })) } :
+        key === "classdump.inspect" ? { name: args[0], proto: ["NSObject"], module: "/app/Fixture", protocols: ["NSCopying"], ivars: [{ name: "_title", offset: 8, type: '@"NSString"' }], properties: { title: { T: '@"NSString"', C: "", N: "" } }, ownMethods: ["- first", "- second"], methods: ["- first", "- second"].map((name) => ({ name, types: "v16@0:8", impl: "0x1000" })) } :
         key === "objc.batchSwizzle" ? { hooked: [args[1][0]], errors: Object.fromEntries(args[1].slice(1).map((name: string) => [name, "Fixture failure"])) } :
         key === "classdump.list" ? Array.from({ length: 2000 }, (_, i) => `FixtureClass${String(i).padStart(4, "0")}`) :
         key === "symbol.exports" ? [{ name: "entry", addr: "0x1000", type: "f" }] :
@@ -201,7 +201,7 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/socket.io/**", async (route) => {
     const url = new URL(route.request().url());
     try { await route.fulfill({ response: await route.fetch({ url: `${origin}${url.pathname}${url.search}` }) }); }
-    catch { await route.abort(); }
+    catch { await route.abort().catch(() => {}); }
   });
   await page.route("**/api/version", (route) => route.fulfill({ json: { frida: "17.0" } }));
   await page.route("**/api/logs/**", (route) => route.fulfill({ body: "" }));
