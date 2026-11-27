@@ -3,6 +3,7 @@ import Java from "frida-java-bridge";
 import type { BaseMessage } from "@/common/hooks/context.js";
 import { hook, bt as bt } from "@/common/hooks/java.js";
 import { byteArrayToBuffer } from "@/droid/lib/jbytes.js";
+import { emit } from "@/common/hooks/crypto-data.js";
 
 const CIPHER_MODES: Record<number, string> = {
   1: "ENCRYPT",
@@ -132,7 +133,7 @@ export function cipher() {
         const result = original.call(self);
         const buf = toBuffer(result as Java.Wrapper);
         if (buf) {
-          send(
+          emit(
             {
               subject: "crypto",
               category: "cipher",
@@ -141,7 +142,7 @@ export function cipher() {
               line: `Cipher.doFinal() → [${buf.byteLength}B] [${algo}]`,
               extra: { algo, detailType: "output", len: buf.byteLength },
             } satisfies BaseMessage,
-            buf,
+            () => buf,
           );
         }
         return result;
@@ -155,7 +156,7 @@ export function cipher() {
         const algo = self.getAlgorithm();
         const inBuf = toBuffer(input as Java.Wrapper);
         if (inBuf) {
-          send(
+          emit(
             {
               subject: "crypto",
               category: "cipher",
@@ -165,13 +166,13 @@ export function cipher() {
               backtrace: bt(),
               extra: { algo, detailType: "input", len: inBuf.byteLength },
             } satisfies BaseMessage,
-            inBuf,
+            () => inBuf,
           );
         }
         const result = original.call(self, input);
         const outBuf = toBuffer(result as Java.Wrapper);
         if (outBuf) {
-          send(
+          emit(
             {
               subject: "crypto",
               category: "cipher",
@@ -180,7 +181,7 @@ export function cipher() {
               line: `Cipher.doFinal() → [${outBuf.byteLength}B] [${algo}]`,
               extra: { algo, detailType: "output", len: outBuf.byteLength },
             } satisfies BaseMessage,
-            outBuf,
+            () => outBuf,
           );
         }
         return result;
@@ -194,7 +195,7 @@ export function cipher() {
         const algo = self.getAlgorithm();
         const inBuf = toBuffer(input as Java.Wrapper);
         if (inBuf) {
-          send(
+          emit(
             {
               subject: "crypto",
               category: "cipher",
@@ -204,13 +205,13 @@ export function cipher() {
               backtrace: bt(),
               extra: { algo, detailType: "input", len: inBuf.byteLength },
             } satisfies BaseMessage,
-            inBuf,
+            () => inBuf,
           );
         }
         const result = original.call(self, input);
         const outBuf = toBuffer(result as Java.Wrapper);
         if (outBuf) {
-          send(
+          emit(
             {
               subject: "crypto",
               category: "cipher",
@@ -219,7 +220,7 @@ export function cipher() {
               line: `Cipher.update() → [${outBuf.byteLength}B] [${algo}]`,
               extra: { algo, detailType: "output", len: outBuf.byteLength },
             } satisfies BaseMessage,
-            outBuf,
+            () => outBuf,
           );
         }
         return result;
@@ -235,24 +236,19 @@ export function pbkdf() {
 
   Java.perform(() => {
     const PBEKeySpec = Java.use("javax.crypto.spec.PBEKeySpec");
-    const StringCls = Java.use("java.lang.String");
-
-    const toStr = (arr: Java.Wrapper | null) =>
-      arr === null ? "(null)" : StringCls.$new(arr).toString();
 
     // PBEKeySpec(char[])
     hooks.push(
       hook(PBEKeySpec.$init.overload("[C"), (original, self, args) => {
         const [pass] = args;
-        const password = toStr(pass as Java.Wrapper);
         send({
           subject: "crypto",
           category: "pbkdf",
           symbol: "PBEKeySpec",
           dir: "enter",
-          line: `PBEKeySpec(pass="${password}")`,
+          line: "PBEKeySpec(passphrase supplied)",
           backtrace: bt(),
-          extra: { password },
+          extra: { passphraseSupplied: true },
         } satisfies BaseMessage);
         original.call(self, pass);
       }),
@@ -264,24 +260,23 @@ export function pbkdf() {
         PBEKeySpec.$init.overload("[C", "[B", "int"),
         (original, self, args) => {
           const [pass, salt, iter] = args;
-          const password = toStr(pass as Java.Wrapper);
           const saltBuf = toBuffer(salt as Java.Wrapper);
-          send(
+          emit(
             {
               subject: "crypto",
               category: "pbkdf",
               symbol: "PBEKeySpec",
               dir: "enter",
-              line: `PBEKeySpec(pass="${password}", salt[${(salt as Java.Wrapper)?.length ?? 0}B], iter=${iter})`,
+              line: `PBEKeySpec(passphrase supplied, salt[${(salt as Java.Wrapper)?.length ?? 0}B], iter=${iter})`,
               backtrace: bt(),
               extra: {
-                password,
+                passphraseSupplied: true,
                 iterations: iter,
                 detailType: "salt",
                 len: (salt as Java.Wrapper)?.length ?? 0,
               },
             } satisfies BaseMessage,
-            saltBuf,
+            () => saltBuf,
           );
           original.call(self, pass, salt, iter);
         },
@@ -294,25 +289,24 @@ export function pbkdf() {
         PBEKeySpec.$init.overload("[C", "[B", "int", "int"),
         (original, self, args) => {
           const [pass, salt, iter, keyLen] = args;
-          const password = toStr(pass as Java.Wrapper);
           const saltBuf = toBuffer(salt as Java.Wrapper);
-          send(
+          emit(
             {
               subject: "crypto",
               category: "pbkdf",
               symbol: "PBEKeySpec",
               dir: "enter",
-              line: `PBEKeySpec(pass="${password}", salt[${(salt as Java.Wrapper)?.length ?? 0}B], iter=${iter}, keyLen=${keyLen})`,
+              line: `PBEKeySpec(passphrase supplied, salt[${(salt as Java.Wrapper)?.length ?? 0}B], iter=${iter}, keyLen=${keyLen})`,
               backtrace: bt(),
               extra: {
-                password,
+                passphraseSupplied: true,
                 iterations: iter,
                 keyLength: keyLen,
                 detailType: "salt",
                 len: (salt as Java.Wrapper)?.length ?? 0,
               },
             } satisfies BaseMessage,
-            saltBuf,
+            () => saltBuf,
           );
           original.call(self, pass, salt, iter, keyLen);
         },

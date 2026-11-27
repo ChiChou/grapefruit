@@ -257,7 +257,7 @@ export type AsyncDroidRPC = RemoteRPC<DroidRPCRoute>;
  */
 export type CommonRPC = Pick<
   AsyncFruityRPC,
-  "il2cpp" | "symbol" | "memory" | "native" | "sqlite" | "script" | "syslog" | "rn" | "flutter" | "threads"
+  "il2cpp" | "symbol" | "memory" | "native" | "sqlite" | "script" | "syslog" | "rn" | "flutter" | "threads" | "crypto"
 > & Pick<AsyncDroidRPC, "info" | "hierarchy">;
 
 type Platform = "fruity" | "droid";

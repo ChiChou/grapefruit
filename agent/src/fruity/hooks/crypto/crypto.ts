@@ -1,6 +1,7 @@
 import ObjC from "frida-objc-bridge";
 import cf from "@/fruity/native/corefoundation.js";
 import { BaseMessage, bt } from "@/common/hooks/context.js";
+import { emit } from "@/common/hooks/crypto-data.js";
 
 const CC_ALGORITHMS = ["AES", "DES", "3DES", "CAST", "RC4", "RC2"];
 const HMAC_ALGORITHMS = ["SHA1", "MD5", "SHA256", "SHA384", "SHA512", "SHA224"];
@@ -17,9 +18,7 @@ export function x509() {
           const { CFDataGetLength, CFDataGetBytePtr } = cf();
           const p = CFDataGetBytePtr(args[1]);
           const len = CFDataGetLength(args[1]);
-          const der = p.readByteArray(len);
-
-          send(
+          emit(
             {
               subject: "crypto",
               category: "x509",
@@ -28,7 +27,7 @@ export function x509() {
               line: `SecCertificateCreateWithData(data[${len}])`,
               backtrace: bt(this.context),
             } satisfies BaseMessage,
-            der,
+            () => p.readByteArray(len),
           );
         },
       },
@@ -49,29 +48,24 @@ export function pkcs12() {
         const { CFDataGetLength, CFDataGetBytePtr } = cf();
         const len = CFDataGetLength(args[0]);
         const ptr = CFDataGetBytePtr(args[0]);
-        const p12 = ptr.readByteArray(len);
-
-        // args[1] is CFDictionaryRef options; extract passphrase via ObjC bridge
-        let password: string | undefined;
+        let protectedArchive = false;
         try {
           const opts = new ObjC.Object(args[1]);
           const phrase = opts.objectForKey_("passphrase");
-          if (phrase && !phrase.isNull()) password = phrase.toString();
-        } catch {
-          // options may not contain a passphrase
-        }
+          protectedArchive = !!phrase && !phrase.isNull();
+        } catch {}
 
-        send(
+        emit(
           {
             subject: "crypto",
             category: "pkcs12",
             symbol: "SecPKCS12Import",
             dir: "enter",
-            line: `SecPKCS12Import(data[${len}]${password ? ", password=***" : ""})`,
+            line: `SecPKCS12Import(data[${len}]${protectedArchive ? ", passphrase supplied" : ""})`,
             backtrace: bt(this.context),
-            extra: { detailType: "input", len, password },
+            extra: { detailType: "input", len, protectedArchive },
           } satisfies BaseMessage,
-          p12,
+          () => ptr.readByteArray(len),
         );
       },
     }),
@@ -109,8 +103,7 @@ export function cccrypt() {
             const algo = CC_ALGORITHMS[alg] || "Unknown";
 
             const keyLen = args[4].toInt32();
-            const key = args[3].readByteArray(keyLen);
-            send(
+            emit(
               {
                 subject: "crypto",
                 category: "cccrypt",
@@ -120,7 +113,7 @@ export function cccrypt() {
                 backtrace: bt(this.context),
                 extra: { op, algo, detailType: "key" },
               } satisfies BaseMessage,
-              key,
+              () => args[3].readByteArray(keyLen),
             );
           }
 
@@ -128,9 +121,7 @@ export function cccrypt() {
             const dataInIdx = sym === "CCCrypt" ? 6 : 1;
             const lenIdx = sym === "CCCrypt" ? 7 : 2;
             const len = args[lenIdx].toInt32();
-            const data = args[dataInIdx].readByteArray(len);
-
-            send(
+            emit(
               {
                 subject: "crypto",
                 category: "cccrypt",
@@ -140,7 +131,7 @@ export function cccrypt() {
                 backtrace: bt(this.context),
                 extra: { detailType: "input", len },
               } satisfies BaseMessage,
-              data,
+              () => args[dataInIdx].readByteArray(len),
             );
 
             this.outPtr = args[sym === "CCCrypt" ? 8 : 3];
@@ -169,8 +160,7 @@ export function cccrypt() {
           ) {
             const moved = this.movedPtr.readPointer().toInt32();
             if (moved > 0) {
-              const outData = this.outPtr.readByteArray(moved);
-              send(
+              emit(
                 {
                   subject: "crypto",
                   category: "cccrypt",
@@ -179,7 +169,7 @@ export function cccrypt() {
                   line: `${this.symbol}() → output[${moved}]`,
                   extra: { detailType: "output", len: moved },
                 } satisfies BaseMessage,
-                outData,
+                () => this.outPtr.readByteArray(moved),
               );
             }
           }
@@ -209,7 +199,7 @@ export function hash() {
             // todo: limit all hooks to app binaries only
             if (backtrace.at(0)?.startsWith("libMobileGestalt.dylib")) return;
 
-            send(
+            emit(
               {
                 subject: "crypto",
                 category: "hash",
@@ -219,7 +209,7 @@ export function hash() {
                 backtrace,
                 extra: { algo: alg, detailType: "input", len },
               } satisfies BaseMessage,
-              args[0].readByteArray(len),
+              () => args[0].readByteArray(len),
             );
           },
         }),
@@ -232,7 +222,7 @@ export function hash() {
         Interceptor.attach(update, {
           onEnter(args) {
             const len = args[2].toInt32();
-            send(
+            emit(
               {
                 subject: "crypto",
                 category: "hash",
@@ -242,7 +232,7 @@ export function hash() {
                 backtrace: bt(this.context),
                 extra: { algo: alg, detailType: "input", len },
               } satisfies BaseMessage,
-              args[1].readByteArray(len),
+              () => args[1].readByteArray(len),
             );
           },
         }),
@@ -266,7 +256,7 @@ export function hmac() {
         const dataLen = args[4].toInt32();
         const algo = HMAC_ALGORITHMS[alg] || "Unknown";
 
-        send(
+        emit(
           {
             subject: "crypto",
             category: "hmac",
@@ -276,9 +266,9 @@ export function hmac() {
             backtrace: bt(this.context),
             extra: { algo, detailType: "input", len: dataLen },
           } satisfies BaseMessage,
-          args[3].readByteArray(dataLen),
+          () => args[3].readByteArray(dataLen),
         );
-        send(
+        emit(
           {
             subject: "crypto",
             category: "hmac",
@@ -288,7 +278,7 @@ export function hmac() {
             backtrace: bt(this.context),
             extra: { algo, detailType: "key", len: keyLen },
           } satisfies BaseMessage,
-          args[1].readByteArray(keyLen),
+          () => args[1].readByteArray(keyLen),
         );
       },
     }),
@@ -298,7 +288,7 @@ export function hmac() {
     Interceptor.attach(cc.getExportByName("CCHmacUpdate"), {
       onEnter(args) {
         const len = args[2].toInt32();
-        send(
+        emit(
           {
             subject: "crypto",
             category: "hmac",
@@ -308,7 +298,7 @@ export function hmac() {
             backtrace: bt(this.context),
             extra: { detailType: "input", len },
           } satisfies BaseMessage,
-          args[1].readByteArray(len),
+          () => args[1].readByteArray(len),
         );
       },
     }),

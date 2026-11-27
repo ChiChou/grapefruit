@@ -1,525 +1,413 @@
-import { Loading } from "@/components/shared/Loading";
-import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
-import HexView from "@/components/shared/HexView";
-import { usePin } from "@/lib/use-pin";
+import { useMemo, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { ColumnDef } from "@tanstack/react-table";
 import {
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-  useMemo,
-} from "react";
-import { useTranslation } from "react-i18next";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import {
-  ChevronRight,
-  Trash2,
+  AlertTriangle,
+  Binary,
   ChevronsDown,
+  KeyRound,
+  LockKeyhole,
+  ShieldAlert,
+  Trash2,
 } from "lucide-react";
 
+import { CaptureToolbar, CaptureToggle } from "@/components/shared/CaptureToolbar";
+import HexView from "@/components/shared/HexView";
+import { Loading } from "@/components/shared/Loading";
+import { LogTable } from "@/components/shared/LogTable";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
 } from "@/components/ui/resizable";
-import { useSession, Status, Platform } from "@/context/SessionContext";
-import { useFruityQuery, useDroidQuery } from "@/lib/queries";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Platform, Status, useSession } from "@/context/SessionContext";
 import { useLogStream } from "@/hooks/useLogStream";
 import { toTime } from "@/lib/format";
+import { useHooks } from "@/lib/use-hooks";
 
-import type { BaseMessage as BaseHookMessage } from "@agent/common/hooks/context";
+import type { BaseMessage } from "@agent/common/hooks/context";
 
-interface CryptoEntry {
+interface Entry {
   id: number;
   timestamp: Date;
-  message: BaseHookMessage;
+  message: BaseMessage;
   data?: ArrayBuffer;
 }
 
-const ROW_HEIGHT = 32;
-
-function base64ToArrayBuffer(base64: string): ArrayBuffer {
-  const bin = atob(base64);
-  const buf = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-  return buf.buffer;
+interface Detail {
+  op?: string;
+  algo?: string;
+  transformation?: string;
+  detailType?: string;
+  len?: number;
+  [key: string]: unknown;
 }
 
-const CRYPTO_PIN_ID = "crypto";
+const PIN = "crypto";
+const reviewPattern = /(^|[^a-z0-9])(md5|sha-?1|des|3des|rc2|rc4|ecb)([^a-z0-9]|$)/i;
 
-function CryptoRow({
-  entry,
-  style,
-  selectedId,
-  onSelect,
-}: {
-  entry: CryptoEntry;
-  style: React.CSSProperties;
-  selectedId: number | null;
-  onSelect: (id: number) => void;
-}) {
-
-  if (!entry) return null;
-
-  const { message, timestamp, data } = entry;
-  const isSelected = selectedId === entry.id;
-  const extra = message.extra as
-    | { op?: string; algo?: string; detailType?: string; len?: number }
-    | undefined;
-
-  return (
-    <div
-      style={style}
-      className={`flex items-center px-3 py-1 border-b border-border/50 hover:bg-muted/30 text-xs gap-2 cursor-pointer ${isSelected ? "bg-accent" : ""}`}
-      onClick={() => onSelect(entry.id)}
-    >
-      <span className="text-muted-foreground font-mono w-24 shrink-0">
-        {toTime(timestamp)}
-      </span>
-      <Badge
-        variant={message.dir === "enter" ? "default" : "secondary"}
-        className="h-5 px-1.5 text-[10px] shrink-0"
-      >
-        <ChevronRight
-          className={`h-3 w-3 ${message.dir === "leave" ? "rotate-180" : ""}`}
-        />
-      </Badge>
-      <span
-        className="font-mono text-primary truncate w-40 shrink-0"
-        title={message.symbol}
-      >
-        {message.symbol}
-      </span>
-      {extra?.op && (
-        <Badge variant="outline" className="h-5 px-1.5 text-[10px] shrink-0">
-          {extra.op}
-        </Badge>
-      )}
-      {extra?.algo && (
-        <Badge variant="outline" className="h-5 px-1.5 text-[10px] shrink-0">
-          {extra.algo}
-        </Badge>
-      )}
-      {extra?.detailType && (
-        <Badge variant="secondary" className="h-5 px-1.5 text-[10px] shrink-0">
-          {extra.detailType}
-          {extra.len !== undefined && ` ${extra.len}B`}
-        </Badge>
-      )}
-      <span
-        className="font-mono text-muted-foreground truncate flex-1 min-w-0"
-        title={message.line || ""}
-      >
-        {message.line || ""}
-      </span>
-      {data && (
-        <Badge variant="secondary" className="h-5 px-1.5 text-[10px] shrink-0">
-          {data.byteLength}B
-        </Badge>
-      )}
-    </div>
-  );
+function extra(entry: Entry): Detail {
+  return (entry.message.extra ?? {}) as Detail;
 }
 
-const CRYPTO_DETAIL_TAB_STATE = "CRYPTO_DETAIL_TAB_STATE";
-
-function DetailPanel({ entry }: { entry: CryptoEntry }) {
-  const { t } = useTranslation();
-  const { message, data } = entry;
-  const extra = message.extra as Record<string, unknown> | undefined;
-
-  const hasData = !!data;
-  const hasBt = !!message.backtrace?.length;
-
-  const savedTab = localStorage.getItem(CRYPTO_DETAIL_TAB_STATE);
-  const availableTabs = [
-    "detail",
-    ...(hasData ? ["hexdump"] : []),
-    ...(hasBt ? ["backtrace"] : []),
-  ];
-  const defaultTab =
-    savedTab && availableTabs.includes(savedTab)
-      ? savedTab
-      : hasData
-        ? "hexdump"
-        : hasBt
-          ? "backtrace"
-          : "detail";
-
-  return (
-    <Tabs
-      defaultValue={defaultTab}
-      onValueChange={(v) => localStorage.setItem(CRYPTO_DETAIL_TAB_STATE, v)}
-      className="h-full flex flex-col"
-    >
-      <TabsList variant="line" className="mx-2 mt-2 shrink-0">
-        <TabsTrigger value="detail">{t("crypto_detail_tab")}</TabsTrigger>
-        {hasData && (
-          <TabsTrigger value="hexdump">{t("crypto_hexdump_tab")}</TabsTrigger>
-        )}
-        {hasBt && (
-          <TabsTrigger value="backtrace">
-            {t("crypto_backtrace_tab")}
-          </TabsTrigger>
-        )}
-      </TabsList>
-
-      <TabsContent value="detail" className="flex-1 min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3 space-y-3">
-            <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1">
-                Symbol
-              </div>
-              <pre className="text-xs font-mono break-all">
-                {message.symbol}
-              </pre>
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-muted-foreground mb-1">
-                Direction
-              </div>
-              <Badge
-                variant={message.dir === "enter" ? "default" : "secondary"}
-                className="text-xs"
-              >
-                {message.dir}
-              </Badge>
-            </div>
-            {message.line && (
-              <div>
-                <div className="text-xs font-semibold text-muted-foreground mb-1">
-                  Detail
-                </div>
-                <pre className="text-xs font-mono whitespace-pre-wrap break-all bg-muted p-2 rounded select-all">
-                  {message.line}
-                </pre>
-              </div>
-            )}
-            {extra && Object.keys(extra).length > 0 && (
-              <div>
-                <div className="text-xs font-semibold text-muted-foreground mb-1">
-                  Extra
-                </div>
-                <div className="space-y-0.5">
-                  {Object.entries(extra).map(([k, v]) => (
-                    <div key={k} className="text-xs font-mono break-all">
-                      <span className="text-blue-500 dark:text-blue-400">
-                        {k}
-                      </span>
-                      <span className="text-muted-foreground">: </span>
-                      <span>{String(v)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </ScrollArea>
-      </TabsContent>
-
-      {hasData && (
-        <TabsContent value="hexdump" className="flex-1 min-h-0">
-          <HexView data={new Uint8Array(data)} />
-        </TabsContent>
-      )}
-
-      {hasBt && (
-        <TabsContent value="backtrace" className="flex-1 min-h-0">
-          <ScrollArea className="h-full">
-            <div className="p-2 font-mono text-xs space-y-1">
-              {message.backtrace!.map((frame, index) => (
-                <div
-                  key={index}
-                  className="p-1.5 rounded hover:bg-muted/50 break-all"
-                >
-                  <span className="text-muted-foreground mr-2">#{index}</span>
-                  {frame}
-                </div>
-              ))}
-            </div>
-          </ScrollArea>
-        </TabsContent>
-      )}
-    </Tabs>
-  );
+function algorithm(entry: Entry): string {
+  const value = extra(entry);
+  return value.algo ?? value.transformation ?? "";
 }
 
-const mapHistory = (record: Record<string, unknown>, id: number): CryptoEntry => ({
+function needsReview(entry: Entry): boolean {
+  return reviewPattern.test(`${algorithm(entry)} ${entry.message.line ?? ""}`);
+}
+
+function decode(base64: string): ArrayBuffer {
+  const binary = atob(base64);
+  const value = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index++) value[index] = binary.charCodeAt(index);
+  return value.buffer;
+}
+
+const fromRecord = (record: Record<string, unknown>, id: number): Entry => ({
   id,
   timestamp: new Date(record.timestamp as string),
   message: {
     subject: "crypto",
     category: (record.category as string) || "unknown",
-    symbol: record.symbol as string,
-    dir: record.direction as "enter" | "leave",
-    line: (record.line as string) ?? undefined,
+    symbol: (record.symbol as string) || "unknown",
+    dir: (record.direction as "enter" | "leave") || "enter",
+    line: record.line as string | undefined,
     extra: record.extra as Record<string, unknown> | undefined,
     backtrace: record.backtrace as string[] | undefined,
   },
-  data: record.data ? base64ToArrayBuffer(record.data as string) : undefined,
+  data: record.data ? decode(record.data as string) : undefined,
 });
 
-const mapSocket = (id: number, ...args: unknown[]): CryptoEntry => ({
+const fromEvent = (id: number, ...args: unknown[]): Entry => ({
   id,
   timestamp: new Date(),
-  message: args[0] as BaseHookMessage,
+  message: args[0] as BaseMessage,
   data: args[1] as ArrayBuffer | undefined,
 });
 
+const columns: ColumnDef<Entry>[] = [
+  {
+    id: "time",
+    header: "Time",
+    size: 92,
+    cell: ({ row }) => <span className="font-mono text-muted-foreground">{toTime(row.original.timestamp)}</span>,
+  },
+  {
+    id: "category",
+    header: "Primitive",
+    size: 105,
+    cell: ({ row }) => <Badge variant="outline" className="font-normal">{row.original.message.category || "unknown"}</Badge>,
+  },
+  {
+    id: "symbol",
+    header: "Operation",
+    size: 260,
+    cell: ({ row }) => <span className="block truncate font-mono" title={row.original.message.symbol}>{row.original.message.symbol}</span>,
+  },
+  {
+    id: "algorithm",
+    header: "Algorithm or mode",
+    size: 165,
+    cell: ({ row }) => <span className="block truncate font-mono text-muted-foreground" title={algorithm(row.original)}>{algorithm(row.original) || "Not reported"}</span>,
+  },
+  {
+    id: "data",
+    header: "Data role",
+    size: 105,
+    cell: ({ row }) => {
+      const detail = extra(row.original);
+      return <span className="text-muted-foreground">{detail.detailType || "metadata"}</span>;
+    },
+  },
+  {
+    id: "size",
+    header: "Size",
+    size: 78,
+    cell: ({ row }) => {
+      const bytes = row.original.data?.byteLength ?? extra(row.original).len;
+      return <span className="font-mono text-muted-foreground">{typeof bytes === "number" ? `${bytes} B` : ""}</span>;
+    },
+  },
+  {
+    id: "review",
+    header: "Review",
+    size: 78,
+    cell: ({ row }) => needsReview(row.original) ? <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><AlertTriangle className="size-3" />Check</span> : null,
+  },
+];
+
+function Metric({ icon: Icon, label, value, detail }: { icon: typeof Binary; label: string; value: number; detail: string }) {
+  return (
+    <div className="flex min-w-40 items-center gap-3 border-r px-4 py-2 last:border-r-0">
+      <Icon className="size-5 text-muted-foreground" />
+      <div>
+        <div className="text-lg font-semibold tabular-nums">{value.toLocaleString()}</div>
+        <div className="text-[11px] font-medium">{label}</div>
+        <div className="text-[10px] text-muted-foreground">{detail}</div>
+      </div>
+    </div>
+  );
+}
+
+function DetailPanel({ entry }: { entry: Entry }) {
+  const details = extra(entry);
+  const hasData = !!entry.data;
+  const hasStack = !!entry.message.backtrace?.length;
+  return (
+    <section aria-label="Selected cryptographic operation" className="flex h-full min-h-0 flex-col">
+      <div className="shrink-0 border-b p-4">
+        <div className="flex items-start gap-3">
+          <LockKeyhole className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <h2 className="break-all font-mono text-sm font-medium">{entry.message.symbol}</h2>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Badge variant="outline">{entry.message.category || "unknown"}</Badge>
+              {algorithm(entry) && <Badge variant="secondary">{algorithm(entry)}</Badge>}
+              {details.detailType && <Badge variant="secondary">{details.detailType}</Badge>}
+              {needsReview(entry) && <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300">Review recommended</Badge>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <Tabs defaultValue="details" className="flex min-h-0 flex-1 flex-col">
+        <TabsList variant="line" className="mx-3 mt-2 shrink-0">
+          <TabsTrigger value="details">Operation</TabsTrigger>
+          {hasData && <TabsTrigger value="bytes">Captured bytes</TabsTrigger>}
+          {hasStack && <TabsTrigger value="stack">Call stack</TabsTrigger>}
+        </TabsList>
+        <TabsContent value="details" className="min-h-0 flex-1">
+          <ScrollArea className="h-full">
+            <div className="space-y-4 p-4 text-xs">
+              <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2">
+                <dt className="text-muted-foreground">Observed</dt>
+                <dd>{entry.timestamp.toLocaleString()}</dd>
+                <dt className="text-muted-foreground">Direction</dt>
+                <dd className="font-mono">{entry.message.dir}</dd>
+                <dt className="text-muted-foreground">Algorithm</dt>
+                <dd className="break-all font-mono">{algorithm(entry) || "Not reported"}</dd>
+                <dt className="text-muted-foreground">Byte capture</dt>
+                <dd>{hasData ? `${entry.data!.byteLength.toLocaleString()} bytes retained` : "Metadata only"}</dd>
+              </dl>
+              <div>
+                <h3 className="mb-1 font-medium">Runtime context</h3>
+                <pre className="whitespace-pre-wrap break-all rounded border bg-muted/20 p-2 text-[11px]">{entry.message.line || "No additional context was emitted."}</pre>
+              </div>
+              {Object.keys(details).length > 0 && (
+                <div>
+                  <h3 className="mb-1 font-medium">Structured details</h3>
+                  <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1 rounded border bg-muted/20 p-2 font-mono text-[11px]">
+                    {Object.entries(details).map(([key, value]) => (
+                      <div key={key} className="contents"><dt className="text-muted-foreground">{key}</dt><dd className="break-all">{String(value)}</dd></div>
+                    ))}
+                  </dl>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </TabsContent>
+        {hasData && (
+          <TabsContent value="bytes" className="min-h-0 flex-1">
+            <div className="border-b bg-destructive/5 px-3 py-2 text-[11px] text-destructive">
+              Sensitive capture: this payload may contain plaintext, key material, or personal data.
+            </div>
+            <HexView data={new Uint8Array(entry.data!)} />
+          </TabsContent>
+        )}
+        {hasStack && (
+          <TabsContent value="stack" className="min-h-0 flex-1">
+            <ScrollArea className="h-full">
+              <ol className="space-y-1 p-3 font-mono text-[10px]">
+                {entry.message.backtrace!.map((frame, index) => (
+                  <li key={`${index}-${frame}`} className="break-all rounded p-1 hover:bg-muted/50"><span className="mr-2 text-muted-foreground">#{index}</span>{frame}</li>
+                ))}
+              </ol>
+            </ScrollArea>
+          </TabsContent>
+        )}
+      </Tabs>
+    </section>
+  );
+}
+
 export function CryptoTab() {
-  const { t } = useTranslation();
-  const { fruity, droid, status, device, identifier, platform } = useSession();
-  const isDroid = platform === Platform.Droid;
+  const { platform, status, fruity, droid, device, pid, socket } = useSession();
+  const api = platform === Platform.Fruity ? fruity : droid;
+  const hooks = useHooks();
+  const pin = hooks.data?.pins.find((item) => item.id === PIN);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [confirmRaw, setConfirmRaw] = useState(false);
+  const table = useRef<HTMLDivElement>(null);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [autoScroll, setAutoScroll] = useState(true);
-
-  const {
-    entries,
-    selectedId,
-    setSelectedId,
-    selectedEntry,
-    clear, isLoading: historyLoading, error: historyError } = useLogStream<CryptoEntry>({
+  const stream = useLogStream<Entry>({
     event: "crypto",
     path: "history/crypto",
     key: "logs",
-    fromRecord: mapHistory,
-    fromEvent: mapSocket,
+    fromRecord,
+    fromEvent,
     max: 10000,
   });
-
-  const handleSelect = useCallback((id: number) => {
-    setSelectedId(selectedId === id ? null : id);
-  }, [selectedId, setSelectedId]);
-
-  // Single toggle state for all crypto hooks
-  const [hookEnabled, setHookEnabled] = usePin(CRYPTO_PIN_ID);
-  const [hookLoading, setHookLoading] = useState(false);
-  const [filter, setFilter] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<Set<string>>(new Set());
-
-  // Fetch crypto pin status (platform-aware)
-  const { data: fruityInitActive } = useFruityQuery<boolean>(
-    ["cryptoActive", device ?? "", identifier ?? ""],
-    (api) => api.pins.active(CRYPTO_PIN_ID),
-    { enabled: !isDroid },
-  );
-  const { data: droidInitActive } = useDroidQuery<boolean>(
-    ["cryptoActive", device ?? "", identifier ?? ""],
-    (api) => api.pins.active(CRYPTO_PIN_ID),
-    { enabled: isDroid },
-  );
-
-  const initialActive = isDroid ? droidInitActive : fruityInitActive;
-
-  useEffect(() => {
-    if (initialActive !== undefined && hookEnabled === null) {
-      setHookEnabled(initialActive);
-    }
-  }, [initialActive, hookEnabled, setHookEnabled]);
-
-  const handleToggleHook = async (enabled: boolean) => {
-    const api = isDroid ? droid : fruity;
-    if (!api) return;
-
-    setHookLoading(true);
-    try {
-      if (enabled) {
-        await api.pins.start(CRYPTO_PIN_ID);
-      } else {
-        await api.pins.stop(CRYPTO_PIN_ID);
+  const config = useQuery({
+    queryKey: ["crypto-capture-config", device, pid, socket?.id],
+    queryFn: () => api!.crypto.config(),
+    enabled: !!api && status === Status.Ready,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const configure = useMutation({
+    mutationFn: (raw: boolean) => api!.crypto.config({ raw }),
+    onSuccess: (value) => config.refetch().then(() => value),
+  });
+  const toggle = useMutation({
+    mutationFn: async (active: boolean) => {
+      if (!api) return;
+      try {
+        const result = await api.pins.set(PIN, active);
+        if (result.errors.length) throw new Error(result.errors.map((item) => item.message).join("\n"));
+      } finally {
+        await hooks.refetch();
       }
-      setHookEnabled(enabled);
-    } catch (error) {
-      console.error(
-        `Failed to ${enabled ? "start" : "stop"} crypto hooks:`,
-        error,
-      );
-    } finally {
-      setHookLoading(false);
-    }
-  };
-
-  // Collect unique categories from all entries
-  const categories = useMemo(() => {
-    const cats = new Set<string>();
-    for (const e of entries) {
-      if (e.message.category) cats.add(e.message.category);
-    }
-    return Array.from(cats).sort();
-  }, [entries]);
-
-  const toggleCategory = useCallback((cat: string) => {
-    setCategoryFilter((prev) => {
-      const next = new Set(prev);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
-  }, []);
-
-  const filteredEntries = useMemo(() => {
-    let result = entries;
-    if (categoryFilter.size > 0) {
-      result = result.filter((e) => categoryFilter.has(e.message.category));
-    }
-    if (filter) {
-      const lower = filter.toLowerCase();
-      result = result.filter((e) => {
-        const extra = e.message.extra as Record<string, unknown> | undefined;
-        return (
-          e.message.symbol?.toLowerCase().includes(lower) ||
-          e.message.line?.toLowerCase().includes(lower) ||
-          (extra?.op as string)?.toLowerCase().includes(lower) ||
-          (extra?.algo as string)?.toLowerCase().includes(lower) ||
-          (extra?.detailType as string)?.toLowerCase().includes(lower)
-        );
-      });
-    }
-    return result;
-  }, [entries, filter, categoryFilter]);
-
-  const virtualizer = useVirtualizer({
-    count: filteredEntries.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 20,
+    },
   });
 
-  // Auto-scroll when new entries arrive
-  useEffect(() => {
-    if (autoScroll && filteredEntries.length > 0) {
-      requestAnimationFrame(() => {
-        virtualizer.scrollToIndex(filteredEntries.length - 1, { align: "end" });
-      });
-    }
-  }, [filteredEntries.length, autoScroll, virtualizer]);
-
-  // Track scroll position to detect near-bottom for auto-scroll
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      const isNearBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - ROW_HEIGHT * 3;
-      setAutoScroll((prev) => (prev === isNearBottom ? prev : isNearBottom));
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const scrollToLatest = useCallback(() => {
-    if (filteredEntries.length > 0) {
-      virtualizer.scrollToIndex(filteredEntries.length - 1, { align: "end" });
-      setAutoScroll(true);
-    }
-  }, [filteredEntries.length, virtualizer]);
-
-  const isDisabled = status !== Status.Ready;
+  const categories = useMemo(
+    () => Array.from(new Set(stream.entries.map((entry) => entry.message.category || "unknown"))).sort(),
+    [stream.entries],
+  );
+  const filtered = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return stream.entries.filter((entry) => {
+      if (category !== "all" && entry.message.category !== category) return false;
+      if (!query) return true;
+      return `${entry.message.symbol} ${entry.message.line ?? ""} ${entry.message.category ?? ""} ${algorithm(entry)}`
+        .toLowerCase()
+        .includes(query);
+    });
+  }, [stream.entries, search, category]);
+  const selected = stream.entries.find((entry) => entry.id === stream.selectedId) ?? null;
+  const algorithms = new Set(stream.entries.map(algorithm).filter(Boolean)).size;
+  const payloads = stream.entries.filter((entry) => entry.data).length;
+  const review = stream.entries.filter(needsReview).length;
+  const raw = config.data?.raw ?? false;
+  const error = stream.error ?? config.error ?? configure.error ?? toggle.error ?? hooks.error;
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header with single toggle + filter */}
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 border-b bg-muted/10">
+        <Metric icon={Binary} label="Operations" value={stream.entries.length} detail="Runtime events" />
+        <Metric icon={KeyRound} label="Algorithms" value={algorithms} detail="Distinct reported choices" />
+        <Metric icon={ShieldAlert} label="Review candidates" value={review} detail="Legacy or risky-looking names" />
+        <Metric icon={LockKeyhole} label="Retained payloads" value={payloads} detail={raw ? "Sensitive capture enabled" : "From prior opt-in capture"} />
+      </div>
+
+      {raw && (
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-3 py-1.5 text-xs text-destructive">
+          <ShieldAlert className="size-3.5" />
+          Sensitive byte capture is active for this agent session. Plaintext and key material may be retained.
+          <Button variant="outline" size="xs" className="ml-auto" disabled={configure.isPending} onClick={() => configure.mutate(false)}>Return to metadata only</Button>
+        </div>
+      )}
+
       <CaptureToolbar>
-        {historyLoading && <Loading className="p-0" />}
-        {historyError && <span role="alert" className="text-xs text-destructive">{historyError.message}</span>}
-        <CaptureToggle active={hookEnabled} busy={hookLoading} disabled={isDisabled} onChange={handleToggleHook} />
+        {stream.isLoading && <Loading className="p-0" />}
+        <CaptureToggle
+          active={pin?.active ?? null}
+          busy={toggle.isPending}
+          disabled={status !== Status.Ready || !api || !pin || (!pin.available && !pin.active)}
+          onChange={(active) => toggle.mutate(active)}
+        />
+        <span className="text-xs text-muted-foreground">{pin?.active ? "Monitoring cryptographic operations" : "Capture stopped"}</span>
+        <Button
+          variant={raw ? "destructive" : "outline"}
+          size="xs"
+          disabled={!api || status !== Status.Ready || configure.isPending || config.isLoading}
+          onClick={() => raw ? configure.mutate(false) : setConfirmRaw(true)}
+        >
+          <ShieldAlert />{raw ? "Sensitive bytes on" : "Metadata only"}
+        </Button>
         <Input
           data-search
-              placeholder={t("filter")}
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-          className="h-7 min-w-24 flex-1 text-xs max-w-xs"
+          aria-label="Filter cryptographic operations"
+          placeholder="Operation, algorithm, or context"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          className="h-7 min-w-44 max-w-sm flex-1 text-xs"
         />
-        {categories.length > 0 &&
-          categories.map((cat) => (
-            <Button
-              key={cat}
-              variant={categoryFilter.has(cat) ? "default" : "outline"}
-              size="sm"
-              className="h-6 px-2 text-[11px]"
-              onClick={() => toggleCategory(cat)}
-            >
-              {cat}
-            </Button>
-          ))}
-        <div className="flex items-center gap-2 ml-auto">
-          <span className="text-xs text-muted-foreground">
-            {filter || categoryFilter.size > 0
-              ? `${filteredEntries.length.toLocaleString()} / ${entries.length.toLocaleString()}`
-              : entries.length.toLocaleString()}
-          </span>
-          {!autoScroll && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={scrollToLatest}
-              className="h-6 px-2 text-[10px] gap-1"
-            >
-              <ChevronsDown className="h-3 w-3" />
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={clear}
-            className="h-7 px-2"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        </div>
+        <select aria-label="Cryptographic primitive" className="h-7 rounded border bg-background px-2 text-xs" value={category} onChange={(event) => setCategory(event.target.value)}>
+          <option value="all">All primitives</option>
+          {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+        </select>
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">{filtered.length.toLocaleString()} of {stream.entries.length.toLocaleString()}</span>
+        <Button variant="ghost" size="icon-xs" aria-label="Scroll to latest operation" title="Scroll to latest operation" onClick={() => table.current?.scrollTo({ top: table.current.scrollHeight, behavior: "smooth" })}><ChevronsDown /></Button>
+        <Button variant="ghost" size="icon-xs" aria-label="Clear cryptographic history" title="Clear cryptographic history" disabled={!stream.entries.length || stream.clearMutation.isPending} onClick={stream.clear}><Trash2 /></Button>
       </CaptureToolbar>
 
-      {/* Two-column content */}
-      <ResizablePanelGroup
-        orientation="horizontal"
-        className="flex-1 min-h-0"
-        autoSaveId="crypto-results-split"
-      >
-        {/* Left: entry list */}
-        <ResizablePanel
-          defaultSize={selectedEntry ? "60%" : "100%"}
-          minSize="30%"
-        >
-          <div ref={scrollRef} className="h-full overflow-auto">
-            {filteredEntries.length === 0 ? (
-              <div className="flex items-center justify-center h-full text-muted-foreground text-sm">
-                <span>{entries.length === 0 ? t("crypto_no_results") : t("no_matching_entries")}</span>
-              </div>
+      {error && <p role="alert" className="shrink-0 border-b px-3 py-2 text-xs text-destructive">{error.message}</p>}
+
+      <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1" autoSaveId="crypto-operations-split">
+        <ResizablePanel defaultSize={selected ? "64%" : "100%"} minSize="35%">
+          <div className="flex h-full min-h-0 flex-col">
+            {filtered.length ? (
+              <LogTable data={filtered} columns={columns} selectedId={stream.selectedId} onSelect={stream.setSelectedId} scrollRef={table} />
             ) : (
-              <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-                {virtualizer.getVirtualItems().map((vItem) => {
-                  const entry = filteredEntries[vItem.index];
-                  return (
-                    <CryptoRow
-                      key={vItem.key}
-                      entry={entry}
-                      style={{ height: vItem.size, transform: `translateY(${vItem.start}px)`, position: "absolute", left: 0, right: 0 }}
-                      selectedId={selectedId}
-                      onSelect={handleSelect}
-                    />
-                  );
-                })}
+              <div className="grid flex-1 place-items-center p-6 text-center">
+                <div>
+                  <LockKeyhole className="mx-auto mb-2 size-6 text-muted-foreground" />
+                  <p className="text-sm font-medium">No matching cryptographic operations</p>
+                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">Start capture and exercise authentication, storage, or network features to observe the cryptographic choices they make.</p>
+                </div>
               </div>
             )}
           </div>
         </ResizablePanel>
-
-        {/* Right: detail panel (only when selected) */}
-        {selectedEntry && (
+        {selected && (
           <>
             <ResizableHandle />
-            <ResizablePanel defaultSize="40%" minSize="20%">
-              <DetailPanel key={selectedEntry.id} entry={selectedEntry} />
-            </ResizablePanel>
+            <ResizablePanel defaultSize="36%" minSize="24%"><DetailPanel entry={selected} /></ResizablePanel>
           </>
         )}
       </ResizablePanelGroup>
+
+      <AlertDialog open={confirmRaw} onOpenChange={setConfirmRaw}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Capture sensitive bytes for this session?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This can retain plaintext, encrypted content, salts, certificates, and key material in the workspace database. Passwords are never recorded. Use it only when payload inspection is necessary, then return to metadata-only capture and clear the history when finished.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep metadata only</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                configure.mutate(true);
+                setConfirmRaw(false);
+              }}
+            >
+              Enable sensitive capture
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
