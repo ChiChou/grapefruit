@@ -1,3 +1,5 @@
+import { validate, type Patch } from "@/common/patch.js";
+
 function safeBound(p: NativePointer): NativePointer {
   const range = Process.findRangeByAddress(p);
   if (range && range.protection.includes("r"))
@@ -13,6 +15,27 @@ export function dump(address: string, size: number) {
   const p = ptr(address);
   const maxSize = Math.min(size, Number(safeBound(p).sub(p).toString()));
   return p.readByteArray(maxSize);
+}
+
+export function patch(address: string, size: number, patches: Patch[]) {
+  validate(size, patches);
+  const base = ptr(address);
+  const range = Process.findRangeByAddress(base);
+  if (!range || !range.protection.includes("r") || !range.protection.includes("w") || base.add(size).compare(range.base.add(range.size)) > 0)
+    throw new Error("Memory range is no longer readable and writable");
+  const current = (item: Patch) => new Uint8Array(base.add(item.offset).readByteArray(item.before.length)!);
+  const stale = (item: Patch) => {
+    const bytes = current(item);
+    return item.before.some((byte, index) => bytes[index] !== byte);
+  };
+  if (patches.some(stale)) throw new Error("Memory changed since it was read. Reload before editing again.");
+  let written = 0;
+  for (const item of patches) {
+    if (stale(item)) throw new Error(`Memory changed during commit after ${written} bytes were written`);
+    base.add(item.offset).writeByteArray(item.after);
+    written += item.after.length;
+  }
+  return written;
 }
 
 export interface Range {
@@ -69,11 +92,15 @@ export function addressInfo(address: string) {
 
 let scanning = false;
 
-export function scan(pattern: string, protection: string = "r--") {
+export function scan(pattern: string, protections: string[] | string = "r--", unowned = false) {
   if (scanning) throw new Error("scan already in progress");
+  const allowed = new Set(["r--", "rw-", "r-x", "rwx"]);
+  const selected = [...new Set(typeof protections === "string" ? [protections] : protections)];
+  if (!selected.length || selected.some((item) => !allowed.has(item))) throw new Error("select readable memory protections");
   scanning = true;
 
-  const ranges = Process.enumerateRanges(protection);
+  const modules = unowned ? new ModuleMap() : undefined;
+  const ranges = selected.flatMap((protection) => Process.enumerateRanges(protection)).filter((range) => !modules?.find(range.base)).sort((a, b) => a.base.compare(b.base));
   let matchCount = 0;
 
   (async () => {

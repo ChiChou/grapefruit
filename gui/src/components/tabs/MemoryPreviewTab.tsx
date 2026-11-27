@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import type { ViewProps } from "@/lib/workspace";
 import { Loader2 } from "lucide-react";
 import HexView from "../shared/HexView";
@@ -36,26 +36,27 @@ export function MemoryPreviewTab({ params }: ViewProps<MemoryPreviewTabParams>) 
     (api) => api.memory.dump(request!.address, request!.size),
     { enabled: !!request, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false },
   );
+  const read = (event: FormEvent) => {
+    event.preventDefault();
+    try {
+      const next = range(address.trim(), length.trim());
+      setValidation("");
+      if (request?.address === next.address && request.size === next.size) void query.refetch();
+      else setRequest({ ...next, revision: (request?.revision ?? 0) + 1 });
+    } catch (error) { setValidation((error as Error).message); }
+  };
+  const controls = <>
+    <Input aria-label="Memory address" placeholder="0x…" value={address} onChange={(event) => setAddress(event.target.value)} className="h-7 w-40 font-mono text-xs" spellCheck={false} />
+    <Input aria-label="Memory byte length" title="Bytes" value={length} onChange={(event) => setLength(event.target.value)} className="h-7 w-20 font-mono text-xs" spellCheck={false} />
+    <Button size="xs" variant="secondary" type="submit" disabled={status !== Status.Ready || query.isFetching}>{query.isFetching && <Loader2 className="animate-spin" />}Read</Button>
+  </>;
   return <div className="flex h-full min-h-0 flex-col">
-    <form aria-label="Read target memory" className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1" onSubmit={(event) => {
-      event.preventDefault();
-      try {
-        const next = range(address.trim(), length.trim());
-        setValidation("");
-        if (request?.address === next.address && request.size === next.size) void query.refetch();
-        else setRequest({ ...next, revision: (request?.revision ?? 0) + 1 });
-      } catch (error) { setValidation((error as Error).message); }
-    }}>
-      <Input aria-label="Memory address" placeholder="0x…" value={address} onChange={(event) => setAddress(event.target.value)} className="h-7 w-48 font-mono text-xs" spellCheck={false} />
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">Bytes<Input aria-label="Memory byte length" value={length} onChange={(event) => setLength(event.target.value)} className="h-7 w-24 font-mono text-xs" spellCheck={false} /></label>
-      <Button size="xs" variant="secondary" type="submit" disabled={status !== Status.Ready || query.isFetching}>{query.isFetching && <Loader2 className="animate-spin" />}Read memory</Button>
-      {query.data && <time className="text-[11px] text-muted-foreground" dateTime={new Date(query.dataUpdatedAt).toISOString()}>Captured {new Date(query.dataUpdatedAt).toLocaleTimeString()}</time>}
-    </form>
+    {!query.data && <form aria-label="Read target memory" className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1" onSubmit={read}>{controls}</form>}
     {validation && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{validation}</p>}
     {query.data && request && query.data.byteLength < request.size && <p role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">Read {query.data.byteLength} of {request.size} bytes; the capture ends at the readable mapping boundary.</p>}
     {query.error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{query.error.message}</p>}
     <div className="min-h-0 flex-1">
-      {query.data ? <HexView data={new Uint8Array(query.data)} stride={16} base={request!.address} /> : query.isFetching ? <div role="status" className="flex h-full items-center justify-center"><Loader2 className="size-4 animate-spin" /></div> : !query.error && <p className="p-4 text-xs text-muted-foreground">Enter an address and byte length to read target memory. Maximum 1 MiB per capture.</p>}
+      {query.data ? <HexView data={new Uint8Array(query.data)} stride={16} base={request!.address} toolbar={<form aria-label="Read target memory" className="contents" onSubmit={read}>{controls}</form>} /> : query.isFetching ? <div role="status" className="flex h-full items-center justify-center"><Loader2 className="size-4 animate-spin" /></div> : !query.error && <p className="p-4 text-xs text-muted-foreground">Enter an address and byte length to read target memory. Maximum 1 MiB per capture.</p>}
     </div>
   </div>;
 }

@@ -1,6 +1,4 @@
 .hex-viewer { min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.hex-viewer .viewer-status { display: flex; gap: 12px; padding: 4px 12px; color: var(--muted-foreground); font-size: 11px; border-bottom: 1px solid var(--border); }
-.hex-viewer .viewer-status span:last-child { margin-left: auto; }
 .hex-viewer .hex-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20px; min-height: 0; flex: 1; overflow: hidden; }
 .hex-viewer .hex-table-scroll { min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; user-select: none; }
 .hex-viewer .hex-header, .hex-viewer .hex-row { display: grid; width: max-content; min-width: 100%; grid-template-columns: var(--hex-address) calc(var(--hex-stride) * 3ch) calc(var(--hex-stride) * 1.2ch + 12px); align-items: center; padding: 0 8px; }

@@ -128,7 +128,7 @@ export function MemoryMapsTab(_props: ViewProps) {
                 title={`${m.name} (${fmt(m.size)})`}
               >
                 <div className="absolute bottom-full mb-1 left-1/2 -translate-x-1/2 hidden group-hover:block bg-popover text-popover-foreground border rounded px-2 py-1 text-[10px] font-mono whitespace-nowrap z-10 shadow-md">
-                  {m.name} · {fmt(m.size)} · 0x{m.vaddr.toString(16)}
+                  {m.name} / {fmt(m.size)} / 0x{m.vaddr.toString(16)}
                 </div>
               </div>
             );

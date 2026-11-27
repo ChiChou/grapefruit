@@ -15,7 +15,6 @@ import {
 import {
   clampRow,
   formatByte,
-  formatFileSize,
   normalizeSelection,
   offsetWidth,
   printableByte,
@@ -438,7 +437,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
         }}
         role="gridcell"
         tabIndex={representation === "hex" && focusedByte === byteIndex ? 0 : -1}
-        title={`Offset 0x${address(byteIndex)} · ${byte}`}
+        title={`Offset 0x${address(byteIndex)} / ${byte}`}
         type="button"
       >
         {representation === 'hex' ? formatByte(byte) : printableByte(byte)}
@@ -448,15 +447,6 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
 
   return (
     <section className="hex-viewer" aria-label="Hex viewer" style={{ "--hex-stride": stride, "--hex-address": `${addressWidth + 2}ch` } as React.CSSProperties}>
-      <div className="viewer-status">
-        <span>
-          Rows {totalRows === 0 ? 0 : safeFirstRow + 1}–
-          {Math.min(totalRows, safeFirstRow + visibleRows)} of {totalRows.toLocaleString()}
-        </span>
-        <span>{formatFileSize(source.size)}</span>
-
-      </div>
-
       <div className="hex-layout">
         <div
           className="hex-table-scroll"
@@ -512,7 +502,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
                     {bytes.map(({ byteIndex, value }) =>
                       value === undefined ? (
                         <span className="byte-placeholder" key={byteIndex}>
-                          ··
+                          ..
                         </span>
                       ) : (
                         renderByteButton(byteIndex, value, 'hex')

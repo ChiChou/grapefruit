@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, PanelRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,9 +10,9 @@ import { HexDiff } from "./HexDiff";
 import "./HexView.css";
 
 export type Stride = 8 | 16 | 32 | 64;
-type Props = { stride?: Stride; base?: string; onCommit?: (patches: Patch[]) => Promise<void> } & ({ data: Uint8Array; source?: never } | { source: ByteSource; data?: never });
+type Props = { stride?: Stride; base?: string; toolbar?: ReactNode; onCommit?: (patches: Patch[]) => Promise<void> } & ({ data: Uint8Array; source?: never } | { source: ByteSource; data?: never });
 
-export default function HexView({ data, source: supplied, stride = 16, base = "0", onCommit }: Props) {
+export default function HexView({ data, source: supplied, stride = 16, base = "0", toolbar, onCommit }: Props) {
   const { t } = useTranslation();
   const field = useId();
   const buffer = data?.buffer;
@@ -125,17 +125,19 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
       void copy();
     }
   }}>
-    <form className="flex flex-wrap min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1" onSubmit={(event) => { event.preventDefault(); jump(); }}>
-      <label className="text-xs text-muted-foreground" htmlFor={field}>{t("hex_offset")}</label>
+    <div role="toolbar" aria-label="Hex viewer controls" className="flex flex-wrap min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1">
+      {toolbar}{toolbar && <span aria-hidden="true" className="h-5 border-l" />}
+      <form className="contents" onSubmit={(event) => { event.preventDefault(); jump(); }}>
       <Input id={field} aria-label={t("hex_offset")} value={input} onChange={(event) => setInput(event.target.value)} placeholder={address(0)} className="h-7 w-36 font-mono text-xs" />
-      <Button type="submit" size="sm" variant="ghost">{t("go")}</Button>
+      <Button type="submit" size="xs" variant="ghost">{t("go")}</Button>
+      </form>
       <select aria-label={t("hex_columns")} title={t("hex_columns")} className="h-7 bg-transparent text-xs text-muted-foreground" value={columns} onChange={(event) => setColumns(Number(event.target.value) as Stride)}>{[8, 16, 32, 64].map((value) => <option key={value} value={value}>{value} B</option>)}</select>
-      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">{range ? `${address(range.start)}${range.length > 1 ? `–${address(range.end)}` : ""} · ${range.length} B` : ""}</span>
+      <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">{range ? `${address(range.start)}${range.length > 1 ? `–${address(range.end)}` : ""} / ${range.length} B` : ""}</span>
       {onCommit && !snapshot && <Button type="button" size="sm" variant="ghost" disabled={!origin.size} onClick={() => { setSnapshot(original); grid.current?.jumpToOffset(selection?.focus ?? 0); }}>{t("edit")}</Button>}
       {snapshot && <><span className="font-mono text-[11px] text-muted-foreground" role="status">{t("hex_modified", { count: draft.size })}</span><Button type="button" size="xs" disabled={pending || !draft.size} onClick={() => void commit()}>{t("commit")}</Button><Button type="button" size="xs" variant="ghost" disabled={pending} onClick={discard}>{t("cancel")}</Button></>}
       <Button type="button" variant="ghost" size="icon-sm" aria-label={t("copy")} title={range && range.length > 1048576 ? t("hex_copy_limit") : t("copy")} disabled={!range || range.length > 1048576} onClick={() => void copy()}><Copy className="size-3.5" /></Button>
       <Button type="button" variant="ghost" size="icon-sm" aria-label={t("data_inspector")} title={t("data_inspector")} aria-pressed={showInspector} onClick={() => setInspect(!showInspector)}><PanelRight className="size-3.5" /></Button>
-    </form>
+    </div>
     {error && <p role="alert" className="border-b px-3 py-1 text-xs text-destructive">{error}</p>}
     <div className="flex min-h-0 flex-1">
       <HexViewer key={`${source.name}:${source.size}:${base}`} ref={grid} source={origin} modified={draft} onByteChange={snapshot && !pending ? editByte : undefined} onPasteBytes={snapshot && !pending ? (offset, bytes) => void replace(offset, bytes) : undefined} onEditError={setError} stride={columns} base={base} selection={selection} onSelectionChange={setSelection} />

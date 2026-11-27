@@ -67,7 +67,7 @@ export function formatByte(value: number): string {
 }
 
 export function printableByte(value: number): string {
-  return value >= 32 && value <= 126 ? String.fromCharCode(value) : '·'
+  return value >= 32 && value <= 126 ? String.fromCharCode(value) : '.'
 }
 
 export function formatFileSize(bytes: number): string {
