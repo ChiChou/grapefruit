@@ -25,7 +25,8 @@ import { Il2CppPanel } from "../panels/Il2CppPanel";
 const runtime = new Set(["classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memoryScan", "memory"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
 const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "uiDump", "timeline"]);
-export const groupFor = (tool: string) => runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : instruments.has(tool) ? "instrumentation" : "target";
+const foundation = new Set(["expression"]);
+export const groupFor = (tool: string) => foundation.has(tool) ? "foundation" : runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : instruments.has(tool) ? "instrumentation" : "target";
 
 export function ActivityBar({ selected, visible, select }: { selected: string; visible: boolean; select(tool: string): void }) {
   const { t } = useTranslation();
@@ -59,7 +60,7 @@ function InspectPanel({ document }: { document?: string }) {
     ...getPanelFeatures(platform, mode, runtimes).filter((item) => item.component !== "files"),
   ];
   return <div ref={ref} {...keys} className="h-full overflow-auto px-2 py-1">
-    {["target", "runtime", "storage", "instrumentation"].map((group) => {
+    {["target", "foundation", "runtime", "storage", "instrumentation"].map((group) => {
       const items = features.filter((item) => groupFor(item.component) === group);
       if (!items.length) return null;
       return <section key={group} aria-label={t(`nav_${group}`)} className="mt-2 border-t border-border/40 pt-1 first:mt-0 first:border-0 first:pt-0">

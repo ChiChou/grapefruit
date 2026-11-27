@@ -10,6 +10,7 @@ import {
   Clipboard,
   Fingerprint,
   Smartphone,
+  GitBranch,
   FolderOpen,
   Copy,
   Check,
@@ -48,6 +49,8 @@ function CategoryIcon({ category }: { category: string }) {
       return <Smartphone className="h-3.5 w-3.5" />;
     case "fileops":
       return <FolderOpen className="h-3.5 w-3.5" />;
+    case "expression":
+      return <GitBranch className="h-3.5 w-3.5" />;
     default:
       return <Layers className="h-3.5 w-3.5" />;
   }

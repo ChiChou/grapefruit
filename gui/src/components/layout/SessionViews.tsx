@@ -70,6 +70,7 @@ import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 import { FridaConsoleTab } from "../tabs/FridaConsoleTab";
+import { ExpressionTab } from "../tabs/ExpressionTab";
 export const views = {
     dyldCache: DyldCacheTab,
     moduleGraph: ModuleGraphTab,
@@ -98,6 +99,7 @@ export const views = {
     webview: FruityWebViewTab,
     jsc: FruityJSCTab,
     fridaConsole: FridaConsoleTab,
+    expression: ExpressionTab,
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,

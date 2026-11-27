@@ -33,6 +33,7 @@ import {
   Map,
   Binary,
   ChartNoAxesGantt,
+  GitBranch,
 } from "lucide-react";
 import { SiFlutter, SiReact, SiUnity } from "@icons-pack/react-simple-icons";
 
@@ -191,6 +192,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "home_privacy_desc",
     ),
     pf("crypto_tab", "crypto", Lock, "crypto_monitor", "home_crypto_desc"),
+    pf("expression_tab", "expression", GitBranch, "expression_lab", "home_expression_desc"),
   ],
   "fruity:daemon": [
     pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
@@ -215,6 +217,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "privacy_monitor",
       "home_privacy_desc",
     ),
+    pf("expression_tab", "expression", GitBranch, "expression_lab", "home_expression_desc"),
   ],
   "droid:app": [
     pf("component_map", "componentMap", Network, "Component Map", ""),

@@ -5,6 +5,7 @@ import * as checksec from "./modules/checksec/index.js";
 import * as classdump from "./modules/classdump.js";
 import * as cookies from "./modules/cookies.js";
 import * as entitlements from "./modules/entitlements.js";
+import * as expression from "./modules/expression.js";
 import * as fs from "./modules/fs.js";
 import * as flutter from "./modules/flutter.js";
 import * as geolocation from "./modules/geolocation.js";
@@ -47,6 +48,7 @@ export default {
   classdump,
   cookies,
   entitlements,
+  expression,
   fs,
   flutter,
   geolocation,

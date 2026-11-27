@@ -7,12 +7,14 @@ import * as nsurl from "./hooks/url/index.js";
 import * as flutter from "./hooks/flutter.js";
 import * as xpc from "./hooks/xpc/index.js";
 import * as privacy from "./hooks/privacy/index.js";
+import * as expression from "./hooks/expression.js";
 import * as objc from "./hooks/objc.js";
 import * as native from "@/common/hooks/native.js";
 
 const registry = catalog([
   ...hookGroup.templates,
   { id: "privacy", children: privacy.entries, capture: true },
+  { id: "expression", children: expression.entries, capture: true },
   { id: "crypto", entry: crypto, capture: true },
   { id: "nsurl", entry: nsurl, capture: true },
   { id: "flutter", entry: flutter, capture: true },
