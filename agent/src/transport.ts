@@ -237,11 +237,29 @@ function streamFromMemory(base: NativePointer, offset: number, size: number) {
   while (remaining > 0) {
     const toRead = Math.min(DUMP_CHUNK_SIZE, remaining);
     const chunk = p.readByteArray(toRead);
-    if (chunk) sendChunk(chunk);
+    if (!chunk) throw new Error(`failed to read memory at ${p}`);
+    sendChunk(chunk);
     remaining -= toRead;
     p = p.add(toRead);
   }
 }
+
+rpc.exports.dumpMemory = function (address: string, size: number): void {
+  try {
+    if (!/^0x[0-9a-f]+$/i.test(address)) throw new Error("invalid memory address");
+    if (!Number.isSafeInteger(size) || size < 1) throw new Error("invalid memory range size");
+    const base = ptr(address), range = Process.findRangeByAddress(base);
+    if (!range?.protection.includes("r")) throw new Error("memory range is not readable");
+    const available = Number(range.base.add(range.size).sub(base).toString());
+    if (size > available) throw new Error("memory range changed before capture");
+    send({ event: "info", size });
+    waitForAck();
+    streamFromMemory(base, 0, size);
+    send({ event: "end" });
+  } catch (error) {
+    send({ event: "error", message: String(error) });
+  }
+};
 
 rpc.exports.dump = function (filePath: string): void {
   if (Process.platform !== "darwin") {

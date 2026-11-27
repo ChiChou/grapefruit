@@ -5,6 +5,33 @@ import { create as createTransport } from "../lib/transport.ts";
 import * as middleware from "../lib/middleware.ts";
 
 const routes = new Hono()
+  .get("/memory/:device/:pid", middleware.device, async (c) => {
+    const address = c.req.query("address") ?? "";
+    const size = Number(c.req.query("size"));
+    const pid = Number(c.req.param("pid"));
+    if (!/^0x[0-9a-f]+$/i.test(address)) return c.text("invalid address", 400);
+    if (!Number.isSafeInteger(size) || size < 1) return c.text("invalid size", 400);
+    if (!Number.isSafeInteger(pid) || pid <= 0) return c.text("invalid pid", 400);
+    const transport = await createTransport(c.get("device"), pid);
+    const { script } = transport;
+    c.header("Content-Type", "application/octet-stream");
+    c.header("Content-Length", String(size));
+    c.header("Content-Disposition", `attachment; filename="memory-${pid}-${address.slice(2)}-${size}.bin"`);
+    return stream(c, (streamer) => new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const fail = (error: unknown) => { if (!settled) { settled = true; reject(error); } };
+      script.message.connect((message, data) => {
+        if (message.type !== "send") return;
+        const event = message.payload as { event: string; message?: string };
+        if (event.event === "info") script.post({ type: "ack" });
+        else if (event.event === "data" && data) void streamer.write(new Uint8Array(data)).then(() => script.post({ type: "ack" }), fail);
+        else if (event.event === "end" && !settled) { settled = true; resolve(); }
+        else if (event.event === "error") fail(new Error(event.message ?? "memory capture failed"));
+      });
+      streamer.onAbort(() => fail(new Error("Memory download cancelled")));
+      script.exports.dumpMemory(address, size).catch(fail);
+    }).finally(() => transport.close()));
+  })
   .on(["HEAD", "GET"], "/download/:device/:pid", middleware.device, async (c) => {
     const path = c.req.query("path");
     const pid = Number(c.req.param("pid"));
