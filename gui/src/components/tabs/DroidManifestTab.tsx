@@ -2,7 +2,7 @@ import { Loading } from "@/components/shared/Loading";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Check, Download } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";

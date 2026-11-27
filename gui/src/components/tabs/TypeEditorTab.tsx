@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ViewProps } from "@/lib/workspace";
 import { Loader2, AlertCircle, Plus, Play } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import { useR2Session } from "@/lib/use-r2-session";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";

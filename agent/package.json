@@ -35,6 +35,7 @@
     "eslint": "^9.39.4",
     "fflate": "^0.8.3",
     "frida-compile": "19.0.5",
+    "frida-gum-18": "npm:@types/frida-gum@^18.7.2",
     "patch-package": "^8.0.1"
   },
   "dependencies": {

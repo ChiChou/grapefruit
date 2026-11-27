@@ -5,10 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 async function text(url: string) {
-  if (url.startsWith("file:")) return readFile(fileURLToPath(url), "utf8");
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Failed to fetch from ${url}`);
-  return response.text();
+  return readFile(fileURLToPath(url), "utf8");
 }
 
 async function wrap(urls: Record<string, string>) {
@@ -24,7 +21,7 @@ async function wrap(urls: Record<string, string>) {
 async function main(version: "16" | "17") {
   if (version === "16") {
     return wrap({
-      gum: "https://cdn.jsdelivr.net/npm/@types/frida-gum@18/index.d.ts",
+      gum: import.meta.resolve("frida-gum-18/index.d.ts"),
     });
   } else if (version === "17") {
     const urls = {

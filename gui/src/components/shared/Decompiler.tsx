@@ -1,7 +1,7 @@
 import { Loading } from "@/components/shared/Loading";
 import { useEffect, useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";
 

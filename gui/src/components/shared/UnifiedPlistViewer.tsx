@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Download, Copy, Check, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { parse } from "@/lib/plist";

@@ -1,7 +1,8 @@
 import { Loading } from "@/components/shared/Loading";
 import { useState, useEffect, useRef, useMemo } from "react";
 import type { editor as MonacoEditor, Position } from "monaco-editor";
-import Editor, { type OnMount } from "@monaco-editor/react";
+import type { OnMount } from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import { Plus, X, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";

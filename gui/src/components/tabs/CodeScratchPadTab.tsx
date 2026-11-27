@@ -9,7 +9,8 @@ import {
   Save,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import Editor, { type OnMount, type BeforeMount } from "@monaco-editor/react";
+import type { BeforeMount, OnMount } from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";

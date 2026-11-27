@@ -1,7 +1,8 @@
 import { Loading } from "@/components/shared/Loading";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import Editor, { type Monaco } from "@monaco-editor/react";
+import type { Monaco } from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import type { editor } from "monaco-editor";
 import {
   RefreshCw,

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { ChevronLeft, ChevronRight, Database, Download, Play, RefreshCw, Save, Undo2 } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import type { editor } from "monaco-editor";
 import { useMutation } from "@tanstack/react-query";
 import { useReactTable, getCoreRowModel, flexRender, type ColumnDef } from "@tanstack/react-table";

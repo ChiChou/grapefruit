@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import { Network, Play, Code2 } from "lucide-react";
 import { useDroidQuery, useDroidMutation } from "@/lib/queries";
 import { parse, intent, type Component } from "@/lib/component-map";

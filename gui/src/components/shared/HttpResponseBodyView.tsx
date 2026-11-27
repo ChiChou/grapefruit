@@ -2,7 +2,7 @@ import { Loading } from "@/components/shared/Loading";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import HexView from "./HexView";

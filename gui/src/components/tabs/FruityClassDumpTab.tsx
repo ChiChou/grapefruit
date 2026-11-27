@@ -1,10 +1,11 @@
 import { Loading } from "@/components/shared/Loading";
+import Editor from "@/components/shared/CodeEditor";
 import { useCallback, useMemo } from "react";
 import { Copy, Download, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import type { ViewProps } from "@/lib/workspace";
-import Editor, { loader } from "@monaco-editor/react";
+import type { BeforeMount } from "@monaco-editor/react";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";
@@ -13,9 +14,15 @@ import { header, type ClassDumpInfo } from "@/lib/codegen/header";
 
 import type { ClassDetail } from "@agent/fruity/modules/classdump";
 
-loader.init().then((monaco) => {
-  monaco.languages.register({ id: "objective-c" });
-});
+const setup: BeforeMount = (monaco) => {
+  if (
+    !monaco.languages
+      .getLanguages()
+      .some((language: { id: string }) => language.id === "objective-c")
+  ) {
+    monaco.languages.register({ id: "objective-c" });
+  }
+};
 
 export interface ClassDumpParams {
   className: string;
@@ -97,6 +104,7 @@ export function FruityClassDumpTab({
           language="objective-c"
           value={content}
           theme={theme === "dark" ? "vs-dark" : "light"}
+          beforeMount={setup}
           options={{
             readOnly: true,
             minimap: { enabled: false },

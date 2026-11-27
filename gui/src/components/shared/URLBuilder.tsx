@@ -1,6 +1,7 @@
 import { Loading } from "@/components/shared/Loading";
 import { useEffect, useRef, useState } from "react";
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
+import type { BeforeMount, OnMount } from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 import type { editor, languages, Position } from "monaco-editor";
 import { useTranslation } from "react-i18next";
 import { Play, RotateCcw, Send } from "lucide-react";

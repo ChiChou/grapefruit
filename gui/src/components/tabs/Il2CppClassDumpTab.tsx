@@ -3,7 +3,7 @@ import { useCallback } from "react";
 import type { ViewProps } from "@/lib/workspace";
 import { Copy, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import Editor from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Button } from "@/components/ui/button";

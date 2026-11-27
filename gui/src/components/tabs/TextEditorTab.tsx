@@ -1,5 +1,6 @@
 import { Loading } from "@/components/shared/Loading";
-import Editor, { loader, type OnMount } from "@monaco-editor/react";
+import Editor from "@/components/shared/CodeEditor";
+import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import type { IDockviewPanelProps } from "dockview";
 import {
   ClipboardCopy,
@@ -71,6 +72,20 @@ const EXT_TO_LANG = new Map(
   LANGUAGES.flatMap((l) => l.ext.map((e) => [e, l.value])),
 );
 
+const setup: BeforeMount = (monaco) => {
+  const known = new Set(
+    monaco.languages
+      .getLanguages()
+      .map((language: { id: string }) => language.id),
+  );
+  for (const language of LANGUAGES) {
+    if (!known.has(language.value)) {
+      monaco.languages.register({ id: language.value });
+      known.add(language.value);
+    }
+  }
+};
+
 function langFromPath(path: string): string {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
   return EXT_TO_LANG.get(ext) ?? "plaintext";
@@ -101,12 +116,6 @@ export function TextEditorTab({
   const [selectedLanguage, setSelectedLanguage] = useState(() =>
     langFromPath(fullPath),
   );
-
-  loader.init().then((monaco) => {
-    for (let i = 0; i < LANGUAGES.length; i++) {
-      monaco.languages.register({ id: LANGUAGES[i].value });
-    }
-  });
 
   const fs = (platform === Platform.Droid ? droid?.fs : fruity?.fs) ?? null;
 
@@ -323,6 +332,7 @@ export function TextEditorTab({
           language={selectedLanguage}
           defaultValue={content}
           theme={theme === "dark" ? "vs-dark" : "light"}
+          beforeMount={setup}
           onMount={onMount}
           options={{
             readOnly: !writable,
