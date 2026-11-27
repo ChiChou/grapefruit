@@ -1,8 +1,8 @@
 # Agent CLI
 
 IGF manages reusable mobile captures and their evidence. Coding agents use Frida
-for device discovery, custom scripts, and runtime inspection. The CLI has three
-main command groups: `session`, `capture`, and `evidence`. There is no MCP server.
+for device discovery, custom scripts, and runtime inspection. The CLI has four
+main command groups: `session`, `capture`, `evidence`, and `mcp`.
 
 Bare `igf` prints help. `igf serve` opens the browser interface. Commands return
 JSON on stdout; failures return a JSON error on stderr and a nonzero exit code.
@@ -115,3 +115,28 @@ igf serve --no-open --port 31337
 The browser interface and REST endpoints remain available for interactive work.
 Its inspector RPC is independent of the smaller capture daemon protocol. The
 browser's saved hook configuration is not restored or overwritten by CLI sessions.
+
+## Runtime capture over MCP
+
+`igf mcp --project /absolute/path/to/.igf` exposes Grapefruit's bounded runtime
+capture controls to stdio-capable MCP clients. Runtime tools connect to the capture
+daemon when invoked. Stdout is reserved for MCP messages, and startup errors go to
+stderr.
+
+```json
+{
+  "mcpServers": {
+    "igf-runtime": {
+      "command": "igf",
+      "args": ["mcp", "--project", "/absolute/path/to/project/.igf"]
+    }
+  }
+}
+```
+
+Available tools manage runtime sessions, start or stop the privacy and cryptography
+capture presets, and query bounded structured results. No arbitrary file reads, URL
+fetches, shell execution, custom scripts, or unrestricted device RPC are exposed.
+
+The browser's MCP control beside Hooks exposes the same tools over an authenticated
+loopback HTTP endpoint. Grapefruit stores only the access-token hash.

@@ -16,7 +16,10 @@ for (let i = 0; i < argv.length; i++) {
 }
 
 try {
-  if (command === "serve" && (argv.includes("--help") || argv.includes("-h"))) {
+  if (command === "mcp") {
+    const { run } = await import("./mcp.ts");
+    await run(argv.filter((_, index) => index !== commandIndex));
+  } else if (command === "serve" && (argv.includes("--help") || argv.includes("-h"))) {
     console.log("igf serve [--host HOST] [--port PORT] [--project PATH] [--frida 16|17] [--no-open]\nStart the web interface (default: http://127.0.0.1:31337).");
   } else if (command === "serve") {
     // The web server parses its options separately.

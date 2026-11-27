@@ -7,6 +7,7 @@ import env from "./lib/env.ts";
 import getVersion from "./lib/version.ts";
 import open from "./lib/open.ts";
 import { asset } from "./lib/assets.ts";
+import { mcp } from "./routes/mcp.ts";
 
 {
   if (!["16", "17"].includes(String(env.frida))) {
@@ -60,6 +61,7 @@ Grapefruit v${version} (Frida ${fridaVer})
 for (const sig of ["SIGINT", "SIGTERM", "SIGBEAK"]) {
   process.on(sig, () => {
     console.log("received signal", sig);
+    void mcp.stop();
     server.close();
 
     // force close

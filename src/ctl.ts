@@ -48,6 +48,7 @@ Usage:
   igf capture list --session ID
   igf capture start NAME --session ID
   igf capture stop NAME --session ID
+  igf mcp [--project PATH]
   igf evidence --help
   igf daemon stop
   igf setup [--global]

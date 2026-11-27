@@ -10,6 +10,7 @@ import { useHooks } from "@/lib/use-hooks";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { FruityGeolocationPanel, type Point } from "../panels/FruityGeolocationPanel";
+import { McpControl } from "./McpControl";
 
 const trigger = "flex h-7 items-center gap-1.5 rounded px-2 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-accent";
 
@@ -107,5 +108,6 @@ export function WorkspaceControls() {
         </div>
       </PopoverContent>
     </Popover>
+    <McpControl />
   </>, host);
 }
