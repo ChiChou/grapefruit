@@ -57,12 +57,12 @@ export function AssetCatalogTab({
     { enabled: !!carPath },
   );
 
-  const { data: variantList, isLoading: variantsLoading } = useFruityQuery<
+  const { data: variantList, isLoading: variantsLoading, error: variantsError, refetch: reloadVariants } = useFruityQuery<
     AssetVariant[]
   >(
     ["assetcatalog-variants", carPath, selectedName ?? ""],
     (api) => api.assetcatalog.variants(carPath, selectedName!),
-    { enabled: !!selectedName && !!carPath },
+    { enabled: !!selectedName && !!carPath, retry: false },
   );
 
   // Auto-select first variant when variants load
@@ -209,6 +209,11 @@ export function AssetCatalogTab({
                 <div className="flex items-center justify-center h-20 text-muted-foreground">
                   <Spinner className="w-4 h-4" />
                 </div>
+              ) : variantsError ? (
+                <div role="alert" className="p-3 text-sm text-destructive">
+                  <p>{variantsError.message}</p>
+                  <Button variant="ghost" size="sm" onClick={() => reloadVariants()}>{t("retry")}</Button>
+                </div>
               ) : variantList && variantList.length > 0 ? (
                 variantList.map((v) => (
                   <button
@@ -259,6 +264,8 @@ export function AssetCatalogTab({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
+                      aria-label={t("zoom_out")}
+                      title={t("zoom_out")}
                       onClick={() => setZoom((z) => Math.max(25, z - 25))}
                       disabled={zoom <= 25}
                     >
@@ -269,6 +276,8 @@ export function AssetCatalogTab({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
+                      aria-label={t("zoom_in")}
+                      title={t("zoom_in")}
                       onClick={() => setZoom((z) => Math.min(400, z + 25))}
                       disabled={zoom >= 400}
                     >

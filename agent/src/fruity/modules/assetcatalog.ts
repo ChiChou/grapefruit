@@ -73,12 +73,25 @@ function cgImageSize(cgImage: NativePointer): {
 
 function getImages(catalog: ObjC.Object, name: string): ObjC.Object[] {
   const arr = catalog.imagesWithName_(name) as NSArray;
-  const count = arr.count();
+  const count = arr ? Number(arr.count()) : 0;
   const result: ObjC.Object[] = [];
   for (let i = 0; i < count; i++) {
-    result.push(arr.objectAtIndex_(i));
+    const image = arr.objectAtIndex_(i);
+    if (typeof image.scale === "function") result.push(image);
+  }
+  if (result.length === 0 && typeof catalog.imageWithName_scaleFactor_ === "function") {
+    for (const scale of [1, 2, 3]) {
+      const image = catalog.imageWithName_scaleFactor_(name, scale);
+      if (image && typeof image.scale === "function" && Number(image.scale()) === scale) result.push(image);
+    }
   }
   return result;
+}
+
+function bitmap(image: ObjC.Object): NativePointer | null {
+  if (typeof image.flattenedImage === "function") return image.flattenedImage();
+  if (typeof image.image === "function") return image.image();
+  return null;
 }
 
 export function open(path: string): AssetCatalogInfo {
@@ -99,23 +112,21 @@ export function variants(path: string, name: string): AssetVariant[] {
   const images = getImages(catalog, name);
   const { CUINamedData } = ObjC.classes;
 
-  if (!CUINamedData) throw new Error("CUINamedData class not found");
-
   return images.map((img, index) => {
     const scale = img.scale() as number;
-    const isVector = img.isVectorBased() as boolean;
-    const isTemplate = img.isTemplate() as boolean;
-    const hasSliceInfo = img.hasSliceInformation() as boolean;
+    const isVector = typeof img.isVectorBased === "function" && !!img.isVectorBased();
+    const isTemplate = typeof img.isTemplate === "function" && !!img.isTemplate();
+    const hasSliceInfo = typeof img.hasSliceInformation === "function" && !!img.hasSliceInformation();
 
     let width = 0;
     let height = 0;
-    const cgImage = img.image();
+    const cgImage = bitmap(img);
     if (cgImage && !cgImage.isNull()) {
       ({ width, height } = cgImageSize(cgImage));
     }
 
     let uti: string | null = null;
-    if (img.isKindOfClass_(CUINamedData)) {
+    if (CUINamedData && img.isKindOfClass_(CUINamedData)) {
       const u = img.utiType();
       if (u) uti = u.toString() as string;
     }
@@ -143,7 +154,7 @@ export function image(
   if (index < 0 || index >= images.length) return null;
 
   const img = images[index];
-  const cgImage = img.image();
+  const cgImage = bitmap(img);
   if (!cgImage || cgImage.isNull()) return null;
 
   const scale = img.scale() as number;
@@ -226,7 +237,7 @@ export function rawImage(
   console.log("[Assets download] fallback to png");
 
   // Fallback: re-encode CGImage as PNG
-  const cgImage = img.image();
+  const cgImage = bitmap(img);
   if (!cgImage || cgImage.isNull()) return null;
 
   const UIImage = ObjC.classes.UIImage;
