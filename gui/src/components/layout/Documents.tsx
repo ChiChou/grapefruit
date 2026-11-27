@@ -9,6 +9,7 @@ import { ApkBrowserTab } from "../tabs/ApkBrowserTab";
 import { FilesTab } from "../tabs/FilesTab";
 import { ImagePreviewTab } from "../tabs/ImagePreviewTab";
 import { AudioPreviewTab } from "../tabs/AudioPreviewTab";
+import { NibPreviewTab } from "../tabs/NibPreviewTab";
 import { HexPreviewTab } from "../tabs/HexPreviewTab";
 import { TextEditorTab } from "../tabs/TextEditorTab";
 import { FruityPlistPreviewTab } from "../tabs/FruityPlistPreviewTab";
@@ -27,6 +28,7 @@ const components = {
     imagePreview: ImagePreviewTab,
     audioPreview: AudioPreviewTab,
     hexPreview: HexPreviewTab,
+    nibPreview: NibPreviewTab,
     textEditor: TextEditorTab,
     plistPreview: FruityPlistPreviewTab,
     sqliteEditor: SQLiteEditorTab,

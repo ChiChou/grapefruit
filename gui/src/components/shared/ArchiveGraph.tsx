@@ -18,14 +18,14 @@ export function ArchiveGraph({ archive, selected, select, semantic = false }: {
   select: (id: number) => void;
 }) {
   const [classes, setClasses] = useState(false);
-  const hasMetadata = useMemo(() => archive.nodes.some((node) => node.type.startsWith("Class ·")), [archive]);
+  const hasMetadata = useMemo(() => archive.nodes.some((node) => node.type.startsWith("Class /")), [archive]);
   const [state, setState] = useState(() => ({ archive, ids: semantic ? archive.nodes.slice(0, limit).map((node) => node.id) : expand(archive, [selected], selected, false) }));
   if (state.archive !== archive) setState({ archive, ids: expand(archive, [selected], selected, classes) });
   else if (!state.ids.includes(selected) && state.ids.length < limit && archive.nodes[selected]) {
     setState({ archive, ids: [...state.ids, selected] });
   }
-  const selectedClass = archive.nodes[selected]?.type.startsWith("Class ·") ? selected : -1;
-  const ids = useMemo(() => state.ids.filter((id) => id === selectedClass || classes || !archive.nodes[id]?.type.startsWith("Class ·")), [state.ids, selectedClass, archive, classes]);
+  const selectedClass = archive.nodes[selected]?.type.startsWith("Class /") ? selected : -1;
+  const ids = useMemo(() => state.ids.filter((id) => id === selectedClass || classes || !archive.nodes[id]?.type.startsWith("Class /")), [state.ids, selectedClass, archive, classes]);
   const [graph, setGraph] = useState<Graph>(empty);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");

@@ -4,6 +4,7 @@ export const limits = { objects: 10000, fields: 50000, depth: 32, issues: 100, t
 export type Field = { name: string; value: string; target?: number; invalid?: boolean; cycle?: boolean };
 export type Node = { id: number; type: string; summary: string; fields: Field[]; contents?: Field[]; incoming: number[] };
 export type Archive = { nodes: Node[]; roots: Field[]; issues: string[]; edges: number; cycles: number };
+export type Behavior = { id: number; kind: "class" | "predicate" | "expression"; type: string; name?: string; base?: string; source?: string };
 
 type Dict = { [key: string]: Value };
 const dict = (value: unknown): value is Dict => !!value && typeof value === "object" && !Array.isArray(value);
@@ -12,6 +13,32 @@ const uid = (value: unknown): value is { "CF$UID": Value } => dict(value) && Obj
 
 export function detects(value: unknown): boolean {
   return dict(value) && value.$archiver === "NSKeyedArchiver";
+}
+
+function text(archive: Archive, target?: number, value?: string) {
+  const node = target === undefined ? undefined : archive.nodes[target];
+  const raw = node?.fields.find((field) => field.name === "NS.bytes" || field.name === "NS.string")?.value ?? node?.summary ?? value;
+  if (!raw) return;
+  const quoted = raw.match(/^("(?:[^"\\]|\\.)*")(?: \(\d+ bytes(?:, preview)?\))?$/);
+  if (!quoted) return raw.startsWith("#") || raw === "Dictionary" ? undefined : raw;
+  try { return JSON.parse(quoted[1]) as string; } catch { return; }
+}
+
+export function behaviors(archive: Archive): Behavior[] {
+  return archive.nodes.flatMap((node): Behavior[] => {
+    if (node.type === "UIClassSwapper") {
+      const field = (name: string) => node.fields.find((item) => item.name === name);
+      const runtime = field("UIClassName"), base = field("UIOriginalClassName");
+      return [{ id: node.id, kind: "class", type: node.type, name: text(archive, runtime?.target, runtime?.value), base: text(archive, base?.target, base?.value) }];
+    }
+    const type = node.type.toLowerCase();
+    const format = node.fields.find((field) => /(?:^|\.)(?:predicate)?format$/i.test(field.name));
+    const source = format ? text(archive, format.target, format.value) : undefined;
+    const context = source ? { source } : {};
+    if (type.includes("predicate")) return [{ id: node.id, kind: "predicate", type: node.type, ...context }];
+    if (type.includes("expression")) return [{ id: node.id, kind: "expression", type: node.type, ...context }];
+    return [];
+  }).slice(0, limits.objects);
 }
 
 export function inspect(value: unknown): Archive {
@@ -30,9 +57,9 @@ export function inspect(value: unknown): Archive {
   };
   const label = (value: Value): string => {
     if (value === null) return "null";
-    if (Array.isArray(value)) return `Array · ${value.length} items`;
+    if (Array.isArray(value)) return `Array / ${value.length} items`;
     if (dict(value)) {
-      if (typeof value.$data === "string") return `Data · ${Math.max(0, Math.floor(value.$data.length * 3 / 4) - (value.$data.endsWith("==") ? 2 : value.$data.endsWith("=") ? 1 : 0))} bytes`;
+      if (typeof value.$data === "string") return `Data / ${Math.max(0, Math.floor(value.$data.length * 3 / 4) - (value.$data.endsWith("==") ? 2 : value.$data.endsWith("=") ? 1 : 0))} bytes`;
       if (typeof value.$date === "string") return clip(value.$date);
       if (typeof value.$integer === "string") return `${clip(value.$integer)} (integer exceeds JS precision)`;
       if (typeof value.$real === "string") return `${clip(value.$real)} (non-finite real)`;
@@ -70,7 +97,7 @@ export function inspect(value: unknown): Archive {
   const nodes = objects.map((object, id): Node => {
     const descriptor = dict(object) && object.$class !== undefined ? ref(object.$class) : undefined;
     const metadata = descriptor !== undefined ? objects[descriptor] : undefined;
-    const type = id === 0 && object === "$null" ? "null" : dict(metadata) && typeof metadata.$classname === "string" ? clip(metadata.$classname) : dict(object) && typeof object.$classname === "string" ? `Class · ${clip(object.$classname)}` : Array.isArray(object) ? "array" : object === null ? "null" : typeof object;
+    const type = id === 0 && object === "$null" ? "null" : dict(metadata) && typeof metadata.$classname === "string" ? clip(metadata.$classname) : dict(object) && typeof object.$classname === "string" ? `Class / ${clip(object.$classname)}` : Array.isArray(object) ? "array" : object === null ? "null" : typeof object;
     let summary = label(object);
     if (dict(object)) {
       if (typeof object["NS.string"] === "string") summary = clip(object["NS.string"]);

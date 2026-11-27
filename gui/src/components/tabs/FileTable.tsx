@@ -577,6 +577,7 @@ export function FileTable({
                                 <FileJson className="mr-2 h-4 w-4" />
                                 {t("plist_preview")}
                               </DropdownMenuItem>
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "nib")}>NIB Archive</DropdownMenuItem>}
                               {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>
                                 <FileJson className="mr-2 h-4 w-4" />Keyed Archive
                               </DropdownMenuItem>}

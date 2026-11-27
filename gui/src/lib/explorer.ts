@@ -81,6 +81,9 @@ export function typeFor(filename: string): string {
     case "plist":
       return "plist";
 
+    case "nib":
+      return "nib";
+
     case "mom":
     case "archive":
     case "archiver":

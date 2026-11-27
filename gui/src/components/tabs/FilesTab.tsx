@@ -203,6 +203,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         audio: "audioPreview",
         plist: "plistPreview",
         archive: "plistPreview",
+        nib: "nibPreview",
         xcprivacy: "xcprivacy",
         font: "fontPreview",
         car: "assetCatalog",
