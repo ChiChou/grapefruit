@@ -1,3 +1,4 @@
+import { useRepl } from "@/context/useRepl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -24,6 +25,9 @@ import { Documents } from "./Documents";
 
 function WorkspaceContent() {
   const { t } = useTranslation();
+  const { focusRequest, runRequest } = useRepl();
+  const lastFocus = useRef(focusRequest);
+  const lastRun = useRef(runRequest?.id);
   const { bundle, device, mode, pid, platform } = useSession();
   const { target, "*": route = "" } = useParams();
   const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target!)}`;
@@ -135,10 +139,15 @@ function WorkspaceContent() {
     return () => window.removeEventListener("keydown", keydown);
   }, []);
   useEffect(() => {
-    const reveal = () => setBottomPanelVisible(true);
-    window.addEventListener("repl:content-added", reveal);
-    return () => window.removeEventListener("repl:content-added", reveal);
-  }, []);
+    if (lastFocus.current === focusRequest) return;
+    lastFocus.current = focusRequest;
+    setBottomPanelVisible(true);
+  }, [focusRequest]);
+  useEffect(() => {
+    if (!runRequest || lastRun.current === runRequest.id) return;
+    lastRun.current = runRequest.id;
+    open({ id: "frida-console", component: "fridaConsole", title: "Console" });
+  }, [open, runRequest]);
   const reset = useCallback(() => {
     if (!dock) return;
     for (const panel of dock.panels) {

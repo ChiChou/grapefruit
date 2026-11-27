@@ -1,3 +1,4 @@
+import { useRepl } from "@/context/useRepl";
 import { useEffect, useState, useRef } from "react";
 import { t } from "i18next";
 import { useQuery } from "@tanstack/react-query";
@@ -5,7 +6,7 @@ import {
   FileText,
   Activity,
   Anchor,
-  Terminal,
+  Code2,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -19,11 +20,14 @@ import { HookResultsView } from "../shared/HookResultsView";
 import { CodeScratchPadTab } from "../tabs/CodeScratchPadTab";
 
 export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: { storageKey: string; collapsed: boolean; onExpand: () => void; onToggle: () => void }) {
+  const { focusRequest } = useRepl();
+  const lastFocus = useRef(focusRequest);
   const { fruity, droid, platform, status, socket, device, identifier } =
     useSession();
   const [activeTab, setActiveTab] = useState<string>(() => {
     try {
-      return localStorage.getItem(storageKey) || "logs";
+      const saved = localStorage.getItem(storageKey);
+      return saved === "repl" || saved === "console" ? "scratchpad" : saved || "logs";
     } catch {
       return "logs";
     }
@@ -107,17 +111,11 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
     localStorage.setItem(storageKey, activeTab);
   }, [activeTab, storageKey]);
 
-  // Listen for REPL content additions to auto-switch to REPL tab
   useEffect(() => {
-    const handleReplContentAdded = () => {
-      setActiveTab("repl");
-    };
-
-    window.addEventListener("repl:content-added", handleReplContentAdded);
-    return () => {
-      window.removeEventListener("repl:content-added", handleReplContentAdded);
-    };
-  }, []);
+    if (lastFocus.current === focusRequest) return;
+    lastFocus.current = focusRequest;
+    setActiveTab("scratchpad");
+  }, [focusRequest]);
 
   return (
     <Tabs
@@ -149,10 +147,10 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
           {t("agent_logs")}
         </TabsTrigger>
         <TabsTrigger
-          value="repl"
+          value="scratchpad"
           className="h-full flex-none rounded-none border-0 border-b-2 border-transparent px-3 text-xs font-normal shadow-none data-active:border-primary data-active:bg-transparent dark:data-active:bg-transparent dark:data-active:border-primary flex items-center gap-1.5"
         >
-          <Terminal className="h-3.5 w-3.5" />
+          <Code2 className="h-3.5 w-3.5" />
           {t("code_scratch_pad")}
         </TabsTrigger>
       </TabsList>
@@ -191,10 +189,10 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
         />
       </TabsContent>
       <TabsContent
-        value="repl"
+        value="scratchpad"
         className="flex-1 overflow-hidden mt-0"
         keepMounted
-        hidden={collapsed || activeTab !== "repl"}
+        hidden={collapsed || activeTab !== "scratchpad"}
       >
         <CodeScratchPadTab />
       </TabsContent>

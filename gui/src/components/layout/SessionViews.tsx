@@ -69,6 +69,7 @@ import { BookmarksTab } from "../tabs/BookmarksTab";
 import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
+import { FridaConsoleTab } from "../tabs/FridaConsoleTab";
 export const views = {
     dyldCache: DyldCacheTab,
     moduleGraph: ModuleGraphTab,
@@ -96,6 +97,7 @@ export const views = {
     memoryScan: MemoryScanTab,
     webview: FruityWebViewTab,
     jsc: FruityJSCTab,
+    fridaConsole: FridaConsoleTab,
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,

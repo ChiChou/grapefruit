@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { ReplContext } from "./useRepl";
 
 const STORAGE_KEY = "igf:repl:content";
@@ -9,6 +9,8 @@ export function ReplProvider({ children }: { children: React.ReactNode }) {
   );
   const [dirty, setDirty] = useState(false);
   const [focusRequest, setFocusRequest] = useState(0);
+  const [runRequest, setRunRequest] = useState<{ id: number; code: string }>();
+  const runId = useRef(0);
 
   const setContent = useCallback((value: string) => {
     setContentState(value);
@@ -34,8 +36,17 @@ export function ReplProvider({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new CustomEvent("repl:content-added"));
   }, []);
 
+  const run = useCallback((code: string) => {
+    if (!code.trim()) return;
+    setRunRequest({ id: ++runId.current, code });
+  }, []);
+
+  const consumeRun = useCallback((id: number) => {
+    setRunRequest((request) => request?.id === id ? undefined : request);
+  }, []);
+
   return (
-    <ReplContext.Provider value={{ content, setContent, appendCode, save, dirty, focusRequest }}>
+    <ReplContext.Provider value={{ content, setContent, appendCode, run, consumeRun, save, dirty, focusRequest, runRequest }}>
       {children}
     </ReplContext.Provider>
   );

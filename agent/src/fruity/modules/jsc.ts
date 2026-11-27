@@ -1,3 +1,4 @@
+import { inspector, type Bytes, type Completion, type Value as ConsoleValue, type Properties as ConsoleProperties } from "../../common/console.js";
 import ObjC from "frida-objc-bridge";
 import {
   NSObject,
@@ -214,3 +215,71 @@ export function run(handle: string, js: string) {
   if (val.isUndefined() && jsc.exception()) return jsc.exception().toString();
   return val.toString();
 }
+
+const inspectors = new Map<string, ObjC.Object>();
+
+function consoleFor(handle: string) {
+  const ctx = get(handle);
+  let helper = inspectors.get(handle);
+  if (!helper) {
+    helper = ctx.evaluateScript_(`(${inspector.toString()})()`);
+    if (!helper || helper.isUndefined()) throw new Error("Could not initialize JavaScript inspector");
+    helper.retain();
+    inspectors.set(handle, helper);
+    if (inspectors.size > 8) {
+      const oldest = inspectors.keys().next().value!;
+      inspectors.get(oldest)!.release(); inspectors.delete(oldest);
+    }
+  }
+  return { ctx, helper };
+}
+
+function invoke(helper: ObjC.Object, op: string, input: unknown, extra: unknown = "") {
+  const args = ObjC.classes.NSMutableArray.array();
+  args.addObject_(ObjC.classes.NSString.stringWithString_(op));
+  args.addObject_(input instanceof ObjC.Object ? input : ObjC.classes.NSString.stringWithString_(String(input)));
+  args.addObject_(ObjC.classes.NSString.stringWithString_(String(extra)));
+  const result = JSON.parse(helper.callWithArguments_(args).toString());
+  if (result.error) throw new Error(result.error);
+  return result;
+}
+
+export function evaluate(handle: string, code: string): { value: ConsoleValue; exception: boolean } {
+  if (typeof code !== "string" || code.length > 100000) throw new Error("Expression exceeds 100,000 characters");
+  const { ctx, helper } = consoleFor(handle);
+  const previous = ctx.exception();
+  ctx.setException_(NULL);
+  try {
+    const result = ctx.evaluateScript_(code);
+    const exception = ctx.exception();
+    ctx.setException_(NULL);
+    return { ...invoke(helper, "capture", exception ?? result), exception: !!exception };
+  } finally { ctx.setException_(previous ?? NULL); }
+}
+
+export function properties(handle: string, id: string, start = 0): ConsoleProperties {
+  return invoke(consoleFor(handle).helper, "properties", id, start);
+}
+export function valueText(handle: string, id: string): { text: string; encoding: "json" } {
+  return invoke(consoleFor(handle).helper, "text", id);
+}
+export function bytes(handle: string, id: string, start = 0): Bytes {
+  return invoke(consoleFor(handle).helper, "bytes", id, start);
+}
+export function getter(handle: string, id: string, key: string, symbol = false): { value: ConsoleValue } {
+  return invoke(consoleFor(handle).helper, "getter", id, JSON.stringify({ key, symbol }));
+}
+export function complete(handle: string, code: string): Completion {
+  if (typeof code !== "string" || code.length > 100000) throw new Error("Expression exceeds 100,000 characters");
+  return invoke(consoleFor(handle).helper, "complete", code);
+}
+export function clearValues(handle: string) {
+  const helper = inspectors.get(handle);
+  if (helper) { helper.release(); inspectors.delete(handle); }
+}
+
+
+Script.bindWeak(globalThis, () => {
+  for (const helper of inspectors.values()) helper.release();
+  inspectors.clear();
+});
