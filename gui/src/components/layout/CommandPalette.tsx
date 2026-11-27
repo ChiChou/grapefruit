@@ -122,7 +122,6 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           )}
 
           <CommandGroup heading="Workspace">
-            <CommandItem onSelect={() => { close(); control("threads"); }}><Cpu className="size-4" />{t("Threads")}</CommandItem>
             <CommandItem onSelect={() => { close(); control("hooks"); }}><Anchor className="size-4" />Active hooks</CommandItem>
             <CommandItem onSelect={() => { close(); control("device"); }}><Smartphone className="size-4" />{t("device_info")}</CommandItem>
             {platform === "fruity" && <CommandItem onSelect={() => { close(); control("location"); }}><MapPin className="size-4" />{t("simulated_location")}</CommandItem>}

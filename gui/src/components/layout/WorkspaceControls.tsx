@@ -2,8 +2,8 @@ import { useDock } from "@/context/DockContext";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Anchor, MapPin, Loader2, Trash2, Cpu, SquareTerminal } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { Anchor, MapPin, Loader2, Trash2, SquareTerminal } from "lucide-react";
 import { Status, useSession } from "@/context/SessionContext";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useHooks } from "@/lib/use-hooks";
@@ -11,29 +11,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { FruityGeolocationPanel, type Point } from "../panels/FruityGeolocationPanel";
 
-import { ThreadsPanel } from "../panels/ThreadsPanel";
-
 const trigger = "flex h-7 items-center gap-1.5 rounded px-2 text-xs text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring data-popup-open:bg-accent";
 
 export function WorkspaceControls() {
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
-  const { platform, fruity, droid, status, device, pid, socket } = useSession();
+  const { platform, fruity, droid, status } = useSession();
   const api = platform === "droid" ? droid : fruity;
   const [host, setHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHost(document.getElementById("workspace-controls")); }, []);
   const [point, setPoint] = useState<Point | null>(null);
   const [locationOpen, setLocationOpen] = useState(false);
-  const [threadsOpen, setThreadsOpen] = useState(false);
-  const [threadsMounted, setThreadsMounted] = useState(false);
-  useEffect(() => { if (threadsOpen) setThreadsMounted(true); }, [threadsOpen]);
-  const trace = useQuery({ queryKey: ["thread-trace", device, pid, socket?.id], queryFn: () => api!.threads.trace(), enabled: !!api && status === Status.Ready && threadsMounted, refetchInterval: (query) => query.state.error ? false : 1000, retry: false });
-  const oldAgent = !!trace.error?.message.includes("threads.trace not found");
   const [hooksOpen, setHooksOpen] = useState(false);
   useEffect(() => {
     const open = (event: Event) => {
       const name = (event as CustomEvent<string>).detail;
-      if (name === "threads") setThreadsOpen(true);
       if (name === "hooks") setHooksOpen(true);
       if (name === "location") setLocationOpen(true);
     };
@@ -76,10 +68,6 @@ export function WorkspaceControls() {
   });
   if (!host) return null;
   return createPortal(<>
-    <Popover open={threadsOpen} onOpenChange={setThreadsOpen}>
-      <PopoverTrigger className={trigger} aria-label={t("Threads")} title={t("Threads")}><Cpu className="size-3.5" />{t("Threads")}{trace.data?.active && <span className="size-1.5 rounded-full bg-emerald-500" />}</PopoverTrigger>
-      <PopoverContent keepMounted align="end" className="h-[min(620px,80vh)] w-[min(900px,94vw)] gap-0 overflow-hidden p-0"><PopoverTitle className="sr-only">{t("Threads")}</PopoverTitle>{trace.error && <div role="alert" className="flex shrink-0 items-center gap-2 border-b p-3 text-xs"><span className="min-w-0 flex-1 text-muted-foreground">{oldAgent ? t("threads_agent_outdated") : trace.error.message}</span>{oldAgent && <Button size="xs" variant="secondary" onClick={() => window.location.reload()}>{t("reload_workspace")}</Button>}</div>}{threadsMounted && <ThreadsPanel open={threadsOpen} available={!oldAgent} trace={trace.data} refresh={trace.refetch} />}</PopoverContent>
-    </Popover>
     <button type="button" className={trigger} aria-label="Frida Console" title="Open Frida Console" onClick={() => openSingletonPanel({ id: "frida-console", component: "fridaConsole", title: "Console" })}><SquareTerminal className="size-3.5" /><span>Console</span></button>
     {platform === "fruity" && <Popover open={locationOpen} onOpenChange={setLocationOpen}>
       <PopoverTrigger className={trigger} aria-label={t("simulated_location")} title={t("simulated_location")}><MapPin className={`size-3.5 ${point ? "text-emerald-500" : ""}`} /><span>{t("location")}</span>{point && <span className="size-1.5 rounded-full bg-emerald-500" />}</PopoverTrigger>

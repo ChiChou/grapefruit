@@ -8,7 +8,7 @@ export const titles: Record<string, string> = {
   moduleGraph: "Module dependencies",
 };
 
-export function control(name: "hooks" | "location" | "threads" | "device") {
+export function control(name: "hooks" | "location" | "device") {
   window.dispatchEvent(new CustomEvent("workspace:control", { detail: name }));
 }
 
