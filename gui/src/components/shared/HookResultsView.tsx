@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { useDock } from "@/context/DockContext";
 import { useLogStream } from "@/hooks/useLogStream";
 import { toTime } from "@/lib/format";
 
@@ -171,6 +172,10 @@ function HookRow({
   t: (key: string) => string;
 }) {
   const { message, timestamp } = entry;
+  const { openSingletonPanel } = useDock();
+  const family = message.extra?.family;
+  const source = message.extra?.source;
+  const canOpen = message.category === "expression" && (family === "predicate" || family === "expression") && typeof source === "string" && source.length > 0;
 
   return (
     <div
@@ -202,6 +207,7 @@ function HookRow({
         {message.symbol}
       </span>
       <SummaryPopover summary={formatSummary(message)} />
+      {canOpen && <Button variant="ghost" size="xs" aria-label="Open in Predicates" title="Open in Predicates" onClick={() => openSingletonPanel({ id: "expression_tab", component: "expression", title: "Predicates", params: { family, source, request: crypto.randomUUID() } })}><GitBranch />Open</Button>}
       <div className="shrink-0">
         <StackTracePopover bt={message.backtrace} t={t} />
       </div>

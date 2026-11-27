@@ -56,8 +56,13 @@ function creation(): Target[] {
         const state = this as State;
         if (state.expressionSkip) return;
         let result: string | undefined;
-        try { result = retval.isNull() ? "nil" : `${new ObjC.Object(retval).$className} ${retval}`; } catch { result = retval.toString(); }
-        send({ subject: "hook", category: "expression", symbol, dir: "leave", line: state.expressionFormat ?? result, backtrace: state.expressionStack, extra: { phase: "create", family: name.includes("Predicate") ? "predicate" : "expression", className: name, result } });
+        const family = name.includes("Predicate") ? "predicate" : "expression";
+        try {
+          const value = new ObjC.Object(retval);
+          result = retval.isNull() ? "nil" : `${value.$className} ${retval}`;
+          state.expressionFormat ??= family === "predicate" ? text(value.predicateFormat().handle) : clip(value.toString());
+        } catch { result = retval.toString(); }
+        send({ subject: "hook", category: "expression", symbol, dir: "leave", line: state.expressionFormat ?? result, backtrace: state.expressionStack, extra: { phase: "create", family, className: name, result, source: state.expressionFormat } });
       },
     })];
   });
@@ -89,14 +94,18 @@ function evaluation(): Definition[] {
         const state = this as State;
         state.expressionSkip = internal();
         if (state.expressionSkip) return;
-        try { state.expressionClass = new ObjC.Object(args[0]).$className; } catch { state.expressionClass = name; }
+        try {
+          const value = new ObjC.Object(args[0]);
+          state.expressionClass = value.$className;
+          state.expressionFormat = family === "predicate" ? text(value.predicateFormat().handle) : clip(value.toString());
+        } catch { state.expressionClass = name; }
         state.expressionStack = bt(this.context);
       },
       onLeave(retval) {
         const state = this as State;
         if (state.expressionSkip) return;
         const result = family === "predicate" ? String(retval.toInt32() !== 0) : (() => { try { return retval.isNull() ? "nil" : `${new ObjC.Object(retval).$className} ${retval}`; } catch { return retval.toString(); } })();
-        send({ subject: "hook", category: "expression", symbol, dir: "leave", line: `${state.expressionClass ?? name} → ${result}`, backtrace: state.expressionStack, extra: { phase: "evaluate", family, className: state.expressionClass ?? name, result } });
+        send({ subject: "hook", category: "expression", symbol, dir: "leave", line: `${state.expressionClass ?? name} evaluated to ${result}`, backtrace: state.expressionStack, extra: { phase: "evaluate", family, className: state.expressionClass ?? name, result, source: state.expressionFormat } });
       },
     })];
   }));

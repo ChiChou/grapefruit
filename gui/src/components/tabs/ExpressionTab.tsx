@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { GitBranch, Play, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ const caption = (value: string, max: number) =>
 
 type Spot = { node: Node; x: number; y: number };
 type Link = { from: Spot; to: Spot; edge: string };
+type Params = { family?: Family; source?: string; request?: string };
+type Job = { source: string; family: Family; detail: Detail };
 
 function initial(node: Node, depth = 0, result = new Set<number>()) {
   if (depth < 2 && node.children.length) result.add(node.id);
@@ -115,14 +117,35 @@ function ExpressionGraph({ root }: { root: Node }) {
   </div>;
 }
 
-export function ExpressionTab() {
+export function ExpressionTab({ params }: { params: Params }) {
   const { fruity, status } = useSession();
-  const [family, setFamily] = useState<Family>("predicate");
+  const firstFamily = params.family ?? "predicate";
+  const [family, setFamily] = useState<Family>(firstFamily);
   const [detail, setDetail] = useState<Detail>("standard");
-  const [source, setSource] = useState(examples.predicate);
-  const parse = useMutation<Tree, Error, void>({
-    mutationFn: () => fruity!.expression.parse(source, family, detail),
+  const [source, setSource] = useState(params.source ?? examples[firstFamily]);
+  const request = useRef<string | undefined>(undefined);
+  const rendered = useRef<string | undefined>(undefined);
+  const parse = useMutation<Tree, Error, Job>({
+    mutationFn: (job) => fruity!.expression.parse(job.source, job.family, job.detail),
   });
+  const parseRef = useRef(parse);
+  parseRef.current = parse;
+  useEffect(() => {
+    if (!params.request) return;
+    const nextFamily = params.family ?? "predicate";
+    const nextSource = params.source ?? examples[nextFamily];
+    if (request.current !== params.request) {
+      request.current = params.request;
+      setFamily(nextFamily);
+      setSource(nextSource);
+      parseRef.current.reset();
+    }
+    if (rendered.current !== params.request && nextSource && fruity && status === Status.Ready) {
+      rendered.current = params.request;
+      parseRef.current.mutate({ source: nextSource, family: nextFamily, detail });
+    }
+  }, [detail, params.family, params.request, params.source, fruity, status]);
+  const run = () => parse.mutate({ source, family, detail });
   const change = (next: Family) => {
     setFamily(next);
     setSource(examples[next]);
@@ -135,14 +158,14 @@ export function ExpressionTab() {
         <Button size="xs" variant={family === "expression" ? "secondary" : "ghost"} aria-pressed={family === "expression"} onClick={() => change("expression")}>NSExpression</Button>
       </div>
       <Input aria-label={family === "predicate" ? "NSPredicate format" : "NSExpression format"} placeholder={family === "predicate" ? "NSPredicate format" : "NSExpression format"} value={source} onChange={(event) => setSource(event.target.value)} onKeyDown={(event) => {
-        if (event.key === "Enter") parse.mutate();
+        if (event.key === "Enter") run();
       }} className="h-8 min-w-0 flex-1 font-mono text-xs" spellCheck={false} maxLength={4096} />
       <select aria-label="Graph detail" value={detail} onChange={(event) => setDetail(event.target.value as Detail)} className="h-8 rounded border bg-background px-2 text-xs">
         <option value="compact">Compact</option>
         <option value="standard">Standard</option>
         <option value="deep">Deep</option>
       </select>
-      <Button size="sm" disabled={!source.trim() || !fruity || status !== Status.Ready || parse.isPending} onClick={() => parse.mutate()}><Play />Parse</Button>
+      <Button size="sm" disabled={!source.trim() || !fruity || status !== Status.Ready || parse.isPending} onClick={run}><Play />Parse</Button>
     </div>
     {parse.error && <p role="alert" className="shrink-0 border-b px-3 py-2 text-xs text-destructive">{parse.error.message}</p>}
     <main className="relative min-h-0 flex-1">
