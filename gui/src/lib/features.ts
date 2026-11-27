@@ -89,7 +89,6 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
-    rf("dyld-cache", Layers, "dyld Shared Cache"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("extensions", Blocks, "Extensions"),
     rf("il2cpp", SiUnity, "IL2CPP"),
@@ -101,7 +100,6 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
     rf("modules", Package, "modules"),
-    rf("dyld-cache", Layers, "dyld Shared Cache"),
     rf("il2cpp", SiUnity, "IL2CPP"),
     rf("flutter", SiFlutter, "Flutter"),
     rf("react-native", SiReact, "React Native"),
@@ -131,6 +129,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
 
 const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
   "fruity:app": [
+    pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {
       path: "~",
@@ -194,6 +193,7 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
     pf("crypto_tab", "crypto", Lock, "crypto_monitor", "home_crypto_desc"),
   ],
   "fruity:daemon": [
+    pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {
       path: "/",

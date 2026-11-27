@@ -10,7 +10,6 @@ import { useDock } from "@/context/DockContext";
 import { useList } from "@/lib/use-list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ModulesPanel } from "../panels/ModulesPanel";
-import { DyldCachePanel } from "../panels/DyldCachePanel";
 import { FruityClassesPanel } from "../panels/FruityClassesPanel";
 import { DroidClassesPanel } from "../panels/DroidClassesPanel";
 import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
@@ -23,7 +22,7 @@ import { FlutterPanel } from "../panels/FlutterPanel";
 import { ReactNativePanel } from "../panels/ReactNativePanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
-const runtime = new Set(["classes", "modules", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memoryScan", "memory"]);
+const runtime = new Set(["classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memoryScan", "memory"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
 const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "uiDump", "timeline"]);
 export const groupFor = (tool: string) => runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : instruments.has(tool) ? "instrumentation" : "target";
@@ -85,7 +84,6 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
   const panels: Record<string, React.ReactNode> = {
     inspect: <InspectPanel document={document} />,
     hooks: <HooksPanel />,
-    "dyld-cache": <DyldCachePanel />,
     flutter: <RuntimeGate runtime="flutter"><FlutterPanel /></RuntimeGate>,
     "react-native": <RuntimeGate runtime="reactNative"><ReactNativePanel /></RuntimeGate>,
     files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,

@@ -11,8 +11,6 @@ function api() {
     cache: new NativeFunction(at('dyld_process_snapshot_get_shared_cache'), 'pointer', ['pointer']),
     base: new NativeFunction(at('dyld_shared_cache_get_base_address'), 'uint64', ['pointer']),
     size: new NativeFunction(at('dyld_shared_cache_get_mapped_size'), 'uint64', ['pointer']),
-    uuid: new NativeFunction(at('dyld_shared_cache_copy_uuid'), 'void', ['pointer', 'pointer']),
-    files: new NativeFunction(at('dyld_shared_cache_for_each_file'), 'void', ['pointer', 'pointer']),
     images: new NativeFunction(at('dyld_shared_cache_for_each_image'), 'void', ['pointer', 'pointer']),
     name: new NativeFunction(at('dyld_image_get_installname'), 'pointer', ['pointer']),
     segments: new NativeFunction(at('dyld_image_for_each_segment_info'), 'bool', ['pointer', 'pointer']),
@@ -45,21 +43,19 @@ const text = (p: NativePointer) => {
 export function capture() {
   return withCache((native, cache) => {
     const base = ptr(native.base(cache).toString()), size = number(native.size(cache));
-    const uuid = Memory.alloc(16); native.uuid(cache, uuid);
     const loaded = new Map(Process.enumerateModules().map((m) => [m.path, m]));
-    const images: { path: string; loaded: boolean; address?: string }[] = [], files: string[] = [], issues: string[] = [];
+    const images: { path: string; loaded: boolean; address?: string; size?: number }[] = [], issues: string[] = [];
     let partial = false, total = 0;
     const deadline = Date.now() + 1000;
-    native.files(cache, new ObjC.Block({ retType: 'void', argTypes: ['pointer'], implementation(path: NativePointer) { try { if (files.length < 128) files.push(text(path)); else partial = true; } catch (error) { issues.push(String(error)); } } }));
     native.images(cache, new ObjC.Block({ retType: 'void', argTypes: ['pointer'], implementation(image: NativePointer) {
       total++;
       if (images.length >= 15000 || Date.now() > deadline) { partial = true; return; }
-      try { const path = text(native.name(image)); if (!path) return; const mod = loaded.get(path); images.push({ path, loaded: !!mod, address: mod?.base.toString() }); }
+      try { const path = text(native.name(image)); if (!path) return; const mod = loaded.get(path); images.push({ path, loaded: !!mod, address: mod?.base.toString(), size: mod?.size }); }
       catch (error) { if (issues.length < 10) issues.push(String(error)); partial = true; }
     } }));
     const ranges = Process.enumerateRanges({ protection: '---', coalesce: false }).filter((r) => r.base.compare(base.add(size)) < 0 && r.base.add(r.size).compare(base) > 0);
     const mappings = ranges.slice(0, 4096).map((r) => { const start = r.base.compare(base) < 0 ? base : r.base, end = r.base.add(r.size).compare(base.add(size)) > 0 ? base.add(size) : r.base.add(r.size); return { address: start.toString(), size: Number(end.sub(start).toString()), protection: r.protection, file: r.file?.path }; });
-    return { capturedAt: Date.now(), uuid: Array.from(new Uint8Array(uuid.readByteArray(16)!)).map((b) => b.toString(16).padStart(2, '0')).join(''), base: base.toString(), size, files, images, total, mappings, partial: partial || ranges.length > 4096, issues };
+    return { capturedAt: Date.now(), base: base.toString(), size, images, total, mappings, partial: partial || ranges.length > 4096, issues };
   });
 }
 
@@ -80,7 +76,16 @@ export function inspect(path: string) {
       } catch (error) { if (issues.length < 10) issues.push(String(error)); }
     } }));
     if (!found) throw new Error('Image is no longer present in the cache');
-    return { path, capturedAt: Date.now(), segments, partial, issues };
+    const mod = Process.enumerateModules().find((item) => item.path === path);
+    const all = mod?.enumerateSections() ?? [];
+    const sections = all.slice(0, 4096).map((section) => {
+      const start = BigInt(section.address.toString()), end = start + BigInt(section.size);
+      const segment = segments.find((item) => start >= BigInt(item.address) && end <= BigInt(item.address) + BigInt(item.size));
+      return { name: section.name, segment: segment?.name, address: section.address.toString(), size: section.size, protection: Process.findRangeByAddress(section.address)?.protection ?? segment?.protection ?? '---' };
+    });
+    partial ||= all.length > sections.length;
+    if (!mod) issues.push('Section metadata is unavailable because the image is no longer loaded');
+    return { path, capturedAt: Date.now(), segments, sections, partial, issues };
   });
 }
 
