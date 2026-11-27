@@ -10,7 +10,7 @@ import * as http from "./hooks/http/common.js";
 
 const registry = catalog([
   ...hookGroup.templates,
-  { id: "privacy", children: privacy.entries },
+  { id: "privacy", children: privacy.entries, capture: true },
   { id: "crypto", entry: crypto, capture: true },
   { id: "http", entry: http, capture: true },
   { id: "flutter", entry: flutter, capture: true },

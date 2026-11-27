@@ -1914,3 +1914,22 @@ test("shared cache overview loads on document creation without opening Modules",
   expect(calls).not.toContain("dyld.symbols");
   expect(calls).not.toContain("memory.dump");
 });
+
+for (const platform of ["fruity", "droid"]) test(`${platform} privacy monitor shares capture state with Hooks`, async ({ page }) => {
+  if (platform === "droid") await page.goto(base.replace("fruity", "droid"));
+  await tool(page, "Privacy API Monitor");
+  const doc = page.getByTestId("documents");
+  await expect(doc.getByText("Capture stopped", { exact: true })).toBeVisible();
+  await doc.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(doc.getByText("2 access probes active", { exact: true })).toBeVisible();
+  await tool(page, "Hook Templates");
+  const panel = page.getByRole("complementary", { name: "Hook Templates", exact: true });
+  await panel.getByRole("button", { name: "Expand Privacy APIs", exact: true }).click();
+  await panel.getByRole("checkbox", { name: "Camera", exact: true }).click();
+  await panel.getByRole("button", { name: "Apply", exact: true }).click();
+  await tab(page, "Privacy API Monitor").click();
+  await expect(doc.getByText("Partially active (1 of 2)", { exact: true })).toBeVisible();
+  await doc.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(doc.getByText("Capture stopped", { exact: true })).toBeVisible();
+  await expect(panel.getByRole("checkbox", { name: "Privacy APIs", exact: true })).not.toBeChecked();
+});

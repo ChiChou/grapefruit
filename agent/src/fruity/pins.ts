@@ -12,7 +12,7 @@ import * as native from "@/common/hooks/native.js";
 
 const registry = catalog([
   ...hookGroup.templates,
-  { id: "privacy", children: privacy.entries },
+  { id: "privacy", children: privacy.entries, capture: true },
   { id: "crypto", entry: crypto, capture: true },
   { id: "nsurl", entry: nsurl, capture: true },
   { id: "flutter", entry: flutter, capture: true },
