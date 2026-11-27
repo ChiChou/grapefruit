@@ -39,7 +39,6 @@ function HierarchyGraph({ params }: ViewProps<{ className?: string }>) {
       <Input aria-label="Class hierarchy filter" placeholder="Class or package name" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-7 max-w-xs text-xs" />
       <Button size="xs" variant="ghost" type="submit" disabled={query.isFetching}><RefreshCw className={query.isFetching ? 'animate-spin' : ''} />Load hierarchy</Button>
       <label className="flex items-center gap-2 text-xs"><Checkbox checked={contracts} onCheckedChange={(value) => setContracts(!!value)} />Protocols / interfaces</label>
-      {query.data && <time className="text-xs text-muted-foreground">{new Date(query.data.capturedAt).toLocaleTimeString()}</time>}
     </form>
     {query.error && <p role="alert" className="p-3 text-xs text-destructive">{query.error.message}</p>}
     {query.data?.partial && <p role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">Partial capture. Narrow the class filter to inspect more matches.</p>}

@@ -1,4 +1,5 @@
 import ObjC from "frida-objc-bridge";
+import { tree, type ClassTree } from "../../common/class-tree.js";
 import {
   copyIvars,
   copyProperties,
@@ -60,12 +61,8 @@ export function list(scope: string): string[] {
   return all;
 }
 
-export function inheritance(): Record<string, string | null> {
-  const result: Record<string, string | null> = {};
-  for (const [name, clazz] of Object.entries(ObjC.classes)) {
-    result[name] = clazz.$superClass?.$className ?? null;
-  }
-  return result;
+export function inheritance(): ClassTree {
+  return tree(Object.keys(ObjC.classes), (name) => ObjC.classes[name].$superClass?.$className ?? null);
 }
 
 export function inspect(name: string): ClassDetail {

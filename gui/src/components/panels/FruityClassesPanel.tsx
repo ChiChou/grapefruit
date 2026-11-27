@@ -2,7 +2,7 @@ import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Search, FileCode } from "lucide-react";
+import { Search, FileCode, GitBranch } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Input } from "@/components/ui/input";
@@ -60,7 +60,7 @@ export function FruityClassesPanel() {
         <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
         {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
       </div>
-      <div className="shrink-0 border-b px-2 py-1"><Button size="xs" variant="ghost" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class hierarchy", params: { className: search } })}>Class hierarchy</Button></div>
+      <Button variant="ghost" size="sm" className="shrink-0 justify-start rounded-none border-b" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class tree", params: {} })}><GitBranch className="size-3.5" />Class tree</Button>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
           <div className="px-3 py-1.5 space-y-2">
