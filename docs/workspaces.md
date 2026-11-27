@@ -48,13 +48,10 @@ payload. Generate previews the result; Send dispatches it to the target. Generat
 runs in a worker with a two-second timeout, and drafts and request history remain
 with their document.
 
-Location, Hooks, and Threads are session controls in the header. Location accepts
-coordinates, place search, map clicks, and marker dragging. Hooks manages built-in
-pins and user hooks. Threads provides stack snapshots and bounded Stalker call
-summaries for a selected thread. Traces run for 1–30 seconds, stop automatically,
-and retain at most 4,096 targets / 1,000,000 calls. Explicit Stop and JSON export are
-available; the active trace indicator remains visible while switching documents. Stalker results
-are aggregate call counts, not an ordered instruction trace.
+Location and Hooks are session controls in the header. Location accepts coordinates,
+place search, map clicks, and marker dragging. Hooks manages built-in pins and user
+hooks. Thread inspection, Stalker capture, and trace analysis have been removed from
+the product and agent.
 
 Keyboard navigation supports arrows, Home/End, Page Up/Down, Enter to open, and
 Space to select table rows. Trees use Left/Right to collapse/expand. Use Ctrl/⌘ F or
@@ -214,13 +211,6 @@ The browser suite uses installed Google Chrome and starts a Vite server on port
 5174 when needed. It exercises the shared frame, target switching, Home, runtime gating, plist
 collections, native/DEX/Hermes engines, saved state, and session-to-file transfers.
 Set `FLUTTER_FIXTURE` to a Dart AOT sample to include the Flutter engine check.
-
-Agent trace limits and lifecycle tests: `node --test agent/tests/threads.test.ts`.
-
-Live stack retrieval passed on an arm64 iPhone with iOS 16.7.16 and Frida 17.17.0.
-Starting Stalker terminated the test fixture on that device; this remains an
-unresolved runtime validation failure. The browser tests use a mock trace service
-and do not establish Stalker compatibility on a device.
 
 Runtime inspection after launch passed on the same iPhone: 38 React Native modules
 and a Flutter engine with 18 live channels. HTTP range checks passed on a temporary

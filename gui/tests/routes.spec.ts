@@ -11,7 +11,6 @@ let calls: string[];
 let modules: { name: string; path: string; base: string; size: number }[];
 let requests: { key: string; args: unknown[] }[];
 let processId: number;
-let oldAgent: boolean;
 let branchDelay = 0;
 let branchError = false;
 let il2cppError = false;
@@ -37,7 +36,7 @@ test.beforeEach(async ({ page }) => {
   let rnRecording = false;
   delays = {};
   archiveXml = archiveFixture;
-  sessions = []; calls = []; requests = []; processId = 42; oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
+  sessions = []; calls = []; requests = []; processId = 42; branchDelay = 0; branchError = false; il2cppError = false;
   modules = [{ name: "Fixture", path: "/app/Fixture", base: "0x1000", size: 4096 }];
   let secret = Buffer.from(Array.from({ length: 256 }, (_, i) => i));
   let preference = Buffer.from([0, 1, 2, 3]);
@@ -48,7 +47,6 @@ test.beforeEach(async ({ page }) => {
     ...["nsurl", "flutter"].map((id) => ({ id, capture: true, entry: { start: () => { active.add(id); }, stop: () => { active.delete(id); }, status: () => active.has(id), available: () => true } })),
   ]);
   const custom = new Map<string, { type: string; module: string | null; name: string; active: boolean; sig: unknown }>();
-  let trace: Record<string, unknown> | null = null;
   const http = createServer();
   io = new Server(http, { transports: ["polling"], pingInterval: 5000 });
   io.of("/session").on("connection", (socket) => {
@@ -81,7 +79,6 @@ test.beforeEach(async ({ page }) => {
       if (key === "native.enable") { custom.get(args[1])!.active = args[2]; ack(null, true); return; }
       if (key === "native.unhook") { custom.delete(args[1]); ack(null, true); return; }
       if (key === "hook.userHooks") { ack(null, [...custom.values()]); return; }
-      if (key === "threads.trace" && oldAgent) { ack("RPC method threads.trace failed: threads.trace not found"); return; }
       if (key === "pins.branch") { setTimeout(() => { if (branchError) ack("Discovery failed"); else ack(null, catalogFixture.branch(args[0])); }, branchDelay); return; }
       if (key === "pins.apply") { ack(null, catalogFixture.apply(args[0])); return; }
       if (key === "pins.enable") { ack(null, catalogFixture.enable(args[0], args[1])); return; }
@@ -152,11 +149,6 @@ test.beforeEach(async ({ page }) => {
         key === "pins.active" ? active.has(args[0]) :
         key === "pins.start" ? active.add(args[0]) && true :
         key === "pins.stop" ? active.delete(args[0]) :
-        key === "threads.list" ? [{ id: 7, name: "worker", state: "running", pc: "0x1000", symbol: "worker_loop", moduleName: "Fixture" }] :
-        key === "threads.stack" ? [{ address: "0x1000", name: "worker_loop", module: "Fixture" }] :
-        key === "threads.start" ? (trace = { id: 1, threadId: 7, active: true, startedAt: Date.now(), stoppedAt: null, duration: args[1], reason: "running", total: 3, truncated: false, calls: [{ address: "0x1000", name: "worker_loop", module: "Fixture", count: 3 }] }) :
-        key === "threads.stop" ? (trace = { ...trace, active: false, reason: "stopped", stoppedAt: Date.now() }) :
-        key === "threads.trace" ? trace :
         key === "rn.arch" ? { legacy: false, bridgeless: true } :
         key === "rn.list" ? [{ handle: "0x1234", arch: rnArch, className: "RCTInstance" }] :
         key === "rn.inspect" ? { bundle: "file:///app/main.jsbundle", engine: "hermes", issues: [], modules: [{ name: "FixtureStorage", className: "FixtureStorage", initialized: true }, { name: "Networking", className: "RCTNetworking", initialized: false }] } :
@@ -442,26 +434,30 @@ test("capture events continue away from their route and global controls stay acc
 });
 
 
-test("Threads popover inspects stacks and manages a trace across route changes", async ({ page }) => {
-
-  await page.getByRole("button", { name: "Threads", exact: true }).click();
-  const threads = page.getByRole("dialog", { name: "Threads", exact: true });
-  await threads.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
-  await threads.getByRole("button", { name: "Stack", exact: true }).click();
-  await expect(threads.getByText("0 · worker_loop", { exact: true })).toBeVisible();
-  await threads.getByRole("button", { name: "Stalker", exact: true }).click();
-  await expect(threads.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+test("Threads and Stalker are not exposed in the GUI", async ({ page }) => {
+  await expect(page.getByRole("button", { name: "Threads", exact: true }))
+    .toHaveCount(0);
   await tool(page, "Modules");
-  await page.getByRole("button", { name: "Threads", exact: true }).click();
-  await expect(threads.getByRole("tab", { name: "Calls", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(threads.getByText("TID 7 · 3 Calls · Tracing", { exact: true })).toBeVisible();
-  await threads.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(threads.getByText("TID 7 · 3 Calls · Stopped", { exact: true })).toBeVisible();
-  const download = page.waitForEvent("download");
-  await threads.getByRole("button", { name: "Export", exact: true }).click();
-  expect((await download).suggestedFilename()).toBe("thread-7-trace.json");
-  expect(sessions).toHaveLength(1);
+  await page.getByRole("button", { name: "Actions: Fixture", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "Exports", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Trace next call: entry", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "0x1000", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Trace next call", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Trace analysis", exact: true }),
+  ).toHaveCount(0);
+  expect(calls).not.toContain("threads.trace");
+  expect(calls).not.toContain("threads.start");
+  expect(calls).not.toContain("threads.arm");
+  expect(calls).not.toContain("threads.stop");
+  expect(calls).not.toContain("threads.code");
+  expect(calls).not.toContain("threads.list");
+  expect(calls).not.toContain("threads.stack");
 });
 
 test("React Native inspects native modules, exports a snapshot and retains selection", async ({ page }, info) => {
@@ -769,24 +765,6 @@ test("UserDefaults edits numbers and strings inline without losing focus or larg
   await expect(greeting.locator("pre")).toHaveText("updated");
 });
 
-
-test("Threads handles an incompatible agent without repeated trace errors", async ({ page }) => {
-  oldAgent = true;
-  await page.getByRole("button", { name: "Threads", exact: true }).click();
-  const popup = page.getByRole("dialog", { name: "Threads", exact: true });
-  await expect(popup.getByRole("alert")).toContainText("Update the backend and agent");
-  await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
-  await expect(popup.getByRole("button", { name: "Stalker", exact: true })).toBeDisabled();
-  await expect(popup.getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
-  await page.waitForTimeout(1200);
-  expect(calls.filter((call) => call === "threads.trace")).toHaveLength(1);
-  oldAgent = false; branchDelay = 0; branchError = false; il2cppError = false;
-  await popup.getByRole("button", { name: "Reload workspace", exact: true }).click();
-  await page.getByRole("button", { name: "Threads", exact: true }).click();
-  await popup.getByRole("button", { name: /7 worker.*worker_loop/ }).click();
-  await expect(popup.getByRole("alert")).toHaveCount(0);
-  await expect(popup.getByRole("button", { name: "Stalker", exact: true })).toBeEnabled();
-});
 
 for (const platform of ["fruity", "droid"]) test(`${platform} hook tree controls groups and the popover contains only active leaves`, async ({ page }, info) => {
   if (platform === "droid") await page.goto(base.replace("fruity", "droid"));
@@ -1109,7 +1087,7 @@ test("reset restores a single pinned Home group and persists the default workspa
 });
 
 test("command palette reaches global popovers without adding documents", async ({ page }) => {
-  for (const label of ["Device Info", "Threads", "Active hooks"]) {
+  for (const label of ["Device Info", "Active hooks"]) {
     await page.getByRole("button", { name: "Command Palette", exact: true }).click();
     await page.getByRole("dialog").getByRole("combobox").fill(label);
     await page.getByRole("option", { name: label, exact: true }).click();
