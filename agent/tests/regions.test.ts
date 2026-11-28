@@ -12,10 +12,11 @@ test("region enumeration returns bounded metadata without inspecting heap or rea
       },
       enumerateMallocRanges: () => assert.fail("Must not enumerate heap allocations"),
     },
-    ModuleMap: class { findName() { return "fixture"; } },
+    ModuleMap: class { findName() { return "fixture"; } findPath() { return "/fixture"; } },
   });
   const value = regions();
   assert.equal(value.items.length, 2);
+  assert.equal(value.items[1].modulePath, "/fixture");
   assert.equal(value.items[1].base, "0x1000");
   assert.equal(value.items[1].file?.offset, 4096);
   assert.ok(value.capturedAt >= value.startedAt);

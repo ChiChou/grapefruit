@@ -209,7 +209,7 @@ export function inject(
   });
 }
 
-perform(() => {
+if (Java.available) perform(() => {
   hookBundleLoader();
 });
 

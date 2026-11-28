@@ -9,13 +9,15 @@ import {
 // export { readByteArray as readJavaByteArray, byteArrayToBuffer };
 
 export class Registry {
-  private map: Java.Wrapper;
+  private value: Java.Wrapper | null = null;
 
-  constructor() {
+  private get map(): Java.Wrapper {
+    if (this.value) return this.value;
     const WeakHashMap = Java.use("java.util.WeakHashMap");
     const Collections = Java.use("java.util.Collections");
 
-    this.map = Collections.synchronizedMap(WeakHashMap.$new());
+    this.value = Collections.synchronizedMap(WeakHashMap.$new());
+    return this.value!;
   }
 
   public set(obj: Java.Wrapper, value: Java.Wrapper): void {

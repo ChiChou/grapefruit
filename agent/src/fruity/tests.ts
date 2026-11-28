@@ -297,9 +297,10 @@ async function testClassdump() {
   await test("classdump.inheritance returns superclass mapping", async () => {
     const map = classdump.inheritance();
     assertType(map, "object", "inheritance");
-    const keys = Object.keys(map);
+    const keys = map.names;
     assertNonEmpty(keys, "inheritance keys");
-    assert(map["NSObject"] === null, "NSObject superclass should be null");
+    assert(map.parents.length === keys.length, "one parent index per class");
+    assert(map.parents[keys.indexOf("NSObject")] === -1, "NSObject superclass should be absent");
     console.log(`    ${keys.length} classes in inheritance map`);
   });
 }
@@ -338,11 +339,13 @@ async function testFs() {
     const result = fs.ls(home);
     assertKeys(
       result as unknown as Record<string, unknown>,
-      ["cwd", "writable", "list"],
+      ["cwd", "writable", "context", "list"],
       "ls result",
     );
     assertType(result.cwd, "string", "cwd");
     assertType(result.writable, "boolean", "writable");
+    assertKeys(result.context as unknown as Record<string, unknown>, ["path", "permissions"], "folder context");
+    assertKeys(result.context.permissions as unknown as Record<string, unknown>, ["read", "write", "execute", "mode"], "folder permissions");
     assertArray(result.list, "list");
     assert(result.cwd.startsWith("/"), "cwd should be absolute path");
     console.log(`    cwd=${result.cwd} writable=${result.writable}`);

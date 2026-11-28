@@ -48,6 +48,8 @@ export interface JavaFile extends Java.Wrapper {
   exists(): boolean;
   isDirectory(): boolean;
   isFile(): boolean;
+  canExecute(): boolean;
+  canRead(): boolean;
   canWrite(): boolean;
   delete(): boolean;
   mkdirs(): boolean;

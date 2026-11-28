@@ -235,11 +235,13 @@ async function testFs() {
     const result = await fs.ls(home);
     assertKeys(
       result as unknown as Record<string, unknown>,
-      ["cwd", "writable", "list"],
+      ["cwd", "writable", "context", "list"],
       "ls result",
     );
     assertType(result.cwd, "string", "cwd");
     assertType(result.writable, "boolean", "writable");
+    assertKeys(result.context as unknown as Record<string, unknown>, ["path", "permissions"], "folder context");
+    assertKeys(result.context.permissions as unknown as Record<string, unknown>, ["read", "write", "execute", "mode"], "folder permissions");
     assertArray(result.list, "list");
     assert(result.cwd.startsWith("/"), "cwd should be absolute path");
     console.log(`    cwd=${result.cwd} writable=${result.writable}`);
