@@ -121,7 +121,7 @@ export function FruityClassesPanel() {
       </div>
       <Button
         variant="ghost"
-        className="h-10 w-full shrink-0 justify-start rounded-none border-t px-3"
+        className="h-10 w-full shrink-0 justify-center rounded-none border-t px-3"
         onClick={() => openFilePanel({
           id: "classHierarchy",
           component: "classHierarchy",
