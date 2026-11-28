@@ -123,6 +123,7 @@
   "empty_directory": "空目录",
   "show_hidden_files": "隐藏文件",
   "go_up": "上一级",
+  "path_outside_finder_root": "路径超出当前文件浏览范围",
   "new_folder": "新建文件夹",
   "folder_name": "文件夹名称",
   "create": "创建",

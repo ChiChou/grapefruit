@@ -24,6 +24,7 @@ import { useDock } from "@/context/DockContext";
 import { useFruityMutation, useDroidMutation } from "@/lib/queries";
 import { DirectoryTree } from "./DirectoryTree";
 import { FileTable } from "./FileTable";
+import { FinderAddressBar } from "./FinderAddressBar";
 import { FILE_DRAG, type FileDrag, type FilesTabParams, type UploadFile } from "@/lib/explorer.ts";
 
 export type { FilesTabParams };
@@ -67,6 +68,22 @@ function readAllEntries(
     }
     readBatch();
   });
+}
+
+function clean(path: string) {
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  return `/${parts.join("/")}`;
+}
+
+function inside(path: string, root: string) {
+  const target = clean(path);
+  const boundary = clean(root);
+  return boundary === "/" || target === boundary || target.startsWith(`${boundary}/`);
 }
 
 export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
@@ -163,12 +180,16 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
 
   const directoryRequest = useRef(0);
   const handleDirectorySelect = useCallback(
-    (path: string) => {
+    (path: string, boundary = roots?.[activeTab]) => {
+      if (boundary && !inside(path, boundary)) {
+        toast.error(t("path_outside_finder_root"));
+        return Promise.resolve(false);
+      }
       const request = ++directoryRequest.current;
       setIsLoading(true);
-      loadDirectory(path)
+      return loadDirectory(clean(path))
         .then(({ context, list }) => {
-          if (request !== directoryRequest.current) return;
+          if (request !== directoryRequest.current) return false;
           const data = [...list].sort((a, b) => {
             if (a.dir !== b.dir) return a.dir ? -1 : 1;
             return a.name.localeCompare(b.name);
@@ -176,13 +197,15 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           setFullCwd(context.path);
           setCwdWritable(context.permissions.write);
           setItems(data);
+          return true;
         })
         .catch(() => {
           if (request === directoryRequest.current) setItems([]);
+          return false;
         })
         .finally(() => { if (request === directoryRequest.current) setIsLoading(false); });
     },
-    [loadDirectory],
+    [activeTab, loadDirectory, roots, t],
   );
 
   const handleDownload = useCallback(
@@ -471,7 +494,9 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   useEffect(() => {
     if (!apiReady || !roots || restoredRef.current || params?.path?.startsWith("/")) return;
     restoredRef.current = true;
-    handleDirectorySelect(initialSavedCwd || (activeTab === "bundle" ? roots.bundle : roots.home));
+    const root = activeTab === "bundle" ? roots.bundle : roots.home;
+    const path = initialSavedCwd && inside(initialSavedCwd, root) ? initialSavedCwd : root;
+    handleDirectorySelect(path, root);
   }, [apiReady, roots, activeTab, handleDirectorySelect, initialSavedCwd, params?.path]);
 
   const handledParamsRef = useRef<string | null>(null);
@@ -481,9 +506,13 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     if (handledParamsRef.current === key) return;
     handledParamsRef.current = key;
     restoredRef.current = true;
-    setActiveTab(params.path === roots.bundle || params.path.startsWith(roots.bundle + "/") ? "bundle" : "home");
+    const inBundle = inside(params.path, roots.bundle);
+    const inHome = inside(params.path, roots.home);
+    const tab = inBundle ? "bundle" : "home";
+    const root = tab === "bundle" ? roots.bundle : roots.home;
+    setActiveTab(tab);
     if (params.reveal?.startsWith(".")) setShowHidden(true);
-    handleDirectorySelect(params.path);
+    handleDirectorySelect(inBundle || inHome ? params.path : root, root);
   }, [apiReady, roots, params?.path, params?.request, params?.reveal, handleDirectorySelect]);
 
   // Persist files state to localStorage
@@ -502,7 +531,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   const isReadOnly = !cwdWritable;
   const activeRoot = roots?.[activeTab] ?? null;
   const canGoUp = !!fullCwd && !!activeRoot && fullCwd !== activeRoot && fullCwd.startsWith(`${activeRoot}/`);
-  const goUp = () => { if (canGoUp && fullCwd) handleDirectorySelect(fullCwd.slice(0, fullCwd.lastIndexOf("/"))); };
+  const goUp = () => { if (canGoUp && fullCwd) void handleDirectorySelect(fullCwd.slice(0, fullCwd.lastIndexOf("/"))); };
   const visibleItems = showHidden
     ? items
     : items.filter((item) => !item.name.startsWith("."));
@@ -521,8 +550,12 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           <Tabs
             value={activeTab}
             onValueChange={(v) => {
-              setActiveTab(v as "bundle" | "home");
-              if (roots) handleDirectorySelect(v === "bundle" ? roots.bundle : roots.home);
+              const tab = v as "bundle" | "home";
+              setActiveTab(tab);
+              if (roots) {
+                const root = tab === "bundle" ? roots.bundle : roots.home;
+                handleDirectorySelect(root, root);
+              }
             }}
             className="h-full flex flex-col gap-0"
           >
@@ -576,6 +609,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         {params.tree !== false && <ResizableHandle withHandle />}
         <ResizablePanel defaultSize={params.tree === false ? "100%" : "85%"}>
           <div
+            data-finder
             className="h-full relative flex flex-col"
             onDragOver={(e) => {
               e.preventDefault();
@@ -593,13 +627,22 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
             )}
             <div className="flex-1 min-h-0">
               <FileTable
-                controls={<>{canGoUp && <Button variant="ghost" size="icon-sm" onClick={goUp} aria-label={t("go_up")} title={t("go_up")}><ArrowUp className="h-3.5 w-3.5" /></Button>}<label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
-              <Checkbox
-                checked={showHidden}
-                onCheckedChange={(checked) => setShowHidden(checked === true)}
-              />
-              {t("show_hidden_files")}
-            </label></>}
+                controls={<>
+                  {canGoUp && <Button variant="ghost" size="icon-sm" onClick={goUp} aria-label={t("go_up")} title={t("go_up")}><ArrowUp className="h-3.5 w-3.5" /></Button>}
+                  {fullCwd && <FinderAddressBar
+                    path={fullCwd}
+                    root={activeRoot}
+                    rootLabel={activeTab === "home" ? t("home") : isDroid ? "APK" : t("bundle")}
+                    onNavigate={(path) => handleDirectorySelect(path, activeRoot ?? undefined)}
+                  />}
+                  <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox
+                      checked={showHidden}
+                      onCheckedChange={(checked) => setShowHidden(checked === true)}
+                    />
+                    {t("show_hidden_files")}
+                  </label>
+                </>}
                 reveal={fullCwd === params.path ? params.reveal : undefined}
                 request={params.request}
                 items={visibleItems}

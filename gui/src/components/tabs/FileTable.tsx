@@ -305,15 +305,11 @@ export function FileTable({
   if (isLoading) {
     return (
       <div className="flex flex-col h-full">
+        {controls && <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3">{controls}</div>}
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin mr-2" />
           {t("loading")}
         </div>
-        {cwd && (
-          <div className="px-2 py-1 text-xs text-muted-foreground border-t">
-            {cwd}
-          </div>
-        )}
         {folderDialog}
       </div>
     );
@@ -354,11 +350,6 @@ export function FileTable({
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
           {t("empty_directory")}
         </div>
-        {cwd && (
-          <div className="px-2 py-1 text-xs text-muted-foreground border-t">
-            {cwd}
-          </div>
-        )}
         {folderDialog}
       </div>
     );
@@ -640,11 +631,6 @@ export function FileTable({
           </TableBody>
         </Table>
       </div>
-      {cwd && (
-        <div data-testid="browser-directory" className="px-2 py-1 text-xs text-muted-foreground border-t shrink-0">
-          {cwd}
-        </div>
-      )}
       {folderDialog}
     </div>
   );

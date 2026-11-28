@@ -123,6 +123,7 @@
   "empty_directory": "Empty directory",
   "show_hidden_files": "Hidden Files",
   "go_up": "Go Up",
+  "path_outside_finder_root": "Path is outside the current Finder root",
   "new_folder": "New Folder",
   "folder_name": "Folder name",
   "create": "Create",
