@@ -203,16 +203,22 @@ export function ArchiveGraph({ archive, selected, select, semantic = false }: {
           })}
         </g>
       </svg>
+      <div className="pointer-events-none absolute left-3 top-3 flex items-center gap-3 rounded-md border bg-background/90 px-2 py-1 text-[11px] text-muted-foreground shadow-sm backdrop-blur">
+        <span>{archive.nodes.length} objects / {archive.edges} references / {archive.cycles} cycles</span>
+        {archive.roots.slice(0, 3).map((root, index) => root.target !== undefined ? <button type="button" key={index} className="pointer-events-auto hover:text-foreground hover:underline" onClick={() => select(root.target!)}>{root.name} #{root.target}</button> : <span key={index} className={root.invalid ? "text-destructive" : ""}>{root.name}: {root.value}</span>)}
+      </div>
       <div className="pointer-events-none absolute right-3 top-3 flex items-center gap-2 text-[11px] text-muted-foreground">
         {busy && <span role="status" className="flex items-center gap-1"><Loader2 className="size-3 animate-spin" />Laying out</span>}
         <span>{graph.nodes.length} / {archive.nodes.length} objects</span>
       </div>
-      <div role="toolbar" aria-label="Archive graph controls" className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-1 rounded-md border bg-background/95 p-1 shadow-sm text-[11px]">
-        <Button variant="ghost" size="xs" aria-label="Expand selected object references" title={`Add up to 20 connected objects (${remaining} hidden)`} disabled={!remaining || state.ids.length >= limit || busy} onClick={() => grow(selected)}><Expand />Expand{remaining > 0 && <span className="text-muted-foreground">{remaining}</span>}</Button>
-        <Button variant="ghost" size="xs" aria-label="Focus graph on selected object" title="View this neighborhood; return with Undo focus" disabled={busy} onClick={focus}><Focus />Focus</Button>
-        {history.length > 0 && <Button variant="ghost" size="icon-xs" aria-label="Undo graph focus" title="Undo focus" disabled={busy} onClick={undo}><Undo2 /></Button>}
-        {!semantic && hasMetadata && <label className="ml-1 flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={classes} onChange={(event) => { setClasses(event.target.checked); if (event.target.checked) setState({ archive, ids: expand(archive, state.ids, selected, true) }); }} />Class metadata</label>}
-        <div className="ml-auto flex items-center">
+      <div role="toolbar" aria-label="Archive graph controls" className="pointer-events-none absolute inset-x-2 bottom-2 flex items-end justify-between gap-2 text-[11px]">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-md border bg-background/95 p-1 shadow-sm">
+          <Button variant="ghost" size="xs" aria-label="Expand selected object references" title={`Add up to 20 connected objects (${remaining} hidden)`} disabled={!remaining || state.ids.length >= limit || busy} onClick={() => grow(selected)}><Expand />Expand{remaining > 0 && <span className="text-muted-foreground">{remaining}</span>}</Button>
+          <Button variant="ghost" size="xs" aria-label="Focus graph on selected object" title="View this neighborhood; return with Undo focus" disabled={busy} onClick={focus}><Focus />Focus</Button>
+          {history.length > 0 && <Button variant="ghost" size="icon-xs" aria-label="Undo graph focus" title="Undo focus" disabled={busy} onClick={undo}><Undo2 /></Button>}
+          {!semantic && hasMetadata && <label className="ml-1 flex items-center gap-1 text-muted-foreground"><input type="checkbox" checked={classes} onChange={(event) => { setClasses(event.target.checked); if (event.target.checked) setState({ archive, ids: expand(archive, state.ids, selected, true) }); }} />Class metadata</label>}
+        </div>
+        <div className="pointer-events-auto flex items-center rounded-md border bg-background/95 p-1 shadow-sm">
           <Button variant="ghost" size="icon-xs" aria-label="Zoom out archive graph" title="Zoom out" onClick={() => zoom(0.8)}><Minus /></Button>
           <Button variant="ghost" size="xs" aria-label="Archive graph actual size" title="100%, center selected object" onClick={() => { const node = graph.nodes.find((node) => node.id === selected); setView({ scale: 1, x: size.current.width / 2 - (node?.x ?? graph.width / 2), y: size.current.height / 2 - (node?.y ?? graph.height / 2) }); }}>{Math.round(view.scale * 100)}%</Button>
           <Button variant="ghost" size="icon-xs" aria-label="Zoom in archive graph" title="Zoom in" onClick={() => zoom(1.25)}><Plus /></Button>

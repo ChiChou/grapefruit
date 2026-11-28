@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Moon, Scan, ShieldAlert, Sun, X } from 'lucide-react';
+import { Scan, ShieldAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { Color, Scene, View } from '@/lib/nib';
 
@@ -63,19 +63,20 @@ function Node({ view, appearance, selected, select, root = false }: { view: View
   </div>;
 }
 
-export function NibCanvas({ scene }: { scene: Scene }) {
-  const [appearance, setAppearance] = useState<Appearance>('light');
+export function NibCanvas({ scene, appearance, fit, scale, onFit, onScale }: { scene: Scene; appearance: Appearance; fit: boolean; scale: number; onFit(value: boolean): void; onScale(value: number): void }) {
   const [selected, setSelected] = useState<number>();
-  const [fit, setFit] = useState(true);
-  const [scale, setScale] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const host = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; pan: { x: number; y: number }; moved: boolean } | undefined>(undefined);
+  const suppress = useRef(false);
+  const live = useRef({ pan, scale });
+  live.current = { pan, scale };
   const byId = useMemo(() => {
     const items = new Map<number, View>();
     const visit = (view: View) => { items.set(view.id, view); view.children.forEach(visit); };
     scene.roots.forEach(visit);
     return items;
   }, [scene]);
-  const codeBacked = [...byId.values()].filter(view => view.codeBacked).length;
   const selectedView = selected === undefined ? undefined : byId.get(selected);
   useEffect(() => {
     const element = host.current;
@@ -84,19 +85,69 @@ export function NibCanvas({ scene }: { scene: Scene }) {
       if (!fit) return;
       const width = Math.max(1, element.clientWidth - 64);
       const height = Math.max(1, element.clientHeight - 64);
-      setScale(Math.max(0.05, Math.min(2, width / scene.width, height / scene.height)));
+      setPan({ x: 0, y: 0 });
+      onScale(Math.max(0.05, Math.min(2, width / scene.width, height / scene.height)));
     };
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fit, scene.height, scene.width]);
+  }, [fit, onScale, scene.height, scene.width]);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault();
+      event.stopPropagation();
+      onFit(false);
+      if (!event.ctrlKey && !event.metaKey) {
+        setPan(value => ({ x: value.x - event.deltaX, y: value.y - event.deltaY }));
+        return;
+      }
+      const rect = element.getBoundingClientRect();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
+      const delta = Math.max(-100, Math.min(100, event.deltaY * unit));
+      const before = live.current;
+      const next = Math.max(0.05, Math.min(4, before.scale * Math.exp(-delta * 0.01)));
+      const point = { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 };
+      const ratio = next / before.scale;
+      setPan({ x: point.x - (point.x - before.pan.x) * ratio, y: point.y - (point.y - before.pan.y) * ratio });
+      onScale(next);
+    };
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  }, [onFit, onScale]);
   const root = scene.roots[0];
+  const select = (id: number) => { if (!suppress.current) setSelected(id); };
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="flex min-h-9 shrink-0 items-center gap-1 border-b px-2 text-xs"><span className="text-muted-foreground">{scene.count} views / {Math.round(scene.width)} × {Math.round(scene.height)}</span>{codeBacked > 0 && <span role="status" className="mr-auto flex items-center gap-1 text-violet-600 dark:text-violet-400" title="Runtime classes are shown statically and are never instantiated"><ShieldAlert className="size-3.5" />{codeBacked} code-backed {codeBacked === 1 ? 'class' : 'classes'}</span>}<span className={codeBacked ? undefined : 'mr-auto'} /><Button variant="ghost" size="icon-xs" aria-label="Light appearance" aria-pressed={appearance === 'light'} onClick={() => setAppearance('light')}><Sun /></Button><Button variant="ghost" size="icon-xs" aria-label="Dark appearance" aria-pressed={appearance === 'dark'} onClick={() => setAppearance('dark')}><Moon /></Button><Button variant="ghost" size="xs" aria-label="Fit preview" aria-pressed={fit} onClick={() => setFit(true)}><Scan />Fit</Button><Button variant="ghost" size="xs" aria-label="Actual size" aria-pressed={!fit && scale === 1} onClick={() => { setFit(false); setScale(1); }}>100%</Button></div>
     <div className="flex min-h-0 flex-1">
-      <div ref={host} aria-label="Reconstructed interface" className="relative min-h-0 flex-1 overflow-auto bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[size:16px_16px]">
-        {root ? <div className="m-auto p-8" style={{ width: root.frame.width * scale + 64, height: root.frame.height * scale + 64 }}><div className="relative origin-top-left overflow-hidden shadow-xl ring-1 ring-black/25" style={{ width: root.frame.width, height: root.frame.height, transform: `scale(${scale})`, background: appearance === 'dark' ? '#09090b' : '#ffffff', color: appearance === 'dark' ? '#f4f4f5' : '#111827', colorScheme: appearance }} onClick={() => setSelected(root.id)}><Node view={root} root appearance={appearance} selected={selected} select={setSelected} /></div></div> : <p className="p-6 text-sm text-muted-foreground">No reconstructable views</p>}
+      <div ref={host} aria-label="Reconstructed interface; pinch to zoom and two-finger scroll or drag to pan" className="relative min-h-0 flex-1 touch-none overflow-hidden bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[size:16px_16px] cursor-grab active:cursor-grabbing"
+        onPointerDown={event => { if (event.button !== 0) return; drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, pan: live.current.pan, moved: false }; }}
+        onPointerMove={event => {
+          const value = drag.current;
+          if (!value || value.id !== event.pointerId) return;
+          const dx = event.clientX - value.x;
+          const dy = event.clientY - value.y;
+          if (!value.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+          value.moved = true;
+          suppress.current = true;
+          onFit(false);
+          event.currentTarget.setPointerCapture(event.pointerId);
+          setPan({ x: value.pan.x + dx, y: value.pan.y + dy });
+        }}
+        onPointerUp={event => {
+          const moved = drag.current?.id === event.pointerId && drag.current.moved;
+          drag.current = undefined;
+          if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          if (moved) setTimeout(() => { suppress.current = false; }, 0);
+        }}
+        onPointerCancel={() => { drag.current = undefined; suppress.current = false; }}
+        onLostPointerCapture={() => { drag.current = undefined; }}>
+        {root ? <div className="absolute left-1/2 top-1/2 origin-center overflow-hidden shadow-xl ring-1 ring-black/25" style={{ width: root.frame.width, height: root.frame.height, marginLeft: -root.frame.width / 2, marginTop: -root.frame.height / 2, transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`, background: appearance === 'dark' ? '#09090b' : '#ffffff', color: appearance === 'dark' ? '#f4f4f5' : '#111827', colorScheme: appearance }} onClick={() => select(root.id)}><Node view={root} root appearance={appearance} selected={selected} select={select} /></div> : <p className="p-6 text-sm text-muted-foreground">No reconstructable views</p>}
+        <div className="absolute bottom-2 right-2 z-10 flex items-center gap-0.5 rounded border bg-background/90 p-0.5 shadow-sm backdrop-blur" onPointerDown={event => event.stopPropagation()}>
+          <Button variant="ghost" size="xs" aria-label="Fit preview" aria-pressed={fit} onClick={() => onFit(true)}><Scan />Fit</Button>
+          <Button variant="ghost" size="xs" aria-label="Actual size" aria-pressed={!fit && scale === 1} onClick={() => { onFit(false); onScale(1); setPan({ x: 0, y: 0 }); }}>100%</Button>
+        </div>
       </div>
       {selectedView && <aside aria-label="Selected view" className="w-64 shrink-0 overflow-auto border-l bg-background"><div className="flex items-start gap-2 border-b p-3"><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-medium">{selectedView.className ?? selectedView.type}</h3><p className="font-mono text-[11px] text-muted-foreground">Object #{selectedView.id}</p></div><Button variant="ghost" size="icon-xs" aria-label="Dismiss selection" onClick={() => setSelected(undefined)}><X /></Button></div>{selectedView.codeBacked && <div className="m-3 flex gap-2 rounded border border-violet-500/40 bg-violet-500/10 p-2 text-xs text-violet-700 dark:text-violet-300"><ShieldAlert className="mt-0.5 size-3.5 shrink-0" /><p>Runtime-backed class. The preview does not instantiate it or run initializers, setters, outlet code, or awakeFromNib.</p></div>}<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 p-3 text-xs">{selectedView.className && <><dt className="text-muted-foreground">Runtime class</dt><dd className="break-all font-mono">{selectedView.className}</dd><dt className="text-muted-foreground">UIKit base</dt><dd className="font-mono">{selectedView.type}</dd></>}<dt className="text-muted-foreground">Frame</dt><dd className="font-mono">{Math.round(selectedView.frame.x)}, {Math.round(selectedView.frame.y)}, {Math.round(selectedView.frame.width)} × {Math.round(selectedView.frame.height)}</dd>{selectedView.text !== undefined && <><dt className="text-muted-foreground">Text</dt><dd className="break-words">{selectedView.text}</dd></>}<dt className="text-muted-foreground">Subviews</dt><dd>{selectedView.children.length}</dd></dl></aside>}
     </div>

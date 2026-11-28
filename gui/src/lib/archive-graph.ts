@@ -7,7 +7,7 @@ export function neighbors(archive: Archive, id: number, classes: boolean) {
   const node = archive.nodes[id];
   if (!node) return [];
   return [...new Set([...node.fields.flatMap((field) => field.target === undefined ? [] : [field.target]), ...node.incoming])]
-    .filter((next) => next !== id && (classes || !archive.nodes[next].type.startsWith("Class ·")));
+    .filter((next) => next !== id && (classes || !archive.nodes[next].type.startsWith("Class /")));
 }
 export function expand(archive: Archive, ids: number[], selected: number, classes: boolean) {
   const unique = [...new Set([...ids, selected])].filter((id) => !!archive.nodes[id]);
@@ -18,7 +18,7 @@ export function expand(archive: Archive, ids: number[], selected: number, classe
   return unique.slice(0, limit);
 }
 export function layout(archive: Archive, ids: number[], classes: boolean) {
-  const visible = new Set(ids.slice(0, limit).filter((id) => !!archive.nodes[id] && (classes || !archive.nodes[id].type.startsWith("Class ·"))));
+  const visible = new Set(ids.slice(0, limit).filter((id) => !!archive.nodes[id] && (classes || !archive.nodes[id].type.startsWith("Class /"))));
   const edges: { from: number; to: number; labels: string[]; cycle: boolean }[] = [];
   const seen = new Map<string, number>();
   let omitted = 0;
