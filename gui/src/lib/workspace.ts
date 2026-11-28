@@ -1,7 +1,6 @@
 export interface ViewProps<P = Record<string, never>> { params: P }
 
 export const titles: Record<string, string> = {
-  il2cppRuntime: "Unity runtime", il2cppThreads: "Managed threads",
   dyldCache: "dyld shared cache",
   classHierarchy: "Class hierarchy",
   binaryLayout: "Binary layout",
@@ -21,7 +20,6 @@ export const routes: Record<string, string> = {
   classDetail: "classes/detail", classDump: "classes/source", javaClassDetail: "classes/java",
   binaryCookie: "cookies", keychain: "keychain", uiDump: "ui", uiEvents: "ui/events", droidUIEvents: "ui/android", reactTraffic: "react/traffic", memory: "memory", memoryScan: "memory/scan", memoryRegions: "memory/regions", webview: "webviews", droidWebview: "webviews/android", jsc: "javascript", userdefaults: "preferences",
   disassembly: "modules/disassembly", nsurl: "network", droidHttp: "network/android", flutterChannels: "flutter", jni: "jni", keystore: "keystore", droidManifest: "manifest", droidProviders: "providers", xpc: "xpc", reactNative: "react-native", privacy: "privacy", droidResources: "resources", checksec: "mitigations", crypto: "crypto", expression: "expressions",
-  il2cppRuntime: "il2cpp/runtime", il2cppThreads: "il2cpp/threads",
   il2cppClassDetail: "il2cpp/class", il2cppClassDump: "il2cpp/source",
   binaryOverview: "binary", memoryMaps: "binary/maps", binaries: "binary/images", r2Search: "binary/search", typeEditor: "binary/types", xrefGraph: "binary/references", bookmarks: "binary/bookmarks", r2Graph: "binary/graph", r2Hex: "binary/hex", r2Disasm: "binary/disassembly",
 };

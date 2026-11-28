@@ -1,4 +1,3 @@
-import { Il2CppRuntimeTab, Il2CppThreadsTab } from "../tabs/Il2CppRuntimeTab";
 import { DyldCacheTab } from "../tabs/DyldCacheTab";
 import { ModuleGraphTab } from "../tabs/ModuleGraphTab";
 import { BinaryLayoutTab } from "../tabs/BinaryLayoutTab";
@@ -121,8 +120,6 @@ export const views = {
     droidWebview: DroidWebViewTab,
     checksec: ChecksecTab,
     crypto: CryptoTab,
-    il2cppRuntime: () => <RuntimeGate runtime="il2cpp"><Il2CppRuntimeTab /></RuntimeGate>,
-    il2cppThreads: () => <RuntimeGate runtime="il2cpp"><Il2CppThreadsTab /></RuntimeGate>,
     il2cppClassDetail: (props: React.ComponentProps<typeof Il2CppClassDetailTab>) => <RuntimeGate runtime="il2cpp"><Il2CppClassDetailTab {...props} /></RuntimeGate>,
     il2cppClassDump: (props: React.ComponentProps<typeof Il2CppClassDumpTab>) => <RuntimeGate runtime="il2cpp"><Il2CppClassDumpTab {...props} /></RuntimeGate>,
     binaryOverview: BinaryOverviewTab,

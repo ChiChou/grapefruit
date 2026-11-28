@@ -59,12 +59,6 @@ export interface Il2CppGCStats {
   isIncremental: boolean;
 }
 
-export interface Il2CppThreadInfo {
-  id: number;
-  managedId: number;
-  isFinalizer: boolean;
-}
-
 export interface Il2CppRuntimeInfo {
   unityVersion: string;
   moduleName: string;
@@ -78,9 +72,47 @@ export interface Il2CppRuntimeInfo {
 }
 
 let initialized = false;
+let detected = false;
+
+const versionPattern = /^(?:5|20\d{2}|6000)\.\d+\.\d+[abfp]\d+/;
+
+function version(value: string | null) {
+  return value?.match(versionPattern)?.[0];
+}
+
+function detectVersion() {
+  if (detected || Il2Cpp.$config.unityVersion) return;
+  detected = true;
+  const modules = Process.enumerateModules().filter((module) =>
+    /(?:unityframework|unityplayer|libunity)/i.test(module.name)
+  );
+  const patterns = [
+    "35 2e",
+    "32 30 31 ?? 2e",
+    "32 30 32 ?? 2e",
+    "36 30 30 30 2e",
+  ];
+  for (const module of modules) {
+    for (const range of module.enumerateRanges("r--")) {
+      for (const pattern of patterns) {
+        try {
+          for (const match of Memory.scanSync(range.base, range.size, pattern)) {
+            const candidate = version(match.address.readCString(32));
+            if (candidate) {
+              Il2Cpp.$config.unityVersion = candidate;
+              return;
+            }
+          }
+        } catch {
+          // A readable range can disappear while the process changes mappings.
+        }
+      }
+    }
+  }
+}
 
 export function configure(version: string) {
-  if (!/^(?:\d{4}|6000)\.\d+\.\d+[abfp]\d+$/.test(version))
+  if (!versionPattern.test(version) || version.match(versionPattern)?.[0] !== version)
     throw new Error("Enter a Unity version such as 6000.3.5f2");
   if (initialized)
     throw new Error("Reconnect before changing the Unity version");
@@ -88,6 +120,7 @@ export function configure(version: string) {
 }
 
 function withIl2Cpp<T>(block: () => T): Promise<T> {
+  detectVersion();
   return Il2Cpp.perform(() => {
     const result = block();
     initialized = true;
@@ -273,17 +306,6 @@ export function gcCollect(generation: number) {
 export function gcToggle(enabled: boolean) {
   return withIl2Cpp(() => {
     Il2Cpp.gc.isEnabled = enabled;
-  });
-}
-
-/** List managed threads */
-export function threads() {
-  return withIl2Cpp((): Il2CppThreadInfo[] => {
-    return Il2Cpp.attachedThreads.map((t) => ({
-      id: t.id,
-      managedId: t.managedId,
-      isFinalizer: t.isFinalizer,
-    }));
   });
 }
 

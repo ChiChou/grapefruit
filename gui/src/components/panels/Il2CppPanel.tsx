@@ -2,8 +2,6 @@ import { LoadingRows } from "@/components/shared/Loading";
 import { useRef, useState, useDeferredValue, useEffect } from "react";
 import {
   Search,
-  Activity,
-  Cpu,
   FileCode,
   ChevronRight,
   ChevronDown,
@@ -21,6 +19,7 @@ import { Platform, useSession } from "@/context/SessionContext";
 import { useList } from "@/lib/use-list";
 import { Issues } from "@/components/shared/RuntimeInspector";
 import { usePlatformQuery } from "@/lib/queries";
+import type { Il2CppRuntimeInfo } from "@agent/common/il2cpp";
 
 const ITEM_HEIGHT = 32;
 
@@ -32,12 +31,6 @@ interface FlatEntry {
 }
 
 export function Il2CppPanel() {
-  const { openSingletonPanel } = useDock();
-  const { platform, fruity, droid } = useSession();
-  const api = platform === Platform.Droid ? droid : fruity;
-  const [version, setVersion] = useState("");
-  const [configuring, setConfiguring] = useState(false);
-  const [configError, setConfigError] = useState<Error | null>(null);
   const { data: il2cppAvailable, isLoading: checkingAvailable } =
     usePlatformQuery(
       ["il2cpp", "available"],
@@ -73,33 +66,9 @@ export function Il2CppPanel() {
 
   if (runtime.error) {
     return (
-      <form className="space-y-3 p-3" onSubmit={async (event) => {
-        event.preventDefault();
-        if (!api || configuring) return;
-        setConfiguring(true);
-        setConfigError(null);
-        try {
-          await api.il2cpp.configure(version.trim());
-          await runtime.refetch();
-        } catch (error) {
-          setConfigError(error instanceof Error ? error : new Error(String(error)));
-        } finally { setConfiguring(false); }
-      }}>
+      <div className="p-3">
         <Issues error={runtime.error} />
-        {runtime.error.message.includes("Unity version") && <>
-          <label className="block text-xs" htmlFor="unity-version">Unity version</label>
-          <div className="flex gap-2">
-            <Input id="unity-version" placeholder="6000.3.5f2" value={version}
-              onChange={(event) => setVersion(event.target.value)} disabled={configuring} />
-            <Button type="submit" size="sm" disabled={configuring || !version.trim()}>
-              {configuring ? <Spinner /> : "Apply"}
-            </Button>
-          </div>
-          <Issues error={configError} />
-        </>}
-        <Button type="button" size="sm" variant="ghost" disabled={runtime.isFetching || configuring}
-          onClick={() => runtime.refetch()}>Retry</Button>
-      </form>
+      </div>
     );
   }
 
@@ -107,17 +76,25 @@ export function Il2CppPanel() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 gap-1 border-b p-1">
-        <Button variant="ghost" size="sm" className="flex-1" onClick={() => openSingletonPanel({
-          id: "il2cppRuntime", component: "il2cppRuntime", title: "Unity runtime", params: {},
-        })}><Activity className="size-3.5" />Runtime</Button>
-        <Button variant="ghost" size="sm" className="flex-1" onClick={() => openSingletonPanel({
-          id: "il2cppThreads", component: "il2cppThreads", title: "Managed threads", params: {},
-        })}><Cpu className="size-3.5" />Threads</Button>
-      </div>
       <AssembliesTab />
+      <Runtime info={runtime.data} />
     </div>
   );
+}
+
+function size(value: string) {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KiB", "MiB", "GiB"];
+  const index = Math.min(Math.floor(Math.log2(bytes) / 10), units.length - 1);
+  return `${(bytes / 2 ** (index * 10)).toFixed(index ? 1 : 0)} ${units[index]}`;
+}
+
+function Runtime({ info }: { info: Il2CppRuntimeInfo }) {
+  return <section aria-label="Unity runtime" className="shrink-0 border-t px-3 py-2 text-[11px]">
+    <div className="flex min-w-0 items-center gap-2"><strong className="shrink-0 font-medium">Unity {info.unityVersion}</strong><span className="truncate text-muted-foreground" title={info.moduleName}>{info.moduleName}</span></div>
+    <div className="mt-1 flex min-w-0 items-center justify-between gap-2 text-muted-foreground"><span className="truncate" title={info.appIdentifier}>{info.appIdentifier} / {info.appVersion}</span><span className="shrink-0 tabular-nums">{size(info.gc.usedHeapSize)} / {size(info.gc.heapSize)}</span></div>
+  </section>;
 }
 
 function AssembliesTab() {
