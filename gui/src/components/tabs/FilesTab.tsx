@@ -209,6 +209,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         text: "textEditor",
         sqlite: "sqliteEditor",
         image: "imagePreview",
+        ktx: "ktxPreview",
         audio: "audioPreview",
         plist: "plistPreview",
         archive: "plistPreview",

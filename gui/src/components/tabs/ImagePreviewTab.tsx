@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useSession } from "@/context/SessionContext";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { decodeImage } from "@/lib/image-preview";
+import type { Pixels } from "@/lib/apple-image";
 
 export interface ImagePreviewTabParams {
   path: string;
@@ -12,9 +14,44 @@ export function ImagePreviewTab({ params }: IDockviewPanelProps<ImagePreviewTabP
   const { pid, device } = useSession();
   const [zoom, setZoom] = useState(100);
   const [loadError, setLoadError] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const [pixels, setPixels] = useState<Pixels | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   const fullPath = params?.path || "";
   const name = fullPath.split("/").at(-1) || "Image";
+
+  useEffect(() => {
+    if (!fallback || !pid || !device) return;
+    const controller = new AbortController();
+    const url = `/api/download/${device}/${pid}?path=${encodeURIComponent(fullPath)}`;
+    fetch(url, { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Unable to load image (${response.status})`);
+        return response.arrayBuffer();
+      })
+      .then((data) => decodeImage(data, name, controller.signal))
+      .then((result) => {
+        if (!result) throw new Error("Browser could not decode this image");
+        setPixels(result);
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof DOMException && error.name === "AbortError")) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [device, fallback, fullPath, name, pid]);
+
+  useEffect(() => {
+    if (!pixels || !canvas.current) return;
+    const target = canvas.current;
+    target.width = pixels.width;
+    target.height = pixels.height;
+    target.getContext("2d")?.putImageData(
+      new ImageData(new Uint8ClampedArray(pixels.rgba.buffer), pixels.width, pixels.height),
+      0,
+      0,
+    );
+  }, [pixels]);
 
   if (!pid || !device) {
     return (
@@ -66,13 +103,24 @@ export function ImagePreviewTab({ params }: IDockviewPanelProps<ImagePreviewTabP
               <div className="text-4xl mb-2">🖼️</div>
               <div>Failed to load image</div>
             </div>
+          ) : pixels ? (
+            <canvas
+              ref={canvas}
+              style={{ transform: `scale(${zoom / 100})` }}
+              className="max-w-none transition-transform duration-75"
+            />
+          ) : fallback ? (
+            <div className="text-muted-foreground">Decoding image</div>
           ) : (
             <img
               src={imageUrl}
               alt={name}
               style={{ transform: `scale(${zoom / 100})` }}
               className="max-w-none transition-transform duration-75"
-              onError={() => setLoadError(true)}
+              onError={() => {
+                if (/\.png$/i.test(name)) setFallback(true);
+                else setLoadError(true);
+              }}
             />
           )}
         </div>

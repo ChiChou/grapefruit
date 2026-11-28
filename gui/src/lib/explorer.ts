@@ -87,6 +87,10 @@ export function typeFor(filename: string): string {
     case "webp":
       return "image";
 
+    case "ktx":
+    case "atx":
+      return "ktx";
+
     case "strings":
     case "loctable":
     case "plist":

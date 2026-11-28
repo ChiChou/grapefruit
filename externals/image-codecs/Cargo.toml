@@ -1,0 +1,19 @@
+[package]
+name = "igf-image-codecs"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+astc-decode = "=0.3.1"
+lzfse_rust = "=0.2.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

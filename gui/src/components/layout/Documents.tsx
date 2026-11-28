@@ -8,6 +8,7 @@ import { FileTab } from "../files/FileWorkspace";
 import { ApkBrowserTab } from "../tabs/ApkBrowserTab";
 import { FilesTab } from "../tabs/FilesTab";
 import { ImagePreviewTab } from "../tabs/ImagePreviewTab";
+import { KtxPreviewTab } from "../tabs/KtxPreviewTab";
 import { AudioPreviewTab } from "../tabs/AudioPreviewTab";
 import { NibPreviewTab } from "../tabs/NibPreviewTab";
 import { HexPreviewTab } from "../tabs/HexPreviewTab";
@@ -26,6 +27,7 @@ const components = {
     apkBrowser: ApkBrowserTab,
     files: FilesTab,
     imagePreview: ImagePreviewTab,
+    ktxPreview: KtxPreviewTab,
     audioPreview: AudioPreviewTab,
     hexPreview: HexPreviewTab,
     nibPreview: NibPreviewTab,

@@ -44,6 +44,7 @@ run(npm("install", "--ignore-scripts"), join(root, "gui"));
 run([process.execPath, "scripts/signatures.ts"]);
 run([process.execPath, "scripts/build-kuna.ts"]);
 run([process.execPath, "scripts/build-ddc.ts"]);
+run([process.execPath, "scripts/build-image-codecs.ts"]);
 
 // radare2 WASM runtime with the bundled XPS plugins
 run([process.execPath, "scripts/build-r2-wasm.ts"]);

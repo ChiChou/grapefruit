@@ -12,6 +12,7 @@
     "build": "node scripts/check-assets.ts && tsgo -b && vite build",
     "lint": "oxlint -c oxlintrc.json",
     "test:files": "node --test --test-force-exit tests/files.test.ts",
+    "test:images": "node --test --test-force-exit tests/apple-image.test.ts",
     "test:workspaces": "playwright test",
     "preview": "vite preview",
     "prepare": "npm run build"
