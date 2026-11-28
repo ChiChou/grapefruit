@@ -8,22 +8,14 @@ import {
   Download,
   Pencil,
   Trash2,
-  SquareArrowOutUpRight,
-  FileText,
-  Binary,
-  Database,
-  FileJson,
-  FileImage,
-  FileAudio,
-  Layers,
-  Type,
   Check,
   X,
   Loader2,
   Upload,
   RefreshCw,
-  Cpu,
+  Ellipsis,
 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -39,6 +31,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -90,6 +83,8 @@ export function FileTable({
   const { t } = useTranslation();
   const { platform } = useSession();
   const [editingFile, setEditingFile] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const [editValue, setEditValue] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
   const [deletingFile, setDeletingFile] = useState<string | null>(null);
@@ -97,6 +92,7 @@ export function FileTable({
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [showBatchDeleteDialog, setShowBatchDeleteDialog] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const menuAnchor = menuPoint ? { getBoundingClientRect: () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0) } : undefined;
 
   const root = useRef<HTMLDivElement>(null);
   const revealed = useRef<string | undefined>(undefined);
@@ -183,6 +179,16 @@ export function FileTable({
   const startEditing = (fileName: string) => {
     setEditingFile(fileName);
     setEditValue(fileName);
+  };
+
+  const copyPath = async (fileName: string) => {
+    const path = `${cwd.replace(/\/$/, "")}/${fileName}`;
+    try {
+      await navigator.clipboard.writeText(path);
+      toast.success(t("copied"));
+    } catch (error) {
+      toast.error(String(error));
+    }
   };
 
   const cancelEditing = () => {
@@ -408,10 +414,8 @@ export function FileTable({
               {!isReadOnly && <TableHead className="w-10"><Checkbox checked={selectedFiles.size === items.length && items.length > 0} indeterminate={selectedFiles.size > 0 && selectedFiles.size < items.length} onCheckedChange={toggleSelectAll} aria-label={t("select_all")} /></TableHead>}
               <TableHead className="w-8"></TableHead>
               <TableHead>{t("name")}</TableHead>
-              <TableHead className="w-32"></TableHead>
               <TableHead className="w-24 text-right">{t("size")}</TableHead>
               <TableHead className="w-48">{t("modified")}</TableHead>
-              <TableHead className="w-4"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -421,7 +425,7 @@ export function FileTable({
               const isDeleting = deletingFile === item.name;
 
               return (
-                <TableRow key={item.name} data-file-name={item.name} tabIndex={-1} className="group focus:bg-muted">
+                <TableRow key={item.name} data-file-name={item.name} tabIndex={-1} className="group focus:bg-muted" onContextMenu={(event) => { if (isEditing) return; event.preventDefault(); setMenuPoint({ x: event.clientX, y: event.clientY }); setOpenMenu(item.name); }}>
                   {!isReadOnly && (
                     <TableCell>
                       <Checkbox
@@ -439,7 +443,7 @@ export function FileTable({
                       <File className="w-4 h-4 text-muted-foreground" />
                     )}
                   </TableCell>
-                  <TableCell className="text-[13px]">
+                  <TableCell className="text-[13px]"><div className="flex min-w-0 items-center gap-1"><div className="min-w-0 flex-1">
                     {isEditing ? (
                       <div className="flex items-center gap-1">
                         <Input
@@ -480,7 +484,7 @@ export function FileTable({
                         type="button"
                         data-row-action
                         onClick={() => onNavigate?.(item.name)}
-                        className="text-left hover:underline underline-offset-2"
+                        className="block w-full truncate text-left underline-offset-2 hover:underline"
                       >
                         {item.name}
                       </button>
@@ -489,18 +493,59 @@ export function FileTable({
                         type="button"
                         data-row-action
                         onClick={() => onPreview(item.name, typeFor(item.name))}
-                        className="text-left hover:underline underline-offset-2"
+                        className="block w-full truncate text-left underline-offset-2 hover:underline"
                       >
                         {item.name}
                       </button>
                     )}
-                  </TableCell>
-                  <TableCell>
+                  </div>
                     {!isEditing && (
-                      <div className="flex gap-1">
+                      <div className="ml-auto flex shrink-0 gap-1">
                         {isFolder ? (
-                          <div className="h-7 w-7" />
+                          <DropdownMenu open={openMenu === item.name} onOpenChange={(open) => { setMenuPoint(null); setOpenMenu(open ? item.name : null); }}>
+                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" title="Folder actions" />}><Ellipsis className="h-4 w-4" /></DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" anchor={menuAnchor} positionMethod={menuAnchor ? "fixed" : undefined} className="min-w-52 whitespace-nowrap">
+                              <DropdownMenuItem onClick={() => void copyPath(item.name)}>{t("copy_full_path")}</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         ) : (
+                          <DropdownMenu open={openMenu === item.name} onOpenChange={(open) => { setMenuPoint(null); setOpenMenu(open ? item.name : null); }}>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+                                  title={t("open_with")}
+                                />
+                              }
+                            >
+                              <Ellipsis className="h-4 w-4" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="start"
+                              anchor={menuAnchor}
+                              positionMethod={menuAnchor ? "fixed" : undefined}
+                              className="min-w-52 whitespace-nowrap"
+                            >
+                              <FileActions name={item.name} path={`${cwd}/${item.name}`} />
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "text")}>{t("text_editor")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "hex")}>{t("hex_view")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "sqlite")}>{t("sqlite_editor")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "image")}>{t("image_preview")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "audio")}>{t("audio_preview")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "plist")}>{t("plist_preview")}</DropdownMenuItem>
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "nib")}>NIB Archive</DropdownMenuItem>}
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>Keyed Archive</DropdownMenuItem>}
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "font")}>{t("font_preview")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "car")}>Assets.car</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "hermes")}>{t("hermes_open_with")}</DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onClick={() => void copyPath(item.name)}>{t("copy_full_path")}</DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        )}
+                        {!isFolder && (
                           <Button
                             variant="ghost"
                             size="icon"
@@ -522,125 +567,34 @@ export function FileTable({
                             <Pencil className="h-4 w-4" />
                           </Button>
                         )}
-                        {!isFolder && (
-                          <DropdownMenu>
-                            <DropdownMenuTrigger
-                              render={
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7"
-                                  title={t("open_with")}
-                                />
-                              }
-                            >
-                              <SquareArrowOutUpRight className="h-4 w-4" />
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent
-                              align="start"
-                              className="min-w-44"
-                            >
-                              <FileActions name={item.name} path={`${cwd}/${item.name}`} />
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "text")}
-                              >
-                                <FileText className="mr-2 h-4 w-4" />
-                                {t("text_editor")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "hex")}
-                              >
-                                <Binary className="mr-2 h-4 w-4" />
-                                {t("hex_view")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "sqlite")}
-                              >
-                                <Database className="mr-2 h-4 w-4" />
-                                {t("sqlite_editor")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "image")}
-                              >
-                                <FileImage className="mr-2 h-4 w-4" />
-                                {t("image_preview")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "audio")}
-                              >
-                                <FileAudio className="mr-2 h-4 w-4" />
-                                {t("audio_preview")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "plist")}
-                              >
-                                <FileJson className="mr-2 h-4 w-4" />
-                                {t("plist_preview")}
-                              </DropdownMenuItem>
-                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "nib")}>NIB Archive</DropdownMenuItem>}
-                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>
-                                <FileJson className="mr-2 h-4 w-4" />Keyed Archive
-                              </DropdownMenuItem>}
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "font")}
-                              >
-                                <Type className="mr-2 h-4 w-4" />
-                                {t("font_preview")}
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "car")}
-                              >
-                                <Layers className="mr-2 h-4 w-4" />
-                                Assets.car
-                              </DropdownMenuItem>
-                              <DropdownMenuItem
-                                onClick={() => onPreview(item.name, "hermes")}
-                              >
-                                <Cpu className="mr-2 h-4 w-4" />
-                                {t("hermes_open_with")}
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        )}
                       </div>
                     )}
-                  </TableCell>
-                  <TableCell className="text-right text-xs tabular-nums">
-                    {isFolder ? "-" : formatSize(item.size)}
-                  </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
-                    {formatDate(item.created)}
-                  </TableCell>
-                  <TableCell>
-                    {!isReadOnly && (
+                    {!isReadOnly && !isEditing && (
                       <DropdownMenu>
                         <DropdownMenuTrigger
                           render={
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-destructive hover:text-destructive"
+                              className="h-7 w-7 text-destructive opacity-0 transition-opacity hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
                               title={t("delete")}
                               disabled={isDeleting}
                             />
                           }
                         >
-                          {isDeleting ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
-                          )}
+                          {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start">
-                          <DropdownMenuItem
-                            onClick={() => handleDelete(item.name)}
-                            className="text-destructive focus:text-destructive"
-                          >
-                            {t("delete")}
-                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleDelete(item.name)} className="text-destructive focus:text-destructive">{t("delete")}</DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     )}
+                  </div></TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">
+                    {isFolder ? "-" : formatSize(item.size)}
+                  </TableCell>
+                  <TableCell className="text-xs text-muted-foreground">
+                    {formatDate(item.created)}
                   </TableCell>
                 </TableRow>
               );

@@ -124,6 +124,7 @@
   "show_hidden_files": "隐藏文件",
   "modified": "修改时间",
   "copy": "复制",
+  "copy_full_path": "复制完整路径",
   "open_with": "打开方式",
   "hex_view": "十六进制查看",
   "text_editor": "文本编辑器",

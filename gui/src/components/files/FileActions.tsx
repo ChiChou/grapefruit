@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ExternalLink, FileCode } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
@@ -33,7 +32,7 @@ export function FileActions({ name, path, capture }: { name: string; path?: stri
   const { t } = useTranslation();
   const { open, busy } = useFileOpen();
   return <>
-    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture })}><FileCode className="h-4 w-4" />{t("file_open_analysis")}</DropdownMenuItem>
-    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture }, true)}><ExternalLink className="h-4 w-4" />{t("file_new_window")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture })}>{t("file_open_analysis")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture }, true)}>{t("file_new_window")}</DropdownMenuItem>
   </>;
 }

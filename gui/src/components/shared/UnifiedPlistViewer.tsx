@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Download, Copy, Check, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
+import { Copy, Check, ChevronsDownUp, ChevronsUpDown, Search } from "lucide-react";
 import Editor from "@/components/shared/CodeEditor";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -42,12 +42,6 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
   const [search, setSearch] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([xml], { type: "application/xml" }));
-    const link = document.createElement("a");
-    link.href = url; link.download = filename; link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(xml);
@@ -69,7 +63,6 @@ export function PlistView({ xml, value, filename = "Info.plist", requireArchive 
           <Button variant="ghost" size="icon-xs" aria-label={t("collapse_all")} title={t("collapse_all")} disabled={!!search.trim()} onClick={() => setFold((old) => ({ open: false, revision: old.revision + 1 }))}><ChevronsDownUp /></Button>
         </>}
         <Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} onClick={() => void copy()} disabled={!xml}>{copied ? <Check className="text-emerald-500" /> : <Copy />}</Button>
-        <Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} onClick={download} disabled={!xml}><Download /></Button>
       </div>
     </div>
     {model && <TabsContent value="model" keepMounted hidden={mode !== "model"} className="m-0 min-h-0 flex-1 overflow-hidden"><CoreDataView model={model} inspect={(id) => { setFocus((old) => ({ id, revision: (old?.revision ?? 0) + 1 })); setMode("archive"); }} /></TabsContent>}

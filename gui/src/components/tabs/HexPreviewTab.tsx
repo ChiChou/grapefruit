@@ -1,18 +1,14 @@
 import { Loading } from "@/components/shared/Loading";
 import { useMemo, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
-import { useTranslation } from "react-i18next";
-import { Download } from "lucide-react";
 import { useSession } from "@/context/SessionContext";
 import { usePlatformQuery } from "@/lib/queries";
 import { PageCache } from "@/lib/hex-cache";
 import type { ByteSource } from "@/lib/hex";
 import HexView from "@/components/shared/HexView";
-import { Button } from "@/components/ui/button";
 
 export interface HexPreviewTabParams { path: string }
 export function HexPreviewTab({ params }: IDockviewPanelProps<HexPreviewTabParams>) {
-  const { t } = useTranslation();
   const { fruity, droid, platform, device, pid } = useSession();
   const api = platform === "droid" ? droid : fruity;
   const fs = useMemo(() => api?.fs ?? null, [api]);
@@ -37,5 +33,5 @@ export function HexPreviewTab({ params }: IDockviewPanelProps<HexPreviewTabParam
   }, [fs, path, size, device, pid, revision]);
   if (query.error) return <p role="alert" className="p-4 text-xs text-destructive">{query.error.message}</p>;
   if (!source) return <Loading />;
-  return <HexView key={path} source={source} toolbar={<><span className="max-w-64 truncate font-mono text-xs text-muted-foreground" title={path}>{path}</span><Button variant="ghost" size="xs" nativeButton={false} render={<a href={`/api/download/${device}/${pid}?path=${encodeURIComponent(path)}`} download={source.name} />}><Download className="size-3.5" />{t("download")}</Button></>} onCommit={writable.data ? async (patches) => { await fs!.patch(path, source.size, patches); setRevision((value) => value + 1); } : undefined} />;
+  return <HexView key={path} source={source} onCommit={writable.data ? async (patches) => { await fs!.patch(path, source.size, patches); setRevision((value) => value + 1); } : undefined} />;
 }

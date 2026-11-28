@@ -14,6 +14,7 @@ export function ImagePreviewTab({ params }: IDockviewPanelProps<ImagePreviewTabP
   const [loadError, setLoadError] = useState(false);
 
   const fullPath = params?.path || "";
+  const name = fullPath.split("/").at(-1) || "Image";
 
   if (!pid || !device) {
     return (
@@ -28,8 +29,7 @@ export function ImagePreviewTab({ params }: IDockviewPanelProps<ImagePreviewTabP
   return (
     <div className="flex flex-col h-full">
       <div className="flex-none bg-muted/50 border-b px-4 py-2 flex items-center justify-between">
-        <span className="text-sm truncate">{fullPath}</span>
-        <div className="flex items-center gap-2 ml-4">
+        <div className="ml-auto flex items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
@@ -65,12 +65,11 @@ export function ImagePreviewTab({ params }: IDockviewPanelProps<ImagePreviewTabP
             <div className="text-foreground text-center">
               <div className="text-4xl mb-2">🖼️</div>
               <div>Failed to load image</div>
-              <div className="text-sm text-muted-foreground mt-2">{fullPath}</div>
             </div>
           ) : (
             <img
               src={imageUrl}
-              alt={fullPath}
+              alt={name}
               style={{ transform: `scale(${zoom / 100})` }}
               className="max-w-none transition-transform duration-75"
               onError={() => setLoadError(true)}

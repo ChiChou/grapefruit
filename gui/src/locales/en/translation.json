@@ -124,6 +124,7 @@
   "show_hidden_files": "Hidden Files",
   "modified": "Modified",
   "copy": "Copy",
+  "copy_full_path": "Copy Full Path",
   "open_with": "Open with",
   "hex_view": "Hex View",
   "text_editor": "Text Editor",

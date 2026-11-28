@@ -5,7 +5,6 @@ import type { IDockviewPanelProps } from "dockview";
 import {
   ClipboardCopy,
   ClipboardPaste,
-  Download,
   FoldVertical,
   Loader2,
   Redo,
@@ -112,7 +111,6 @@ export function TextEditorTab({
 
   const fullPath = params?.path || "";
   const writable = params?.writable ?? false;
-  const fileName = fullPath.split("/").pop() ?? "file";
   const [selectedLanguage, setSelectedLanguage] = useState(() =>
     langFromPath(fullPath),
   );
@@ -148,16 +146,6 @@ export function TextEditorTab({
   const run = useCallback((id: string) => {
     editorRef.current?.getAction(id)?.run();
   }, []);
-
-  const download = useCallback(() => {
-    const text = editorRef.current?.getValue() ?? content ?? "";
-    const blob = new Blob([text], { type: "text/plain" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = fileName;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }, [content, fileName]);
 
   const cut = useCallback(() => {
     const ed = editorRef.current;
@@ -323,8 +311,23 @@ export function TextEditorTab({
         {tb("Unfold All", <UnfoldVertical className={ico} />, () => run("editor.unfoldAll"))}
         {sep}
         {tb("Word Wrap", <WrapText className={ico} />, toggleWrap, { active: wordWrap })}
-        <div className="flex-1" />
-        {tb("Download", <Download className={ico} />, download, { label: "Download" })}
+        <Select
+          value={selectedLanguage}
+          onValueChange={(v) => {
+            if (v) setSelectedLanguage(v);
+          }}
+        >
+          <SelectTrigger className="ml-auto h-6 border-none bg-transparent px-1.5 text-[11px] text-muted-foreground shadow-none">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {LANGUAGES.map((lang) => (
+              <SelectItem key={lang.value} value={lang.value}>
+                {lang.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="flex-1 overflow-hidden">
         <Editor loading={<Loading className="h-full" />}
@@ -345,26 +348,6 @@ export function TextEditorTab({
             automaticLayout: true,
           }}
         />
-      </div>
-      <div className="flex-none h-6 px-2 bg-muted/50 border-t flex items-center justify-between text-[11px] text-muted-foreground">
-        <span className="truncate">{fullPath}</span>
-        <Select
-          value={selectedLanguage}
-          onValueChange={(v) => {
-            if (v) setSelectedLanguage(v);
-          }}
-        >
-          <SelectTrigger className="h-5 border-none bg-transparent shadow-none text-[11px] text-muted-foreground px-1.5 gap-1">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LANGUAGES.map((lang) => (
-              <SelectItem key={lang.value} value={lang.value}>
-                {lang.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
     </div>
   );
