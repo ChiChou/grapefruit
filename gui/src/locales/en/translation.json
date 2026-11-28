@@ -959,7 +959,7 @@
   "hook_http": "HTTP",
   "hook_crypto": "Crypto",
   "hook_privacy": "Privacy APIs",
-  "hook_expression": "Predicate & Expression Hooks",
+  "hook_expression": "Predicate & Expression",
   "hook_expression/create": "Construction",
   "hook_expression/evaluate": "Evaluation",
   "hook_flutter": "Flutter Channels",

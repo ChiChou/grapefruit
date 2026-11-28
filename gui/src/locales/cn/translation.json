@@ -947,7 +947,7 @@
   "hook_http": "HTTP",
   "hook_crypto": "加密",
   "hook_privacy": "隐私 API",
-  "hook_expression": "谓词与表达式 Hook",
+  "hook_expression": "谓词与表达式",
   "hook_expression/create": "创建",
   "hook_expression/evaluate": "求值",
   "hook_flutter": "Flutter 通道",
