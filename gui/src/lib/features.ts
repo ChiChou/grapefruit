@@ -18,7 +18,6 @@ import {
   Database,
   Cpu,
   Cable,
-  Search,
   Info,
   Package,
   Braces,
@@ -31,7 +30,6 @@ import {
   Archive,
   Lock,
   Map,
-  Binary,
   ChartNoAxesGantt,
   GitBranch,
 } from "lucide-react";
@@ -175,13 +173,6 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
     pf("ui_dump_tab", "uiDump", Layout, "inspect_ui", "home_ui_desc"),
     pf("webview_tab", "webview", Globe, "WebViews", "home_webview_desc"),
     pf("jsc_tab", "jsc", Code, "JSContext", "home_jsc_desc"),
-    pf(
-      "memory_scan_tab",
-      "memoryScan",
-      Search,
-      "memory_scanner",
-      "home_memory_scan_desc",
-    ),
     pf("nsurl_tab", "nsurl", Network, "NSURL", "home_nsurl_desc"),
     pf("xpc_tab", "xpc", Cable, "XPC", "home_xpc_desc"),
     pf(
@@ -201,13 +192,6 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       path: "/",
     }),
     pf("handles_tab", "handles", FolderOpen, "lsof", "home_lsof_desc"),
-    pf(
-      "memory_scan_tab",
-      "memoryScan",
-      Search,
-      "memory_scanner",
-      "home_memory_scan_desc",
-    ),
     pf("nsurl_tab", "nsurl", Network, "NSURL", "home_nsurl_desc"),
     pf("xpc_tab", "xpc", Cable, "XPC", "home_xpc_desc"),
     pf(
@@ -286,13 +270,6 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
       "lsof",
       "home_lsof_desc",
     ),
-    pf(
-      "memory_scan_tab",
-      "memoryScan",
-      Search,
-      "memory_scanner",
-      "home_memory_scan_desc",
-    ),
     pf("jni_trace_tab", "jni", Cpu, "jni_trace", "home_jni_desc"),
   ],
 };
@@ -312,5 +289,5 @@ export function getPanelFeatures(
   _runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", ""), pf("memory_address_tab", "memory", Binary, "Memory at Address", ""), pf("timeline_tab", "timeline", ChartNoAxesGantt, "Timeline", "")];
+  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", ""), pf("timeline_tab", "timeline", ChartNoAxesGantt, "Timeline", "")];
 }

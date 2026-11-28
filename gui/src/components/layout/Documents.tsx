@@ -1,4 +1,9 @@
-import { close } from "@/lib/close-document";
+import { WorkspaceActions } from "./WorkspaceActions";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
+import { Ellipsis, X } from "lucide-react";
+import { Button } from "../ui/button";
+import type { IDockviewHeaderActionsProps } from "dockview";
+import { close, canLeave } from "@/lib/close-document";
 import { URLDocument } from "../shared/URLSchemes";
 import { views, SessionDocument } from "./SessionViews";
 import { DockviewReact, DockviewDefaultTab, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type DockviewReadyEvent } from "dockview";
@@ -50,6 +55,25 @@ function Tab(props: IDockviewPanelHeaderProps) {
   }
   return <DockviewDefaultTab {...props} closeActionOverride={() => { const panel = props.containerApi.getPanel(props.api.id); if (panel) close(panel); }} />;
 }
+function Actions({ activePanel, panels }: IDockviewHeaderActionsProps) {
+  const closable = panels.filter((panel) => !["home", "files_tab"].includes(panel.id));
+  function closeGroup() {
+    const blocked = closable.find((panel) => !canLeave(panel.view.content.element));
+    if (blocked) { blocked.api.setActive(); return; }
+    for (const panel of closable) panel.api.close();
+  }
+  return <div className="flex items-center" aria-label="Tab group controls">
+    <WorkspaceActions panel={activePanel} panelCount={panels.length} />
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" title="Tab group actions" aria-label="Tab group actions" />}><Ellipsis className="size-3.5" /></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuItem variant="destructive" disabled={!closable.length} onClick={closeGroup}>
+          <X />Close {closable.length} {closable.length === 1 ? "tab" : "tabs"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </div>;
+}
 export function Documents({ onReady }: { onReady(event: DockviewReadyEvent): void }) {
-  return <DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} onReady={onReady} components={components} defaultRenderer="always" defaultTabComponent={Tab} />;
+  return <DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} onReady={onReady} components={components} defaultRenderer="always" defaultTabComponent={Tab} rightHeaderActionsComponent={Actions} />;
 }

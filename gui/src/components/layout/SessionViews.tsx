@@ -32,7 +32,6 @@ import { FruityKeychainItemTab } from "../tabs/FruityKeychainItemTab";
 import { FruityKeychainTab } from "../tabs/FruityKeychainTab";
 import { FruityUIDumpTab } from "../tabs/FruityUIDumpTab";
 import { MemoryPreviewTab } from "../tabs/MemoryPreviewTab";
-import { MemoryScanTab } from "../tabs/MemoryScanTab";
 import { FruityWebViewTab } from "../tabs/FruityWebViewTab";
 import { FruityJSCTab } from "../tabs/FruityJSCTab";
 import { FruityUserDefaultsTab } from "../tabs/FruityUserDefaultsTab";
@@ -71,6 +70,7 @@ import { R2DisasmTab } from "../tabs/R2DisasmTab";
 import { FridaConsoleTab } from "../tabs/FridaConsoleTab";
 import { ExpressionTab } from "../tabs/ExpressionTab";
 export const views = {
+    traceSummary: () => null,
     dyldCache: DyldCacheTab,
     moduleGraph: ModuleGraphTab,
     binaryLayout: BinaryLayoutTab,
@@ -94,7 +94,7 @@ export const views = {
     uiEvents: UIEventsTab,
     uiDump: FruityUIDumpTab,
     memory: MemoryPreviewTab,
-    memoryScan: MemoryScanTab,
+    memoryScan: MemoryRegionsTab,
     webview: FruityWebViewTab,
     jsc: FruityJSCTab,
     fridaConsole: FridaConsoleTab,
@@ -141,7 +141,7 @@ export function SessionDocument({ component, params }: { component: string; para
   const { pid } = useSession();
   const { t } = useTranslation();
   const { openSingletonPanel } = useDock();
-  if (params.workspacePid !== undefined && pid !== undefined && params.workspacePid !== pid) {
+  if (component !== "traceSummary" && params.workspacePid !== undefined && pid !== undefined && params.workspacePid !== pid) {
     const tool = component.startsWith("reactNative") ? "react-native" : component === "flutterEngine" ? "flutter" : "modules";
     const label = tool === "react-native" ? "React Native" : tool === "flutter" ? "Flutter" : t("modules");
     return <div className="flex h-full flex-col items-start justify-center gap-3 p-6 text-sm">

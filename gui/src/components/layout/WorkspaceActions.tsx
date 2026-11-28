@@ -1,3 +1,4 @@
+import type { IDockviewPanel } from "dockview";
 import { createContext, useContext } from "react";
 import { useTranslation } from "react-i18next";
 import { Keyboard, Columns2, Rows2, Maximize2, Minimize2, PanelBottom, PanelLeft, RotateCcw, Search } from "lucide-react";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 
 interface WorkspaceActionsValue {
   maximized?: boolean;
-  onMaximize?: () => void;
+  onMaximize?: (panel?: IDockviewPanel) => void;
   canSplit?: boolean;
   onSplit?: (position: "right" | "bottom") => void;
   sidebarVisible: boolean;
@@ -18,7 +19,7 @@ interface WorkspaceActionsValue {
 
 export const WorkspaceActionsContext = createContext<WorkspaceActionsValue | null>(null);
 
-export function WorkspaceActions() {
+export function WorkspaceActions({ panel, panelCount }: { panel?: IDockviewPanel; panelCount?: number } = {}) {
   const { t } = useTranslation();
   const actions = useContext(WorkspaceActionsContext);
   if (!actions) return null;
@@ -30,13 +31,14 @@ export function WorkspaceActions() {
     onOpenCommandPalette,
     onResetLayout,
   } = actions;
+  const group = panelCount !== undefined;
   const mac = /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
   return (
     <div className="native-chrome flex h-full items-center gap-0.5 px-1">
-      {actions.onSplit && <><Button variant="ghost" size="icon-xs" aria-label={t("split_right")} title={t("split_right")} disabled={!actions.canSplit} onClick={() => actions.onSplit?.("right")}><Columns2 /></Button><Button variant="ghost" size="icon-xs" aria-label={t("split_down")} title={t("split_down")} disabled={!actions.canSplit} onClick={() => actions.onSplit?.("bottom")}><Rows2 /></Button></>}
-      {actions.onMaximize && <Button variant="ghost" size="icon-xs" aria-label={t(actions.maximized ? "restore_group" : "maximize_group")} title={t(actions.maximized ? "restore_group" : "maximize_group")} onClick={actions.onMaximize}>{actions.maximized ? <Minimize2 /> : <Maximize2 />}</Button>}
-      <Button variant="ghost" size="icon-xs" aria-label={t("shortcuts")} title={t("shortcuts")} onClick={() => window.dispatchEvent(new Event("workspace:shortcuts"))}><Keyboard className="text-muted-foreground" /></Button>
+      {group && actions.onSplit && <><Button variant="ghost" size="icon-xs" aria-label={t("split_right")} title={t("split_right")} disabled={!panel || (panelCount ?? 0) < 2} onClick={() => panel?.api.moveTo({ group: panel.api.group, position: "right" })}><Columns2 /></Button><Button variant="ghost" size="icon-xs" aria-label={t("split_down")} title={t("split_down")} disabled={!panel || (panelCount ?? 0) < 2} onClick={() => panel?.api.moveTo({ group: panel.api.group, position: "bottom" })}><Rows2 /></Button></>}
+      {group && actions.onMaximize && <Button variant="ghost" size="icon-xs" aria-label={t(panel?.api.isMaximized() ? "restore_group" : "maximize_group")} title={t(panel?.api.isMaximized() ? "restore_group" : "maximize_group")} disabled={!panel} onClick={() => actions.onMaximize?.(panel)}>{panel?.api.isMaximized() ? <Minimize2 /> : <Maximize2 />}</Button>}
+      {!group && <><Button variant="ghost" size="icon-xs" aria-label={t("shortcuts")} title={t("shortcuts")} onClick={() => window.dispatchEvent(new Event("workspace:shortcuts"))}><Keyboard className="text-muted-foreground" /></Button>
       <Button
         variant="ghost"
         size="icon-xs"
@@ -77,7 +79,7 @@ export function WorkspaceActions() {
         onClick={onResetLayout}
       >
         <RotateCcw className="text-muted-foreground/60" />
-      </Button>
+      </Button></>}
     </div>
   );
 }

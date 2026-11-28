@@ -22,7 +22,7 @@ import { FlutterPanel } from "../panels/FlutterPanel";
 import { ReactNativePanel } from "../panels/ReactNativePanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
-const runtime = new Set(["classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memoryScan", "memory"]);
+const runtime = new Set(["classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memory"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
 const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "uiDump", "timeline"]);
 const foundation = new Set(["expression"]);

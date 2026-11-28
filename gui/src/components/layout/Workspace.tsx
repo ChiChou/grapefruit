@@ -56,7 +56,12 @@ function WorkspaceContent() {
   const selectTool = useCallback((name: string) => {
     setTool(name); setSidebarVisible(true);
   }, []);
+  const toggleTool = useCallback((name: string) => {
+    if (name === tool && sidebarVisible) setSidebarVisible(false);
+    else { setTool(name); setSidebarVisible(true); }
+  }, [sidebarVisible, tool]);
   const open = useCallback((input: AddPanelOptions) => {
+    if (input.component === "traceSummary") return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
     if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
@@ -72,6 +77,7 @@ function WorkspaceContent() {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { api.clear(); }
+    for (const panel of [...api.panels]) if (panel.api.component === "traceSummary") panel.api.close();
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);
@@ -93,13 +99,14 @@ function WorkspaceContent() {
     save();
     api.onDidLayoutChange(save);
     api.onDidActivePanelChange(save);
+    api.onDidMaximizedGroupChange(() => setMaximized(api.activePanel?.api.isMaximized() ?? false));
     setDock(api);
   }, [storageKey, device, mode, target, t]);
   useEffect(() => {
     if (!dock || !route) return;
     if (["classes", "modules", "urls", "extensions", "components", "il2cpp", "hooks", "flutter", "react-native"].includes(route)) selectTool(route);
     else {
-      const component = route === "files" ? "files" : route === "general" || route === "device" || route === "threads" ? "home" : Object.entries(routes).find(([, path]) => path === route)?.[0];
+      const component = route === "files" ? "files" : route === "general" || route === "device" ? "home" : Object.entries(routes).find(([, path]) => path === route)?.[0];
       const values = Object.fromEntries(new URLSearchParams(search));
       if (component && !(required[component] ?? []).some((key) => !values[key])) {
         const feature = getPanelFeatures(platform, mode, runtimes).find((item) => item.component === component);
@@ -171,10 +178,10 @@ function WorkspaceContent() {
   };
   const context = useMemo(() => ({ api: dock, openSingletonPanel: open, openFilePanel: open, resetLayout: reset }), [dock, open, reset]);
   return <R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}>
-    <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset, canSplit, onSplit: split, maximized, onMaximize: () => { const panel = dock?.activePanel; if (!panel) return; if (panel.api.isMaximized()) panel.api.exitMaximized(); else panel.api.maximize(); setMaximized(panel.api.isMaximized()); } }}>
+    <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset, canSplit, onSplit: split, maximized, onMaximize: (target) => { const panel = target ?? dock?.activePanel; if (!panel) return; if (panel.api.isMaximized()) panel.api.exitMaximized(); else panel.api.maximize(); setMaximized(panel.api.isMaximized()); } }}>
       <WorkspaceControls />
       <div className="flex h-full min-h-0">
-        <ActivityBar selected={tool} visible={sidebarVisible} select={selectTool} />
+        <ActivityBar selected={tool} visible={sidebarVisible} select={toggleTool} />
         <ResizablePanelGroup orientation="horizontal" autoSaveId={`${storageKey}:sidebar-size`}>
           <ResizablePanel id="tools" panelRef={sidebar} defaultSize={sidebarVisible ? "300px" : "0px"} minSize="240px" maxSize="45%" collapsible collapsedSize={0} onResize={(size) => setSidebarVisible(size.inPixels > 0)}>
             <div hidden={!sidebarVisible} className="h-full"><ToolPanel tool={tool} filePath={filePath} document={activeDocument} /></div>
