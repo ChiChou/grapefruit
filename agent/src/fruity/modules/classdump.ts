@@ -1,6 +1,7 @@
 import ObjC from "frida-objc-bridge";
 import { tree, type ClassTree } from "../../common/class-tree.js";
 import {
+  api,
   copyIvars,
   copyProperties,
   copyProtocols,
@@ -30,10 +31,77 @@ export interface ClassDetail {
   properties: Record<string, Property>;
 }
 
+interface ClassRef {
+  handle: NativePointer;
+  name: string;
+}
+
+let dataMask: NativePointer | undefined;
+
+function mask() {
+  if (dataMask) return dataMask;
+  const symbol = Process.getModuleByName("libobjc.A.dylib").findExportByName(
+    "objc_debug_class_rw_data_mask",
+  );
+  return (dataMask = symbol
+    ? symbol.readPointer()
+    : ptr("0x0000007ffffffff8"));
+}
+
+function rawNameAddress(handle: NativePointer) {
+  if (Process.pointerSize !== 8) return api.class_getName(handle);
+  try {
+    const data = handle.add(Process.pointerSize * 4).readPointer().and(mask());
+    const flags = data.readU32();
+    let ro = data;
+    if ((flags & 0xc0000000) !== 0) {
+      const tagged = data.add(8).readPointer();
+      const ext = !tagged.and(1).isNull();
+      ro = tagged.and(mask());
+      if (ext) ro = ro.readPointer().and(mask());
+    }
+    const name = ro.add(24).readPointer();
+    return name.isNull() ? null : name;
+  } catch {
+    return null;
+  }
+}
+
+function rawName(handle: NativePointer) {
+  try {
+    return rawNameAddress(handle)?.readUtf8String() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function classes(ownedBy?: ModuleMap): ClassRef[] {
+  const count = api.objc_getClassList(NULL, 0);
+  const handles = Memory.alloc(count * Process.pointerSize);
+  const actual = Math.min(api.objc_getClassList(handles, count), count);
+  const result: ClassRef[] = [];
+  for (let index = 0; index < actual; index++) {
+    const handle = handles.add(index * Process.pointerSize).readPointer();
+    const name = rawName(handle);
+    if (!name) continue;
+    if (ownedBy) {
+      const nameAddress = rawNameAddress(handle);
+      let path = nameAddress ? ownedBy.findPath(nameAddress) : null;
+      if (path === null) {
+        const descriptor = handle.add(Process.pointerSize * 8).readPointer();
+        path = ownedBy.findPath(descriptor);
+      }
+      if (path === null) continue;
+    }
+    result.push({ handle, name });
+  }
+  return result;
+}
+
 export function classesForModule(path: string) {
   const ownedBy = new ModuleMap((m) => m.path === path);
   if (!ObjC.available) throw new Error("Objective-C not available");
-  return ObjC.enumerateLoadedClassesSync({ ownedBy })[path];
+  return classes(ownedBy).map(({ name }) => name);
 }
 
 export function list(scope: string): string[] {
@@ -53,16 +121,17 @@ export function list(scope: string): string[] {
     ? moduleMaps[scope]
     : new ModuleMap((module) => module.path === scope);
 
-  const groupBy = ObjC.enumerateLoadedClassesSync({ ownedBy });
-  const all = [];
-  for (const mod in groupBy) {
-    all.push(...groupBy[mod]);
-  }
-  return all;
+  return classes(ownedBy).map(({ name }) => name);
 }
 
 export function inheritance(): ClassTree {
-  return tree(Object.keys(ObjC.classes), (name) => ObjC.classes[name].$superClass?.$className ?? null);
+  const refs = classes();
+  const parents = new Map<string, string | null>();
+  for (const { handle, name } of refs) {
+    const superclass = api.class_getSuperclass(handle);
+    parents.set(name, superclass.isNull() ? null : rawName(superclass));
+  }
+  return tree(refs.map(({ name }) => name), (name) => parents.get(name) ?? null);
 }
 
 export function inspect(name: string): ClassDetail {

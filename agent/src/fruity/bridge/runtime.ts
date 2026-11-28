@@ -19,7 +19,7 @@ interface ObjCApi {
   objc_msgSendSuper_fpret?: NativePointer;
 
   // libobjc - class management
-  objc_getClassList: Fn<number, [Ptr, Ptr]>;
+  objc_getClassList: Fn<number, [Ptr, number]>;
   objc_lookUpClass: Fn<NativePointer, [Ptr]>;
   objc_allocateClassPair: Fn<NativePointer, [Ptr, Ptr, Ptr]>;
   objc_disposeClassPair: Fn<void, [Ptr]>;
