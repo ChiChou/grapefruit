@@ -2,9 +2,11 @@ import type {
   MetaData,
   DirectoryListing,
 } from "@agent/fruity/modules/fs";
+import type { FolderContext } from "@agent/common/fs";
 
 export interface TreeNode {
   meta: MetaData;
+  context: FolderContext | null;
   children: TreeNode[] | null;
   isLoading: boolean;
   isExpanded: boolean;
@@ -23,6 +25,14 @@ export interface UploadFile {
   name: string;
   progress: number;
   error?: string;
+}
+
+export const FILE_DRAG = "application/x-igf-file";
+
+export interface FileDrag {
+  path: string;
+  name: string;
+  dir: boolean;
 }
 
 export interface LoadDirectoryFn {
@@ -55,6 +65,7 @@ export function typeFor(filename: string): string {
     case "js":
     case "css":
     case "xml":
+    case "intentdefinition":
     case "html":
     case "htm":
     case "xhtml":

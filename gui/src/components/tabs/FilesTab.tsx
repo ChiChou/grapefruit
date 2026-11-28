@@ -17,12 +17,14 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { ArrowUp } from "lucide-react";
 import { Mode, Platform, Status, useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
 import { useFruityMutation, useDroidMutation } from "@/lib/queries";
 import { DirectoryTree } from "./DirectoryTree";
 import { FileTable } from "./FileTable";
-import type { FilesTabParams, UploadFile } from "@/lib/explorer.ts";
+import { FILE_DRAG, type FileDrag, type FilesTabParams, type UploadFile } from "@/lib/explorer.ts";
 
 export type { FilesTabParams };
 
@@ -115,6 +117,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploadFiles, setUploadFiles] = useState<UploadFile[]>([]);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [treeRevision, setTreeRevision] = useState(0);
   const fsApi = isDroid ? droid : fruity;
   const apiReady = status === Status.Ready && !!fsApi;
 
@@ -127,7 +130,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     async (
       path: string,
     ): Promise<import("@agent/fruity/modules/fs").DirectoryListing> => {
-      if (!fsApi) return { cwd: "", writable: false, list: [] };
+      if (!fsApi) return { cwd: "", writable: false, context: { path: "", permissions: { read: false, write: false, execute: false, mode: null } }, list: [] };
       return fsApi.fs.ls(path);
     },
     [fsApi],
@@ -151,8 +154,12 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     (api, { path }) => api.fs.rm(path),
   );
 
+  const fruityMkdirMutation = useFruityMutation<boolean, { path: string }>((api, { path }) => api.fs.mkdirp(path));
+  const droidMkdirMutation = useDroidMutation<boolean, { path: string }>((api, { path }) => api.fs.mkdirp(path));
+
   const renameMutation = isDroid ? droidRenameMutation : fruityRenameMutation;
   const deleteMutation = isDroid ? droidDeleteMutation : fruityDeleteMutation;
+  const mkdirMutation = isDroid ? droidMkdirMutation : fruityMkdirMutation;
 
   const directoryRequest = useRef(0);
   const handleDirectorySelect = useCallback(
@@ -160,14 +167,14 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
       const request = ++directoryRequest.current;
       setIsLoading(true);
       loadDirectory(path)
-        .then(({ cwd, writable, list }) => {
+        .then(({ context, list }) => {
           if (request !== directoryRequest.current) return;
           const data = [...list].sort((a, b) => {
             if (a.dir !== b.dir) return a.dir ? -1 : 1;
             return a.name.localeCompare(b.name);
           });
-          setFullCwd(cwd);
-          setCwdWritable(writable);
+          setFullCwd(context.path);
+          setCwdWritable(context.permissions.write);
           setItems(data);
         })
         .catch(() => {
@@ -180,12 +187,14 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
 
   const handleDownload = useCallback(
     (fileName: string) => {
-      if (pid === undefined || fullCwd === null) return;
+      if (!device || pid === undefined || fullCwd === null) return;
 
-      const url = new URL(window.location.href);
-      url.pathname = `/api/download/${device}/${pid}`;
+      const url = new URL(`/api/download/${encodeURIComponent(device)}/${pid}`, window.location.origin);
       url.searchParams.set("path", `${fullCwd}/${fileName}`);
-      location.replace(url.toString());
+      const link = document.createElement("a");
+      link.href = url.toString();
+      link.download = fileName;
+      link.click();
     },
     [pid, device, fullCwd],
   );
@@ -252,6 +261,38 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     },
     [fullCwd, deleteMutation, t, handleDirectorySelect],
   );
+
+  const handleCreateFolder = useCallback(async (name: string) => {
+    if (!fullCwd) return;
+    if (name === "." || name === ".." || name.includes("/")) throw new Error(t("invalid_folder_name"));
+    if (items.some((item) => item.name === name)) throw new Error(t("file_exists"));
+    await mkdirMutation.mutateAsync({ path: `${fullCwd}/${name}` });
+    toast.success(t("folder_created"));
+    setTreeRevision((value) => value + 1);
+    handleDirectorySelect(fullCwd);
+  }, [fullCwd, handleDirectorySelect, items, mkdirMutation, t]);
+
+  const handleMove = useCallback(async (item: FileDrag, directory: string) => {
+    const source = item.path.replace(/\/$/, "");
+    const targetDirectory = directory.replace(/\/$/, "");
+    const target = `${targetDirectory}/${item.name}`;
+    if (source === target) return;
+    if (item.dir && (targetDirectory === source || targetDirectory.startsWith(source + "/"))) {
+      toast.error(t("folder_move_into_self"));
+      return;
+    }
+    try {
+      const listing = await loadDirectory(targetDirectory);
+      if (!listing.context.permissions.write) throw new Error(t("folder_read_only"));
+      if (listing.list.some((entry) => entry.name === item.name)) throw new Error(t("file_exists"));
+      await renameMutation.mutateAsync({ src: source, dst: target });
+      toast.success(t("file_moved"));
+      setTreeRevision((value) => value + 1);
+      if (fullCwd) handleDirectorySelect(fullCwd);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  }, [fullCwd, handleDirectorySelect, loadDirectory, renameMutation, t]);
 
   const uploadFileMutation = useMutation({
     mutationFn: async ({
@@ -323,6 +364,12 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
       setIsDragOver(false);
       if (!cwdWritable || !pid || !device || !fullCwd) return;
 
+      const internal = e.dataTransfer.getData(FILE_DRAG);
+      if (internal) {
+        await handleMove(JSON.parse(internal) as FileDrag, fullCwd);
+        return;
+      }
+
       // Try webkitGetAsEntry for folder support
       const dataItems = Array.from(e.dataTransfer.items);
       const allEntries: { file: File; targetPath: string }[] = [];
@@ -369,7 +416,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
       if (allEntries.length === 0) return;
       await uploadFileList(allEntries);
     },
-    [cwdWritable, pid, device, fullCwd, uploadFileList],
+    [cwdWritable, pid, device, fullCwd, handleMove, uploadFileList],
   );
 
   const handleBatchDelete = useCallback(
@@ -452,6 +499,9 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
   }, [storageKey, activeTab, fullCwd, showHidden]);
 
   const isReadOnly = !cwdWritable;
+  const activeRoot = roots?.[activeTab] ?? null;
+  const canGoUp = !!fullCwd && !!activeRoot && fullCwd !== activeRoot && fullCwd.startsWith(`${activeRoot}/`);
+  const goUp = () => { if (canGoUp && fullCwd) handleDirectorySelect(fullCwd.slice(0, fullCwd.lastIndexOf("/"))); };
   const visibleItems = showHidden
     ? items
     : items.filter((item) => !item.name.startsWith("."));
@@ -492,6 +542,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
               >
                 {roots && (
                   <DirectoryTree
+                    key={`bundle:${treeRevision}`}
                     root="!"
                     rootPath={roots.bundle}
                     apiReady={apiReady}
@@ -499,6 +550,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
                     loadDirectory={loadDirectory}
                     onDirectorySelect={handleDirectorySelect}
                     currentPath={activeTab === "bundle" ? fullCwd : null}
+                    onMove={handleMove}
                   />
                 )}
               </TabsContent>
@@ -506,6 +558,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
             <TabsContent value="home" className="flex-1 overflow-hidden mt-0">
               {roots && (
                 <DirectoryTree
+                  key={`home:${treeRevision}`}
                   root="~"
                   rootPath={roots.home}
                   apiReady={apiReady}
@@ -513,6 +566,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
                   loadDirectory={loadDirectory}
                   onDirectorySelect={handleDirectorySelect}
                   currentPath={activeTab === "home" ? fullCwd : null}
+                  onMove={handleMove}
                 />
               )}
             </TabsContent>
@@ -524,7 +578,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
             className="h-full relative flex flex-col"
             onDragOver={(e) => {
               e.preventDefault();
-              if (cwdWritable) setIsDragOver(true);
+              if (cwdWritable && !e.dataTransfer.types.includes(FILE_DRAG)) setIsDragOver(true);
             }}
             onDragLeave={() => setIsDragOver(false)}
             onDrop={handleDrop}
@@ -538,13 +592,13 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
             )}
             <div className="flex-1 min-h-0">
               <FileTable
-                controls={<label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+                controls={<>{canGoUp && <Button variant="ghost" size="icon-sm" onClick={goUp} aria-label={t("go_up")} title={t("go_up")}><ArrowUp className="h-3.5 w-3.5" /></Button>}<label className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
               <Checkbox
                 checked={showHidden}
                 onCheckedChange={(checked) => setShowHidden(checked === true)}
               />
               {t("show_hidden_files")}
-            </label>}
+            </label></>}
                 reveal={fullCwd === params.path ? params.reveal : undefined}
                 request={params.request}
                 items={visibleItems}
@@ -557,6 +611,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
                 onDelete={handleDelete}
                 onBatchDelete={handleBatchDelete}
                 onUpload={!isReadOnly ? handleUpload : undefined}
+                onCreateFolder={!isReadOnly ? handleCreateFolder : undefined}
                 onRefresh={
                   fullCwd ? () => handleDirectorySelect(fullCwd) : undefined
                 }

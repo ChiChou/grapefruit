@@ -6,7 +6,7 @@ import { perform } from "@/common/hooks/java.js";
 import { getContext } from "@/droid/lib/context.js";
 import { allocByteBuffer } from "@/droid/lib/jbytes.js";
 import * as file from "@/lib/file.js";
-import type { Roots } from "@/common/fs.js";
+import type { FolderContext, Roots } from "@/common/fs.js";
 
 export interface MetaData {
   name: string;
@@ -21,6 +21,7 @@ export interface MetaData {
 export interface DirectoryListing {
   cwd: string;
   writable: boolean;
+  context: FolderContext;
   list: MetaData[];
 }
 
@@ -59,13 +60,24 @@ export function roots(): Roots {
 export function ls(path: string) {
   return perform(() => {
     const File = Java.use("java.io.File");
-    const cwd = path;
-    const dir: JavaFile = File.$new(cwd);
+    const dir: JavaFile = File.$new(path);
 
-    if (!dir.exists()) throw new Error(`Path does not exist: ${cwd}`);
-    if (!dir.isDirectory()) throw new Error(`Not a directory: ${cwd}`);
+    if (!dir.exists()) throw new Error(`Path does not exist: ${path}`);
+    if (!dir.isDirectory()) throw new Error(`Not a directory: ${path}`);
 
+    const cwd = dir.getCanonicalPath();
     const writable = dir.canWrite();
+    const Os = Java.use("android.system.Os");
+    const mode = (Os.lstat(cwd).st_mode.value as number) & 0o7777;
+    const context: FolderContext = {
+      path: cwd,
+      permissions: {
+        read: dir.canRead(),
+        write: writable,
+        execute: dir.canExecute(),
+        mode,
+      },
+    };
     const files = dir.listFiles();
     const list: MetaData[] = [];
 
@@ -87,7 +99,7 @@ export function ls(path: string) {
       }
     }
 
-    return { cwd, writable, list } as DirectoryListing;
+    return { cwd, writable, context, list } as DirectoryListing;
   });
 }
 

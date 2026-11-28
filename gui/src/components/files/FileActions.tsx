@@ -32,7 +32,7 @@ export function FileActions({ name, path, capture }: { name: string; path?: stri
   const { t } = useTranslation();
   const { open, busy } = useFileOpen();
   return <>
-    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture })}>{t("file_open_analysis")}</DropdownMenuItem>
-    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture }, true)}>{t("file_new_window")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture })}>{t("file_analyze")}</DropdownMenuItem>
+    <DropdownMenuItem disabled={busy} onClick={() => void open(name, { path, capture }, true)}>{t("file_analyze_new_window")}</DropdownMenuItem>
   </>;
 }

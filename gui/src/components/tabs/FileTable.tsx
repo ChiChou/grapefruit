@@ -12,6 +12,7 @@ import {
   X,
   Loader2,
   Upload,
+  FolderPlus,
   RefreshCw,
   Ellipsis,
 } from "lucide-react";
@@ -43,7 +44,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MetaData } from "@agent/fruity/modules/fs";
-import { formatSize, formatDate, typeFor } from "@/lib/explorer.ts";
+import { FILE_DRAG, formatSize, formatDate, typeFor } from "@/lib/explorer.ts";
 
 interface FileTableProps {
   reveal?: string;
@@ -59,6 +60,7 @@ interface FileTableProps {
   onDelete: (fileName: string) => Promise<void>;
   onBatchDelete?: (fileNames: string[]) => Promise<void>;
   onUpload?: () => void;
+  onCreateFolder?: (name: string) => Promise<void>;
   onRefresh?: () => void;
   isReadOnly?: boolean;
 }
@@ -77,6 +79,7 @@ export function FileTable({
   onDelete,
   onBatchDelete,
   onUpload,
+  onCreateFolder,
   onRefresh,
   isReadOnly,
 }: FileTableProps) {
@@ -91,6 +94,9 @@ export function FileTable({
   const [selectedFiles, setSelectedFiles] = useState<Set<string>>(new Set());
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [showBatchDeleteDialog, setShowBatchDeleteDialog] = useState(false);
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuAnchor = menuPoint ? { getBoundingClientRect: () => new DOMRect(menuPoint.x, menuPoint.y, 0, 0) } : undefined;
 
@@ -270,6 +276,32 @@ export function FileTable({
     }
   };
 
+  const createFolder = async () => {
+    const name = newFolderName.trim();
+    if (!onCreateFolder || !name) return;
+    setIsCreatingFolder(true);
+    try {
+      await onCreateFolder(name);
+      setNewFolderName("");
+      setNewFolderOpen(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setIsCreatingFolder(false);
+    }
+  };
+
+  const createFolderButton = !isReadOnly && onCreateFolder ? <Button variant="ghost" size="icon-sm" onClick={() => setNewFolderOpen(true)} aria-label={t("new_folder")} title={t("new_folder")}><FolderPlus className="h-3.5 w-3.5" /></Button> : null;
+  const folderDialog = <Dialog open={newFolderOpen} onOpenChange={(open) => { if (!isCreatingFolder) setNewFolderOpen(open); }}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{t("new_folder")}</DialogTitle></DialogHeader>
+      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); void createFolder(); }}>
+        <Input autoFocus value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} aria-label={t("folder_name")} placeholder={t("folder_name")} />
+        <DialogFooter><Button type="button" variant="outline" disabled={isCreatingFolder} onClick={() => setNewFolderOpen(false)}>{t("cancel")}</Button><Button type="submit" disabled={isCreatingFolder || !newFolderName.trim()}>{t("create")}</Button></DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
+
   if (isLoading) {
     return (
       <div className="flex flex-col h-full">
@@ -282,6 +314,7 @@ export function FileTable({
             {cwd}
           </div>
         )}
+        {folderDialog}
       </div>
     );
   }
@@ -289,9 +322,11 @@ export function FileTable({
   if (items.length === 0) {
     return (
       <div className="flex flex-col h-full">
-        {(onRefresh || (!isReadOnly && onUpload)) && (
+        {(controls || onRefresh || (!isReadOnly && (onUpload || onCreateFolder))) && (
           <div className="flex h-9 items-center gap-2 px-3 border-b">
             {controls}
+            <div className="ml-auto flex items-center gap-2">
+            {createFolderButton}
             {!isReadOnly && onUpload && (
               <Button
                 variant="ghost"
@@ -313,6 +348,7 @@ export function FileTable({
                 <RefreshCw className="h-3 w-3" />
               </Button>
             )}
+            </div>
           </div>
         )}
         <div className="flex-1 flex items-center justify-center text-muted-foreground">
@@ -323,13 +359,14 @@ export function FileTable({
             {cwd}
           </div>
         )}
+        {folderDialog}
       </div>
     );
   }
 
   return (
     <div ref={root} className="flex flex-col h-full">
-      {(controls || (!isReadOnly && (selectedFiles.size > 0 || onUpload || onRefresh))) && (
+      {(controls || onRefresh || (!isReadOnly && (selectedFiles.size > 0 || onUpload || onCreateFolder))) && (
         <div className="flex h-9 items-center gap-2 px-3 border-b shrink-0">
           {controls}
           {selectedFiles.size > 0 && (
@@ -380,8 +417,9 @@ export function FileTable({
               </Dialog>
             </>
           )}
-          {(onUpload || onRefresh) && (
+          {(onCreateFolder || onUpload || onRefresh) && (
             <div className="flex items-center gap-2 ml-auto">
+              {createFolderButton}
               {onUpload && (
                 <Button
                   variant="ghost"
@@ -425,7 +463,7 @@ export function FileTable({
               const isDeleting = deletingFile === item.name;
 
               return (
-                <TableRow key={item.name} data-file-name={item.name} tabIndex={-1} className="group focus:bg-muted" onContextMenu={(event) => { if (isEditing) return; event.preventDefault(); setMenuPoint({ x: event.clientX, y: event.clientY }); setOpenMenu(item.name); }}>
+                <TableRow key={item.name} data-file-name={item.name} tabIndex={-1} draggable={!isReadOnly} className="group focus:bg-muted" onDragStart={(event) => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData(FILE_DRAG, JSON.stringify({ path: `${cwd.replace(/\/$/, "")}/${item.name}`, name: item.name, dir: item.dir })); }} onContextMenu={(event) => { if (isEditing) return; event.preventDefault(); setMenuPoint({ x: event.clientX, y: event.clientY }); setOpenMenu(item.name); }}>
                   {!isReadOnly && (
                     <TableCell>
                       <Checkbox
@@ -503,7 +541,7 @@ export function FileTable({
                       <div className="ml-auto flex shrink-0 gap-1">
                         {isFolder ? (
                           <DropdownMenu open={openMenu === item.name} onOpenChange={(open) => { setMenuPoint(null); setOpenMenu(open ? item.name : null); }}>
-                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" title="Folder actions" />}><Ellipsis className="h-4 w-4" /></DropdownMenuTrigger>
+                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" title={t("actions")} />}><Ellipsis className="h-4 w-4" /></DropdownMenuTrigger>
                             <DropdownMenuContent align="start" anchor={menuAnchor} positionMethod={menuAnchor ? "fixed" : undefined} className="min-w-52 whitespace-nowrap">
                               <DropdownMenuItem onClick={() => void copyPath(item.name)}>{t("copy_full_path")}</DropdownMenuItem>
                             </DropdownMenuContent>
@@ -516,7 +554,7 @@ export function FileTable({
                                   variant="ghost"
                                   size="icon"
                                   className="h-7 w-7 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-                                  title={t("open_with")}
+                                  title={t("actions")}
                                 />
                               }
                             >
@@ -529,17 +567,17 @@ export function FileTable({
                               className="min-w-52 whitespace-nowrap"
                             >
                               <FileActions name={item.name} path={`${cwd}/${item.name}`} />
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "text")}>{t("text_editor")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "hex")}>{t("hex_view")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "sqlite")}>{t("sqlite_editor")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "image")}>{t("image_preview")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "audio")}>{t("audio_preview")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "plist")}>{t("plist_preview")}</DropdownMenuItem>
-                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "nib")}>NIB Archive</DropdownMenuItem>}
-                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>Keyed Archive</DropdownMenuItem>}
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "font")}>{t("font_preview")}</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "car")}>Assets.car</DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => onPreview(item.name, "hermes")}>{t("hermes_open_with")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "text")}>{t("file_open_text")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "hex")}>{t("file_open_hex")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "sqlite")}>{t("file_open_sqlite")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "image")}>{t("file_preview_image")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "audio")}>{t("file_play_audio")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "plist")}>{t("file_view_plist")}</DropdownMenuItem>
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "nib")}>{t("file_inspect_nib")}</DropdownMenuItem>}
+                              {platform === "fruity" && <DropdownMenuItem onClick={() => onPreview(item.name, "archive")}>{t("file_inspect_archive")}</DropdownMenuItem>}
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "font")}>{t("file_preview_font")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "car")}>{t("file_inspect_assets")}</DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => onPreview(item.name, "hermes")}>{t("file_disassemble_hermes")}</DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem onClick={() => void copyPath(item.name)}>{t("copy_full_path")}</DropdownMenuItem>
                             </DropdownMenuContent>
@@ -607,6 +645,7 @@ export function FileTable({
           {cwd}
         </div>
       )}
+      {folderDialog}
     </div>
   );
 }

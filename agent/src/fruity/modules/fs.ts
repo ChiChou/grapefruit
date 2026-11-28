@@ -10,7 +10,7 @@ import { toJS } from "@/fruity/bridge/object.js";
 import { dump } from "@/fruity/lib/plist.js";
 import * as file from "@/lib/file.js";
 import { readdirSync, lstatSync } from "fs";
-import type { Roots } from "@/common/fs.js";
+import type { FolderContext, Roots } from "@/common/fs.js";
 
 export interface Item {
   type: "file" | "directory" | "symlink";
@@ -77,6 +77,7 @@ export function roots(): Roots {
 export interface DirectoryListing {
   cwd: string;
   writable: boolean;
+  context: FolderContext;
   list: MetaData[];
 }
 
@@ -89,7 +90,17 @@ export interface DirectoryListing {
 
 export function ls(path: string): DirectoryListing {
   const names = readdirSync(path);
+  const stat = lstatSync(path);
   const writable = file.isWritable(path);
+  const context: FolderContext = {
+    path,
+    permissions: {
+      read: file.isReadable(path),
+      write: writable,
+      execute: file.isExecutable(path),
+      mode: stat.mode & 0o7777,
+    },
+  };
   const list: MetaData[] = [];
 
   for (const name of names) {
@@ -124,7 +135,7 @@ export function ls(path: string): DirectoryListing {
     });
   }
 
-  return { cwd: path, writable, list };
+  return { cwd: path, writable, context, list };
 }
 
 export function rm(path: string) {

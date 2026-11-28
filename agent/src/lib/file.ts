@@ -71,6 +71,14 @@ export function isWritable(path: string): boolean {
   return posix.access(path, posix.W_OK) === 0;
 }
 
+export function isReadable(path: string): boolean {
+  return posix.access(path, posix.R_OK) === 0;
+}
+
+export function isExecutable(path: string): boolean {
+  return posix.access(path, posix.X_OK) === 0;
+}
+
 export function patch(path: string, expectedSize: number, patches: Patch[]) {
   validate(expectedSize, patches);
   const fd = posix.open(path, posix.O_RDWR, 0);

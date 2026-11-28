@@ -55,7 +55,9 @@ export const O_RDONLY = 0;
 export const O_RDWR = 2;
 export const SEEK_END = 2;
 export const SEEK_SET = 0;
+export const X_OK = 1;
 export const W_OK = 2;
+export const R_OK = 4;
 
 export function open(path: string, flags: number, mode: number): number {
   return getApi().open(Memory.allocUtf8String(path), flags, mode) as number;
