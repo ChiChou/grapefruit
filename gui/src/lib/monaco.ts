@@ -5,6 +5,7 @@ import CssWorker from "monaco-editor/language/css/css.worker.js?worker";
 import HtmlWorker from "monaco-editor/language/html/html.worker.js?worker";
 import JsonWorker from "monaco-editor/language/json/json.worker.js?worker";
 import TypeScriptWorker from "monaco-editor/language/typescript/ts.worker.js?worker";
+import "monaco-editor/languages/definitions/sql/register";
 
 type Environment = { getWorker(moduleId: string, label: string): Worker };
 
