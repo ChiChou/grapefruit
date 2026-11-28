@@ -1,10 +1,9 @@
 import { Loading } from "@/components/shared/Loading";
 import Editor from "@/components/shared/CodeEditor";
-import { useCallback, useMemo } from "react";
-import { Copy, Download, Loader2 } from "lucide-react";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { Copy, FileCode2, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import type { ViewProps } from "@/lib/workspace";
 import type { BeforeMount } from "@monaco-editor/react";
 
 import { useTheme } from "@/components/providers/ThemeProvider";
@@ -24,19 +23,52 @@ const setup: BeforeMount = (monaco) => {
   }
 };
 
-export interface ClassDumpParams {
-  className: string;
+export function ClassHeaderCode({
+  classInfo,
+  compact = false,
+}: {
+  classInfo: ClassDetail;
+  compact?: boolean;
+}) {
+  const { theme } = useTheme();
+  const content = useMemo(
+    () => header(classInfo as ClassDumpInfo),
+    [classInfo],
+  );
+  return <Editor
+    loading={<Loading className="h-full" />}
+    height="100%"
+    language="objective-c"
+    value={content}
+    theme={theme === "dark" ? "vs-dark" : "light"}
+    beforeMount={setup}
+    options={{
+      readOnly: true,
+      minimap: { enabled: false },
+      scrollBeyondLastLine: false,
+      wordWrap: "on",
+      fontSize: 13,
+      lineNumbers: compact ? "off" : "on",
+      folding: true,
+      automaticLayout: true,
+    }}
+  />;
 }
 
-export function FruityClassDumpTab({
-  params,
-}: ViewProps<ClassDumpParams>) {
+export function ClassDumpView({
+  className,
+  actions,
+  compact = false,
+}: {
+  className: string;
+  actions?: ReactNode;
+  compact?: boolean;
+}) {
   const { t } = useTranslation();
-  const { theme } = useTheme();
 
-  const { data: classInfo, isLoading } = useFruityQuery<ClassDetail>(
-    ["classDetail", params.className],
-    (api) => api.classdump.inspect(params.className),
+  const { data: classInfo, isLoading, error } = useFruityQuery<ClassDetail>(
+    ["classDetail", className],
+    (api) => api.classdump.inspect(className),
   );
 
   const content = useMemo(
@@ -49,16 +81,6 @@ export function FruityClassDumpTab({
     toast.success(t("copied"));
   }, [content, t]);
 
-  const handleDownload = useCallback(() => {
-    const blob = new Blob([content], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${params.className}.h`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [content, params.className]);
-
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground">
@@ -68,54 +90,36 @@ export function FruityClassDumpTab({
     );
   }
 
-  if (!classInfo) {
+  if (error || !classInfo) {
     return (
-      <div className="flex items-center justify-center h-full text-destructive">
-        {t("failed_to_load_class")}
+      <div role="alert" className="flex h-full items-center justify-center p-4 text-sm text-destructive">
+        {error?.message ?? t("failed_to_load_class")}
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex items-center gap-1 p-1 border-b shrink-0">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex min-h-10 shrink-0 items-center gap-1 border-b px-2 py-1">
+        <FileCode2 className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate font-mono text-xs" title={`${className}.h`}>
+          {className}.h
+        </span>
         <Button
           variant="ghost"
-          size="sm"
+          size={compact ? "icon-xs" : "sm"}
           onClick={handleCopy}
-          className="gap-1.5 h-7"
+          title={t("copy")}
+          aria-label={`Copy ${className} header`}
+          className={compact ? undefined : "gap-1.5"}
         >
-          <Copy className="h-3.5 w-3.5" />
-          {t("copy")}
+          <Copy className="size-3.5" />
+          {!compact && t("copy")}
         </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={handleDownload}
-          className="gap-1.5 h-7"
-        >
-          <Download className="h-3.5 w-3.5" />
-          {t("download")}
-        </Button>
+        {actions}
       </div>
       <div className="flex-1 min-h-0">
-        <Editor loading={<Loading className="h-full" />}
-          height="100%"
-          language="objective-c"
-          value={content}
-          theme={theme === "dark" ? "vs-dark" : "light"}
-          beforeMount={setup}
-          options={{
-            readOnly: true,
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            wordWrap: "on",
-            fontSize: 13,
-            lineNumbers: "on",
-            folding: true,
-            automaticLayout: true,
-          }}
-        />
+        <ClassHeaderCode classInfo={classInfo} compact={compact} />
       </div>
     </div>
   );

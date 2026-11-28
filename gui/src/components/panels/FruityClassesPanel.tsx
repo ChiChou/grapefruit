@@ -60,7 +60,6 @@ export function FruityClassesPanel() {
         <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
         {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
       </div>
-      <Button variant="ghost" size="sm" className="shrink-0 justify-start rounded-none border-b" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class tree", params: {} })}><GitBranch className="size-3.5" />Class tree</Button>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
           <div className="px-3 py-1.5 space-y-2">
@@ -101,13 +100,14 @@ export function FruityClassesPanel() {
                     variant="ghost"
                     size="icon"
                     className="h-6 w-6 shrink-0 text-muted-foreground"
-                    title="classdump"
+                    title={`Header / ${className}`}
+                    aria-label={`Header / ${className}`}
                     onClick={() =>
                       openFilePanel({
-                        id: `classdump_${className}`,
-                        component: "classDump",
-                        title: `Classdump - ${className}`,
-                        params: { className },
+                        id: `class_${className}`,
+                        component: "classDetail",
+                        title: className,
+                        params: { className, view: "header" },
                       })
                     }
                   >
@@ -119,6 +119,19 @@ export function FruityClassesPanel() {
           </div>
         )}
       </div>
+      <Button
+        variant="ghost"
+        className="h-10 w-full shrink-0 justify-start rounded-none border-t px-3"
+        onClick={() => openFilePanel({
+          id: "classHierarchy",
+          component: "classHierarchy",
+          title: "Class tree",
+          params: {},
+        })}
+      >
+        <GitBranch className="size-3.5" />
+        Class tree
+      </Button>
     </div>
   );
 }

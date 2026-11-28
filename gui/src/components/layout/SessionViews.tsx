@@ -26,7 +26,6 @@ import {
   ModuleExportedTab,
 } from "../tabs/ModuleViewTabs";
 import { FruityClassDetailTab } from "../tabs/FruityClassDetailTab";
-import { FruityClassDumpTab } from "../tabs/FruityClassDumpTab";
 import { DroidClassDetailTab } from "../tabs/DroidClassDetailTab";
 import { FruityBinaryCookieTab } from "../tabs/FruityBinaryCookieTab";
 import { FruityKeychainItemTab } from "../tabs/FruityKeychainItemTab";
@@ -87,7 +86,7 @@ export const views = {
     moduleSymbols: ModuleSymbolsTab,
     moduleExported: ModuleExportedTab,
     classDetail: FruityClassDetailTab,
-    classDump: FruityClassDumpTab,
+    classDump: (props: React.ComponentProps<typeof FruityClassDetailTab>) => <FruityClassDetailTab {...props} params={{ ...props.params, view: "header" }} />,
     javaClassDetail: DroidClassDetailTab,
     binaryCookie: FruityBinaryCookieTab,
     keychain: FruityKeychainTab,

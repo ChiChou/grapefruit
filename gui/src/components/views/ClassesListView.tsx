@@ -29,8 +29,10 @@ export function ClassesListView({ path }: { path: string }) {
   const keys = useList(ref, { grid: true, count: filtered.length, scroll: (index) => rows.scrollToIndex(Math.floor(index / columns)) });
   useEffect(() => { ref.current?.scrollTo({ top: 0 }); }, [term]);
   const open = (className: string, dump = false) => openFilePanel({
-    id: `${dump ? "classdump" : "class"}_${className}`, component: dump ? "classDump" : "classDetail",
-    title: dump ? `Classdump · ${className}` : className, params: { className },
+    id: `class_${className}`,
+    component: "classDetail",
+    title: className,
+    params: { className, view: dump ? "header" : "members" },
   });
   const highlight = (name: string) => {
     const index = name.toLowerCase().indexOf(term);
@@ -50,7 +52,7 @@ export function ClassesListView({ path }: { path: string }) {
           {filtered.slice(row.index * columns, (row.index + 1) * columns).map((name, column) => <div key={name} className="group flex min-w-0 items-center gap-2 border-b border-r border-border/30 px-3 hover:bg-muted/50 focus-within:bg-muted/50">
             <Braces aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
             <button type="button" data-nav-index={row.index * columns + column} title={name} onClick={() => open(name)} className="min-w-0 flex-1 truncate text-left font-mono text-xs">{highlight(name)}</button>
-            <Button size="icon-xs" variant="ghost" className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" title={`Classdump · ${name}`} aria-label={`Classdump · ${name}`} onClick={() => open(name, true)}><FileCode className="size-3" /></Button>
+            <Button size="icon-xs" variant="ghost" className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" title={`Header / ${name}`} aria-label={`Header / ${name}`} onClick={() => open(name, true)}><FileCode className="size-3" /></Button>
           </div>)}
         </div>)}
       </div> : <p className="p-4 text-xs text-muted-foreground">{t("no_results")}</p>}

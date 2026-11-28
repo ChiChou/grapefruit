@@ -5,7 +5,9 @@ import {
   Braces,
   Check,
   Code,
-  FileCode,
+  Copy,
+  FileCode2,
+  GitBranch,
   Loader2,
   Search,
 } from "lucide-react";
@@ -26,7 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDock } from "@/context/DockContext";
 import { Status, type StatusType, useSession } from "@/context/SessionContext";
 import { useRepl } from "@/context/useRepl";
-import { ObjCTypeParser } from "@/lib/codegen/header";
+import { header, ObjCTypeParser, type ClassDumpInfo } from "@/lib/codegen/header";
 import {
   formatObjCMethod,
   objc,
@@ -37,9 +39,11 @@ import { cn } from "@/lib/utils";
 import { control, type ViewProps } from "@/lib/workspace";
 
 import type { ClassDetail } from "@agent/fruity/modules/classdump";
+import { ClassHeaderCode } from "./FruityClassDumpTab";
 
 export interface ClassDetailParams {
   className: string;
+  view?: "members" | "header";
 }
 
 type Method = ClassDetail["methods"][number];
@@ -94,6 +98,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
   const { t } = useTranslation();
   const { fruity, status } = useSession();
   const { appendCode } = useRepl();
+  const [view, setView] = useState<"members" | "header">(params.view ?? "members");
   const [section, setSection] = useState<Section>("methods");
   const [showInherited, setShowInherited] = useState(false);
   const [search, setSearch] = useState("");
@@ -108,11 +113,12 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
   );
 
   useEffect(() => {
+    setView(params.view ?? "members");
     setSection("methods");
     setSearch("");
     setSelected(new Set());
     setMember(undefined);
-  }, [params.className]);
+  }, [params.className, params.view]);
 
   const openClass = useCallback((className: string) => {
     openFilePanel({
@@ -132,15 +138,21 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
     });
   }, [openFilePanel]);
 
-  const openClassDump = useCallback(() => {
+  const openClassTree = useCallback(() => {
     if (!classInfo) return;
     openFilePanel({
-      id: `classDump_${classInfo.name}`,
-      component: "classDump",
-      title: `${classInfo.name}.h`,
+      id: "classHierarchy",
+      component: "classHierarchy",
+      title: "Class tree",
       params: { className: classInfo.name },
     });
   }, [classInfo, openFilePanel]);
+
+  const copyHeader = useCallback(() => {
+    if (!classInfo) return;
+    void navigator.clipboard.writeText(header(classInfo as ClassDumpInfo));
+    toast.success(t("copied"));
+  }, [classInfo, t]);
 
   const own = useMemo(() => new Set(classInfo?.ownMethods ?? []), [
     classInfo?.ownMethods,
@@ -302,7 +314,10 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <header className="flex shrink-0 items-center gap-4 border-b px-4 py-2">
+      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b px-3 py-2">
+        <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-300">
+          <Braces className="size-4" />
+        </div>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-2">
             <h2
@@ -331,13 +346,42 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
             {classInfo.module}
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={openClassDump}>
-          <FileCode className="size-3.5" />
-          {t("class_dump")}
+        <div role="tablist" aria-label="Class view" className="flex items-center rounded-md border p-0.5">
+          <Button
+            role="tab"
+            aria-selected={view === "members"}
+            variant={view === "members" ? "secondary" : "ghost"}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setView("members")}
+          >
+            <Braces className="size-3.5" />
+            Members
+          </Button>
+          <Button
+            role="tab"
+            aria-selected={view === "header"}
+            variant={view === "header" ? "secondary" : "ghost"}
+            size="sm"
+            className="h-7 px-2"
+            onClick={() => setView("header")}
+          >
+            <FileCode2 className="size-3.5" />
+            Header
+          </Button>
+        </div>
+        {view === "header" && <Button variant="ghost" size="icon-sm" title={t("copy")} aria-label={`Copy ${classInfo.name} header`} onClick={copyHeader}>
+          <Copy className="size-3.5" />
+        </Button>}
+        <Button variant="ghost" size="sm" onClick={openClassTree}>
+          <GitBranch className="size-3.5" />
+          Class tree
         </Button>
       </header>
 
-      <Tabs
+      {view === "header"
+        ? <div role="tabpanel" aria-label={`${classInfo.name} header`} className="min-h-0 flex-1"><ClassHeaderCode classInfo={classInfo} /></div>
+        : <Tabs
         value={section}
         onValueChange={(value) => {
           setSection(value as Section);
@@ -696,7 +740,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
             </aside>
           </ResizablePanel>
         </ResizablePanelGroup>
-      </Tabs>
+      </Tabs>}
     </div>
   );
 }
