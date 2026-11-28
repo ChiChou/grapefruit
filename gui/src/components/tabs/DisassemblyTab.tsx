@@ -21,6 +21,7 @@ import { RenameDialog } from "@/components/shared/RenameDialog";
 export interface DisassemblyTabParams {
   address: string;
   name?: string;
+  modulePath?: string;
 }
 
 type ViewMode = "disassembly" | "graph" | "decompiler";
@@ -45,7 +46,6 @@ export function DisassemblyTab({
   const { cmd, disassemble, graph, isReady, error: sessionError } = useR2Session();
 
   const [renameOpen, setRenameOpen] = useState(false);
-
   const fetchDisassembly = useCallback(
     async (withBytes: boolean) => {
       if (withBytes) {
@@ -111,8 +111,8 @@ export function DisassemblyTab({
         for (const block of cfg.blocks) {
           const id = `bb_${block.addr.toString(16)}`;
           const lines = (block.ops ?? []).map(
-            (op: { disasm?: string; offset: number }) =>
-              op.disasm ?? `unknown @ 0x${op.offset.toString(16)}`,
+            (op: { disasm?: string; offset?: number; addr?: number; size?: number }) =>
+              op.disasm ?? `unknown @ 0x${(op.addr ?? op.offset ?? 0).toString(16)}`,
           );
           nodes.push({ id, label: `0x${block.addr.toString(16)}`, lines });
           if (block.jump !== undefined) {

@@ -37,11 +37,7 @@
     --dv-activegroup-visiblepanel-tab-color: var(--foreground);
     --dv-activegroup-hiddenpanel-tab-color: var(--muted-foreground);
     --dv-inactivegroup-visiblepanel-tab-color: var(--muted-foreground);
-    --dv-inactivegroup-hiddenpanel-tab-color: color-mix(
-        in oklch,
-        var(--muted-foreground) 60%,
-        transparent
-    );
+    --dv-inactivegroup-hiddenpanel-tab-color: var(--muted-foreground);
     --dv-separator-border: var(--border);
     --dv-paneview-header-border-color: var(--border);
     --dv-scrollbar-background-color: color-mix(

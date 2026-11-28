@@ -338,7 +338,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
               {filteredEntries.length} event
               {filteredEntries.length !== 1 ? "s" : ""}
             </span>
-            <Button
+            <Button aria-label="Scroll to latest" title="Scroll to latest"
               variant="ghost"
               size="icon"
               className="h-8 w-8"
@@ -351,7 +351,7 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
             >
               <ChevronsDown className="w-4 h-4" />
             </Button>
-            <Button
+            <Button aria-label="Clear captured events" title="Clear captured events"
               variant="ghost"
               size="icon"
               className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
@@ -380,8 +380,8 @@ export function FlutterMethodChannelsTab({ channel = "", source }: { channel?: s
           <ResizablePanel defaultSize="35%" minSize="15%">
             <div className="h-full overflow-auto p-3 text-xs">
               <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">{selectedEntry.event.phase ?? "Uncorrelated message"}{selectedEntry.event.outcome ? ` · ${selectedEntry.event.outcome}` : ""}</span><Button size="xs" variant="ghost" className="ml-auto" onClick={() => setSelectedId(null)}>Close</Button></div>
-                {correlations.has(selectedEntry.id) ? <Button size="xs" variant="secondary" onClick={() => { setSearchFilter(""); setShowDart(true); setShowNative(true); setSelectedId(correlations.get(selectedEntry.id)!.peer); }}>{correlations.get(selectedEntry.id)!.elapsed} ms · Related {selectedEntry.event.phase === "result" ? "request" : "result"}</Button> : <p className="text-muted-foreground">{selectedEntry.event.expectsReply === false ? "No reply requested" : "No confirmed pair in captured history"}</p>}
+                <div className="flex flex-wrap items-center gap-2"><span className="text-muted-foreground">{selectedEntry.event.phase ?? "Uncorrelated message"}{selectedEntry.event.outcome ? ` / ${selectedEntry.event.outcome}` : ""}</span><Button size="xs" variant="ghost" className="ml-auto" onClick={() => setSelectedId(null)}>Close</Button></div>
+                {correlations.has(selectedEntry.id) ? <Button size="xs" variant="secondary" onClick={() => { setSearchFilter(""); setShowDart(true); setShowNative(true); setSelectedId(correlations.get(selectedEntry.id)!.peer); }}>{correlations.get(selectedEntry.id)!.elapsed} ms / Related {selectedEntry.event.phase === "result" ? "request" : "result"}</Button> : <p className="text-muted-foreground">{selectedEntry.event.expectsReply === false ? "No reply requested" : "No confirmed pair in captured history"}</p>}
                 <div className="space-y-1">
                   <div>
                     <span className="text-muted-foreground">{t("time")}: </span>

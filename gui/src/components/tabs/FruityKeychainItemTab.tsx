@@ -42,7 +42,7 @@ export function ItemInspector({ item, open, missing = false }: { item: KeyChainI
     {missing && <p role="alert" className="border-b px-3 py-2 text-xs text-destructive">{t("keychain_item_missing")}</p>}
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-1">
       <KeyRound className="size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1 basis-40"><h2 className="truncate text-sm font-medium" title={name(item)}>{name(item)}</h2><p className="truncate text-[11px] text-muted-foreground">{t(`keychain_kind_${item.clazz}`, item.clazz ?? "—")}{item.account && ` · ${item.account}`}</p></div>
+      <div className="min-w-0 flex-1 basis-40"><h2 className="truncate text-sm font-medium" title={name(item)}>{name(item)}</h2><p className="truncate text-[11px] text-muted-foreground">{t(`keychain_kind_${item.clazz}`, item.clazz ?? "—")}{item.account && ` / ${item.account}`}</p></div>
       <div className="flex shrink-0 items-center gap-1">
         <Tabs value={view} onValueChange={(value) => setView(String(value))}><TabsList><TabsTrigger value="attributes">{t("keychain_attributes")}</TabsTrigger><TabsTrigger value="data">{t("data")}</TabsTrigger></TabsList></Tabs>
         <div className="flex items-center gap-1"><Button variant="ghost" size="icon-xs" aria-label={t("download")} title={t("download")} disabled={!data} onClick={download}><Download className="size-3.5" /></Button><Button variant="ghost" size="icon-xs" aria-label={t("copy")} title={t("copy")} disabled={!data} onClick={() => void copy()}><Copy className="size-3.5" /></Button></div>

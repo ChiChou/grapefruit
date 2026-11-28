@@ -78,7 +78,7 @@ export function WorkspaceControls() {
       </PopoverContent>
     </Popover>}
     <Popover open={hooksOpen} onOpenChange={setHooksOpen}>
-      <PopoverTrigger className={trigger} aria-label={`${t("hooks")} · ${count}`} title={t("hooks")}><Anchor className="size-3.5" />{t("hooks")}<span className={`font-mono tabular-nums ${count ? "text-emerald-500" : ""}`}>{count}</span></PopoverTrigger>
+      <PopoverTrigger className={trigger} aria-label={`${t("hooks")} / ${count}`} title={t("hooks")}><Anchor className="size-3.5" />{t("hooks")}<span className={`font-mono tabular-nums ${count ? "text-emerald-500" : ""}`}>{count}</span></PopoverTrigger>
       <PopoverContent align="end" className="max-h-[min(600px,80vh)] w-[min(480px,90vw)] gap-0 overflow-hidden p-0">
         <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b px-3 py-1">
           <PopoverTitle className="mr-1 text-xs">{t("hooks")}</PopoverTitle><span className="mr-auto text-xs text-muted-foreground">{count} {t("active")}</span>

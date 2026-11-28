@@ -174,9 +174,9 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
         <dt className="text-muted-foreground">{t("runtime_js_libraries")}</dt>
         <dd className="truncate font-mono">{query.data?.engine ?? "—"}</dd>
         <dt className="text-muted-foreground">Instance</dt>
-        <dd className="font-mono">{instance.arch} · {instance.handle}</dd>
+        <dd className="font-mono">{instance.arch} / {instance.handle}</dd>
         <dt className="text-muted-foreground">Native modules</dt>
-        <dd>{query.data?.modules.length ?? 0} registered · {query.data?.modules.filter((item) => item.initialized).length ?? 0} initialized</dd>
+        <dd>{query.data?.modules.length ?? 0} registered / {query.data?.modules.filter((item) => item.initialized).length ?? 0} initialized</dd>
         <dt className="text-muted-foreground">{t("bundle")}</dt>
         <dd className="truncate font-mono" title={query.data?.bundle ?? ""}>
           {query.data?.bundle ?? "—"}
@@ -189,7 +189,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
             <TableHeader>
               <TableRow>
                 <TableHead>
-                  {t("runtime_native_modules")} · {modules.length}
+                  {t("runtime_native_modules")} / {modules.length}
                 </TableHead>
                 <TableHead>{t("runtime_initialized")}</TableHead>
               </TableRow>
@@ -238,7 +238,7 @@ export function ReactInspector({ instance, module, actions }: { instance: RNInst
                 <span className="text-xs text-muted-foreground">
                 {platform === "droid"
                   ? "@ReactMethod"
-                  : t("runtime_native_methods")} · {visibleMethods.length}</span>
+                  : t("runtime_native_methods")} / {visibleMethods.length}</span>
                 <Input data-search className="ml-auto h-7 min-w-24 max-w-sm flex-1 text-xs" aria-label="Search native methods" placeholder="Search native methods" value={methodSearch} onChange={(event) => setMethodSearch(event.target.value)} />
               </div>
               {methods.isPending ? (
@@ -321,7 +321,7 @@ export function FlutterEngines({ data, initial = "" }: { data: FlutterDetails | 
       {selected && (
         <>
           <h3 className="border-y px-3 py-2 text-xs text-muted-foreground">
-            {t("runtime_plugins")} · {selected.plugins.length}
+            {t("runtime_plugins")} / {selected.plugins.length}
           </h3>
           <Table>
             <TableBody>

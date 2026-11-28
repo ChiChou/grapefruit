@@ -62,7 +62,7 @@ function ValueEditor({ item, close }: { item: UserDefaultsItem; close(): void })
     } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
   }
   return <div className="space-y-1"><div className="flex items-center gap-2">
-    <Input autoFocus aria-label={`${t("value")} · ${item.key}`} value={value}
+    <Input autoFocus aria-label={`${t("value")} / ${item.key}`} value={value}
       disabled={mutation.isPending} onFocus={(event) => event.target.select()}
       onChange={(event) => { setValue(event.target.value); setError(""); }}
       onKeyDown={(event) => {
@@ -218,13 +218,13 @@ export function FruityUserDefaultsTab() {
         minSize: 200,
         cell: ({ row }) => {
           const item = row.original;
-          if (item.type === "data" && item.raw !== undefined) return <button type="button" aria-label={`${t("bytes")} · ${item.key}`} aria-expanded={expanded.has(item.key)} onClick={() => { if (!canLeave(list.current)) return; setExpanded((old) => { const next = new Set(old); if (!next.delete(item.key)) next.add(item.key); return next; }); }} className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"><ChevronRight className={`size-3.5 ${expanded.has(item.key) ? "rotate-90" : ""}`} />{Math.max(0, Math.floor(item.raw.length * 3 / 4) - (item.raw.match(/=+$/)?.[0].length ?? 0))} B</button>;
+          if (item.type === "data" && item.raw !== undefined) return <button type="button" aria-label={`${t("bytes")} / ${item.key}`} aria-expanded={expanded.has(item.key)} onClick={() => { if (!canLeave(list.current)) return; setExpanded((old) => { const next = new Set(old); if (!next.delete(item.key)) next.add(item.key); return next; }); }} className="inline-flex items-center gap-1.5 font-mono text-xs hover:underline"><ChevronRight className={`size-3.5 ${expanded.has(item.key) ? "rotate-90" : ""}`} />{Math.max(0, Math.floor(item.raw.length * 3 / 4) - (item.raw.match(/=+$/)?.[0].length ?? 0))} B</button>;
           if (editingKey === item.key) return <ValueEditor item={item} close={() => setEditingKey(null)} />;
           return (
             <pre
               className="font-mono text-xs whitespace-pre-wrap break-all max-h-32 overflow-auto"
               onDoubleClick={() => startEdit(item)}
-              title={item.type === "string" || item.type === "number" ? `${t("edit")} · ${item.readable}` : item.readable}
+              title={item.type === "string" || item.type === "number" ? `${t("edit")} / ${item.readable}` : item.readable}
             >
               {item.readable}
             </pre>

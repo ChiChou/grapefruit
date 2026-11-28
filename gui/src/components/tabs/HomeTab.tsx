@@ -23,9 +23,9 @@ function Summary({ label, rows, languages, development }: { label?: string; rows
       {rows.filter(([, value]) => value !== undefined && value !== "N/A" && value !== "").map(([name, value]) => <div key={name} className="flex gap-2"><dt className="text-muted-foreground">{name}</dt><dd>{value}</dd></div>)}
     </dl>
     {names.length > 0 && <Popover>
-      <PopoverTrigger render={<Button variant="ghost" size="xs" className="h-6 px-1 text-muted-foreground" />}>{t("supported_languages")} · {names.length}</PopoverTrigger>
+      <PopoverTrigger render={<Button variant="ghost" size="xs" className="h-6 px-1 text-muted-foreground" />}>{t("supported_languages")} / {names.length}</PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] gap-3">
-        <PopoverTitle className="text-xs">{t("supported_languages")} · {names.length}</PopoverTitle>
+        <PopoverTitle className="text-xs">{t("supported_languages")} / {names.length}</PopoverTitle>
         {development && <p className="text-xs text-muted-foreground">{t("development_language")}: {development}</p>}
         <ul className="grid max-h-64 grid-cols-2 gap-x-4 gap-y-2 overflow-auto text-xs">{names.map((name, index) => <li key={index}>{name}</li>)}</ul>
       </PopoverContent>
@@ -81,7 +81,7 @@ export function HomeTab() {
             {mode === Mode.App ? (platform === "droid" ? <DroidSummary /> : <FruitySummary />) : <div className="space-y-2">
               <h1 className="text-xl font-medium">{bundle || `PID ${pid ?? "—"}`}</h1>
               {process.isPending && <Loading className="justify-start p-0" />}
-              {process.data && <p className="text-xs text-muted-foreground">{process.data.platform} · {process.data.arch} · {process.data.pointerSize * 8}-bit</p>}
+              {process.data && <p className="text-xs text-muted-foreground">{process.data.platform} / {process.data.arch} / {process.data.pointerSize * 8}-bit</p>}
             </div>}
           </div>
         </header>

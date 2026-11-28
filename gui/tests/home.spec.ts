@@ -26,7 +26,7 @@ test("Home trims duplicated navigation and keeps lengthy metadata accessible", a
   await expect(home.getByRole("heading", { name: "Fixture", exact: true })).toBeVisible();
   await expect(home.getByRole("button", { name: "Memory Scanner", exact: true })).toHaveCount(0);
   await expect(home.getByText("Ready", { exact: true })).toHaveCount(0);
-  const languages = home.getByRole("button", { name: "Languages · 41", exact: true });
+  const languages = home.getByRole("button", { name: "Languages / 41", exact: true });
   await languages.click();
   const popup = page.getByRole("dialog");
   await expect(popup).toContainText("German");
@@ -50,8 +50,8 @@ test("Home exposes findings and runtime tools only after detection", async ({ pa
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
   await expect(page.getByRole("heading", { name: "Fixture" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Insights" })).toContainText("File sharing enabled");
-  await expect(page.getByRole("button", { name: "Permissions · 1" })).toBeVisible();
-  await page.getByText("Background modes · 1", { exact: true }).click();
+  await expect(page.getByRole("button", { name: "Permissions / 1" })).toBeVisible();
+  await page.getByText("Background modes / 1", { exact: true }).click();
   await expect(page.getByText("audio", { exact: true })).toBeVisible();
   await page.getByRole("region", { name: "Insights" }).getByRole("button", { name: "Info.plist" }).click();
   await expect(page.locator("output")).toHaveText("infoPlist");

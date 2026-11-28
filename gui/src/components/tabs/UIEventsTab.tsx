@@ -36,7 +36,7 @@ export function UIEventsTab({ params }: ViewProps<{ id: string }>) {
   if (query.isPending) return <Loading />;
   const handler = model.handlers.get(selected);
   return <div className="@container flex h-full min-h-0 flex-col">
-    <div className="flex min-h-9 items-center gap-3 border-b px-3 text-xs"><span>{query.data?.items.length ?? 0} registrations</span><span className="text-muted-foreground">{query.data && new Date(query.data.capturedAt).toLocaleTimeString()}</span><Button size="icon-xs" variant="ghost" aria-label="Refresh UI handlers" title="Refresh handlers" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></div>
+    <div className="flex min-h-9 items-center gap-3 border-b px-3 text-xs"><span>{query.data?.items.length ?? 0} registrations</span><Button size="icon-xs" variant="ghost" aria-label="Refresh UI handlers" title="Refresh handlers" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? "animate-spin" : ""} /></Button></div>
     {query.error && <p role="alert" className="border-b p-3 text-xs text-destructive">{query.error.message}</p>}
     {query.data?.truncated && <p className="p-2 text-xs text-muted-foreground">Registration limit reached; this view is partial.</p>}
     {query.data?.issues.map((issue, i) => <p key={i} role="alert" className="p-2 text-xs text-destructive">{issue}</p>)}

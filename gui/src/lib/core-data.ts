@@ -42,7 +42,7 @@ export function model(archive: Archive): Model | null {
   const nodes = result.map((entity, id): Node => {
     const fields: Field[] = entity.relationships.map((relationship) => ({ name: `${relationship.name} ${relationship.count}`, value: relationship.rule ?? "", target: relationship.target }));
     if (entity.parent !== undefined) fields.push({ name: "Inherits", value: "", target: entity.parent });
-    return { id, type: entity.name, summary: `${entity.attributes.length} attributes · ${entity.relationships.length} relationships`, fields, incoming: [] };
+    return { id, type: entity.name, summary: `${entity.attributes.length} attributes / ${entity.relationships.length} relationships`, fields, incoming: [] };
   });
   for (const node of nodes) for (const field of node.fields) if (field.target !== undefined) nodes[field.target].incoming.push(node.id);
   return { entities: result, graph: { nodes, edges: nodes.reduce((count, node) => count + node.fields.filter((field) => field.target !== undefined).length, 0), cycles: 0, issues: [], roots: nodes.map((node) => ({ name: node.type, value: "", target: node.id })) } };

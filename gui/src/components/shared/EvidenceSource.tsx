@@ -23,5 +23,5 @@ export function SourceLink({ source }: { source?: EvidenceSource }) {
       openFilePanel({ id: `file:${source!.fileId}`, component: "file", title: source!.name, params: { id: source!.fileId } });
     } catch (error) { toast.error(String(error)); }
   }
-  return <Button variant="ghost" size="sm" className="max-w-full min-w-0" title={`Source: ${source.name} · ${source.location.section} #${source.location.item}`} onClick={() => void open()}><ArrowUpLeft className="size-3.5 shrink-0" /><span className="truncate">{source.name} · #{source.location.item}</span></Button>;
+  return <Button variant="ghost" size="sm" className="max-w-full min-w-0" title={`Source: ${source.name} / ${source.location.section} #${source.location.item}`} onClick={() => void open()}><ArrowUpLeft className="size-3.5 shrink-0" /><span className="truncate">{source.name} / #{source.location.item}</span></Button>;
 }

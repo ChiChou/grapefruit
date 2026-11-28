@@ -94,7 +94,7 @@ export function FruityUIDumpTab() {
   const { t } = useTranslation();
   const cache = useQueryClient();
   const inspector = useRef<HTMLDivElement>(null);
-  const { fruity } = useSession();
+  const { fruity, device, identifier, socket } = useSession();
   const { openFilePanel } = useDock();
   const [mode, setMode] = useState<"screenshot" | "3d">(() => {
     try {
@@ -127,7 +127,7 @@ export function FruityUIDumpTab() {
       return api.ui.dump({ preview: true, selected: args.id });
     },
     { onSuccess: (tree, args) => {
-      cache.setQueryData(["fruity", "uiDump", "preview"], tree);
+      cache.setQueryData(["fruity", "uiDump", "preview", device, identifier, socket?.id], tree);
       setSelection(current => {
         if (current?.id !== args.id) return current;
         return tree?.selected ? nodeById(tree, tree.selected) ?? current : current;
@@ -136,7 +136,7 @@ export function FruityUIDumpTab() {
   );
 
   const select = (node: UIDumpNode) => {
-    if (edit.isPending) return;
+    if (edit.isPending || isFetching) return;
     if (matches && !matches.has(node.id)) setSearch("");
     setSelection(node);
     edit.reset();

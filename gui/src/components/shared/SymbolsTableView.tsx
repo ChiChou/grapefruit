@@ -85,10 +85,10 @@ export function SymbolsTableView({
         id: `disasm_${address}`,
         component: "disassembly",
         title: name ? `${name}` : address,
-        params: { address, name },
+        params: { address, name, modulePath },
       });
     },
-    [openFilePanel],
+    [modulePath, openFilePanel],
   );
 
   const openClassTab = useCallback(
@@ -212,8 +212,8 @@ export function SymbolsTableView({
       cols.push({
         id: "select",
         header: ({ table }) => <Checkbox aria-label="Select all" checked={table.getIsAllPageRowsSelected()} indeterminate={table.getIsSomePageRowsSelected()} onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)} />,
-        size: 90,
-        minSize: 90,
+        size: 136,
+        minSize: 136,
         cell: ({ row }) => {
           const item = row.original;
           if (!isFunction(item)) return <span className="h-4 w-4" />;
@@ -287,7 +287,7 @@ export function SymbolsTableView({
             return (
               <button
                 type="button"
-                className="text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                className="text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
                 onClick={() => handleAddressClick(item)}
               >
                 {addr}
@@ -385,7 +385,7 @@ export function SymbolsTableView({
           <Input data-search aria-label={t("search")} placeholder={t("search")} value={globalFilter} onChange={(e) => setGlobalFilter(e.target.value)} className="h-7 pl-7 text-xs" />
         </div>
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{rows.length.toLocaleString()} / {data.length.toLocaleString()}</span>
-        {selectable && selectedCount > 0 && <Button size="xs" variant="ghost" className="ml-auto" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_batch_generate")} · {selectedCount}</Button>}
+        {selectable && selectedCount > 0 && <Button size="xs" variant="ghost" className="ml-auto" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_batch_generate")} / {selectedCount}</Button>}
       </div>
       <div ref={tableContainerRef} {...keys} className="min-h-0 overflow-auto flex-1">
         <table

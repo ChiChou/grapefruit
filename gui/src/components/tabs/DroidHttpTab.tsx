@@ -486,7 +486,7 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
         <span className="text-xs text-muted-foreground ml-auto">
           {requestList.length} request{requestList.length !== 1 ? "s" : ""}
         </span>
-        <Button
+        <Button aria-label="Scroll to latest" title="Scroll to latest"
           variant="ghost"
           size="icon"
           className="h-7 w-7"
@@ -496,7 +496,7 @@ export function DroidHttpTab({ params = {} }: { params?: TrafficParams } = {}) {
         >
           <ChevronsDown className="w-4 h-4" />
         </Button>
-        <Button
+        <Button aria-label="Clear captured requests" title="Clear captured requests"
           variant="ghost"
           size="icon"
           className="h-7 w-7 text-muted-foreground hover:text-destructive"

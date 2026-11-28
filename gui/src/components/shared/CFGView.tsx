@@ -8,6 +8,7 @@ export interface CFGNode {
   id: string;
   label: string;
   lines: string[];
+  observed?: boolean;
 }
 
 export interface CFGEdge {
@@ -288,14 +289,14 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
             );
           })}
           {layout.nodes.map((node) => (
-            <g key={node.id} transform={`translate(${node.x}, ${node.y})`}>
+            <g key={node.id} data-observed={node.observed || undefined} transform={`translate(${node.x}, ${node.y})`}>
               <rect
                 width={node.w}
                 height={node.h}
                 rx={4}
                 fill="var(--r2-cfg-node)"
-                stroke="var(--r2-cfg-border)"
-                strokeWidth={1}
+                stroke={node.observed ? "var(--primary)" : "var(--r2-cfg-border)"}
+                strokeWidth={node.observed ? 3 : 1}
               />
               <text
                 x={PAD_X}
@@ -307,7 +308,7 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
               >
                 {node.label}
               </text>
-              <line x1={0} y1={LABEL_H} x2={node.w} y2={LABEL_H} stroke="var(--r2-cfg-border)" strokeWidth={0.5} />
+              <line x1={0} y1={LABEL_H} x2={node.w} y2={LABEL_H} stroke={node.observed ? "var(--primary)" : "var(--r2-cfg-border)"} strokeWidth={0.5} />
               {node.lines.map((line, i) => (
                 <text
                   key={i}

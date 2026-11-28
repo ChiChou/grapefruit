@@ -26,7 +26,6 @@ export function BinaryLayoutTab({ params }: ViewProps<{ path: string }>) {
       <select aria-label="Binary layout layer" value={layer} onChange={(e) => { setLayer(e.target.value); select(''); }} className="h-7 rounded border bg-background"><option value="sections">Sections</option><option value="segments">Segments</option></select>
       <Input aria-label="Filter binary ranges" placeholder="Filter ranges" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-7 max-w-xs text-xs" />
       <span className="text-muted-foreground">{items.length} ranges</span><Button size="icon-xs" variant="ghost" aria-label="Refresh binary layout" disabled={query.isFetching} onClick={() => void query.refetch()}><RefreshCw className={query.isFetching ? 'animate-spin' : ''} /></Button>
-      {query.data && <time className="text-muted-foreground">{new Date(query.data.capturedAt).toLocaleTimeString()}</time>}
     </div>
     {query.error && <p role="alert" className="p-3 text-xs text-destructive">{query.error.message}</p>}
     {query.data?.issues.map((issue) => <p key={issue} role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">{issue}</p>)}

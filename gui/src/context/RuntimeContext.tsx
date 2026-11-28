@@ -30,5 +30,5 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
 
 export function RuntimeGate({ runtime, children }: { runtime: Runtime; children: ReactNode }) {
   const runtimes = useRuntimes();
-  return runtimes[runtime] ? children : <div className="p-4 text-xs text-muted-foreground">{runtime === "reactNative" ? "React Native" : runtime === "il2cpp" ? "IL2CPP" : "Flutter"} · unavailable</div>;
+  return runtimes[runtime] ? children : <div className="p-4 text-xs text-muted-foreground">{runtime === "reactNative" ? "React Native" : runtime === "il2cpp" ? "IL2CPP" : "Flutter"} / unavailable</div>;
 }

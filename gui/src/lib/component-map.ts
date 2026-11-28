@@ -62,7 +62,7 @@ export function parse(xml: string, runtime: Component[]) {
       for (const category of categories) leaf(filterId, "category", "Category", category);
       for (const data of filter.querySelectorAll(":scope > data")) {
         const details = Object.fromEntries([...data.attributes].map((attribute) => [attribute.localName, attribute.value]));
-        const dataId = add({ name: Object.values(details).join(" · "), kind: "Data constraints", details });
+        const dataId = add({ name: Object.values(details).join(" / "), kind: "Data constraints", details });
         link(filterId, "data declaration", dataId);
       }
     }

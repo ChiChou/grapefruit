@@ -180,7 +180,7 @@ export function XrefGraphTab({ params }: ViewProps<XrefGraphParams>) {
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-3 py-1.5 border-b text-xs text-muted-foreground">
         <span className="font-mono">{name}</span>
-        <span className="ml-auto">{nodes.length} nodes · {edges.length} edges</span>
+        <span className="ml-auto">{nodes.length} nodes / {edges.length} edges</span>
       </div>
       <div
         ref={containerRef}

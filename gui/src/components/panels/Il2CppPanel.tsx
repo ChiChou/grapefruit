@@ -165,13 +165,13 @@ function AssembliesTab() {
       if (asm.name.toLowerCase().includes(term)) entries.push({ kind: "assembly", assemblyName: asm.name, label: asm.name });
       for (const fullName of names) if (fullName.toLowerCase().includes(term) || asm.name.toLowerCase().includes(term) && expanded.has(asm.name)) entries.push({ kind: "class", assemblyName: asm.name, label: fullName, fullName });
     } else {
-      entries.push({ kind: "assembly", assemblyName: asm.name, label: `${asm.name} · ${asm.classCount}` });
+      entries.push({ kind: "assembly", assemblyName: asm.name, label: `${asm.name} / ${asm.classCount}` });
       if (expanded.has(asm.name)) for (const fullName of names) entries.push({ kind: "class", assemblyName: asm.name, label: fullName, fullName });
     }
   }
   const rows = useVirtualizer({ count: entries.length, getScrollElement: () => ref.current, estimateSize: () => ITEM_HEIGHT, overscan: 6 });
   const keys = useList(ref, { count: entries.length, scroll: (i) => rows.scrollToIndex(i) });
-  const open = (entry: FlatEntry, dump = false) => openFilePanel({ id: `il2cpp_${dump ? "dump" : "class"}_${entry.assemblyName}_${entry.fullName}`, component: dump ? "il2cppClassDump" : "il2cppClassDetail", title: dump ? `Dump · ${entry.fullName}` : entry.fullName!, params: { assemblyName: entry.assemblyName, fullName: entry.fullName! } });
+  const open = (entry: FlatEntry, dump = false) => openFilePanel({ id: `il2cpp_${dump ? "dump" : "class"}_${entry.assemblyName}_${entry.fullName}`, component: dump ? "il2cppClassDump" : "il2cppClassDetail", title: dump ? `Dump / ${entry.fullName}` : entry.fullName!, params: { assemblyName: entry.assemblyName, fullName: entry.fullName! } });
   return <>
     <div className="flex shrink-0 items-center gap-1 border-b p-2">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search assemblies and classes" placeholder="Search assemblies and classes" value={search} onChange={(event) => { setSearch(event.target.value); ref.current?.scrollTo({ top: 0 }); }} className="h-7 pl-7 text-xs" /></div>
@@ -194,7 +194,7 @@ function AssembliesTab() {
               {branch && (loading.has(entry.assemblyName) ? <Loader2 className="size-3.5 shrink-0 animate-spin" /> : isOpen ? <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />)}
               <span className={`truncate ${branch ? "" : "font-mono text-[11px]"}`}>{entry.label}</span>
             </button>
-            {!branch && <Button size="icon-xs" variant="ghost" className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Dump C# · ${entry.fullName}`} title="Dump C#" onClick={() => open(entry, true)}><FileCode /></Button>}
+            {!branch && <Button size="icon-xs" variant="ghost" className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Dump C# / ${entry.fullName}`} title="Dump C#" onClick={() => open(entry, true)}><FileCode /></Button>}
           </div>;
         })}
       </div>}

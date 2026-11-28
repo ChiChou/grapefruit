@@ -91,7 +91,7 @@ export function Il2CppLive({
           <>
             <p className="border-b px-3 py-2 text-xs text-muted-foreground">
               {instances.data
-                ? `${instances.data.total} instances · ${instances.data.objects.length} shown · ${new Date(instances.data.capturedAt).toLocaleTimeString()}`
+                ? `${instances.data.total} instances / ${instances.data.objects.length} shown / ${new Date(instances.data.capturedAt).toLocaleTimeString()}`
                 : "Heap snapshot"}
             </p>
             <Table>

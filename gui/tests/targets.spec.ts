@@ -15,7 +15,7 @@ async function mount(page: Page) {
   await page.route("**/api/device/*/icon/*", (route) => route.fulfill({ status: 404 }));
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
-  await expect(page.getByRole("heading", { name: "test.fixture" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Fixture", exact: true })).toBeVisible();
 }
 
 test("target picker keeps the workspace until selection and supports keyboard switching", async ({ page }) => {

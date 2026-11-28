@@ -21,7 +21,7 @@ export function events(requests: Record<string, unknown>[], hooks: Record<string
   for (const record of hooks) {
     const time = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : NaN;
     if (!valid(time)) { invalid++; continue; }
-    items.push({ id: `hook:${record.id}`, kind: "hook", start: time, end: time, title: `${record.symbol ?? "Unknown"} · ${record.direction ?? ""}`, detail: record });
+    items.push({ id: `hook:${record.id}`, kind: "hook", start: time, end: time, title: `${record.symbol ?? "Unknown"} / ${record.direction ?? ""}`, detail: record });
   }
   items.sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
   return { items, invalid };

@@ -93,7 +93,7 @@ function inspect(bytes: Uint8Array | null): Row[] {
     const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.slice(0, 16));
     const display = Array.from(text, (ch) => {
       const code = ch.charCodeAt(0);
-      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? "·" : ch;
+      return code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? "." : ch;
     }).join("");
     rows.push({ label: "UTF-8", le: display });
   } catch {

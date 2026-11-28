@@ -246,7 +246,7 @@ export function JNITab() {
               {filteredEntries.length} event
               {filteredEntries.length !== 1 ? "s" : ""}
             </span>
-            <Button
+            <Button aria-label="Scroll to latest" title="Scroll to latest"
               variant="ghost"
               size="icon"
               className="h-7 w-7"
@@ -259,7 +259,7 @@ export function JNITab() {
             >
               <ChevronsDown className="w-4 h-4" />
             </Button>
-            <Button
+            <Button aria-label="Clear captured events" title="Clear captured events"
               variant="ghost"
               size="icon"
               className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-950/30"
