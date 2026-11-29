@@ -317,7 +317,7 @@
   "hook_no_results": "暂无结果。启用钩子组以开始捕获。",
   "crypto_results": "加密",
   "crypto_monitor": "加密监控",
-  "expression_lab": "谓词",
+  "expression_lab": "谓词浏览器",
   "home_expression_desc": "可视化 Foundation 谓词与表达式",
   "crypto_no_results": "暂无加密日志。",
   "crypto_hash": "哈希",

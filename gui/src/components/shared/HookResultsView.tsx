@@ -207,7 +207,7 @@ function HookRow({
         {message.symbol}
       </span>
       <SummaryPopover summary={formatSummary(message)} />
-      {canOpen && <Button variant="ghost" size="xs" aria-label="Open in Predicates" title="Open in Predicates" onClick={() => openSingletonPanel({ id: "expression_tab", component: "expression", title: "Predicates", params: { family, source, request: crypto.randomUUID() } })}><GitBranch />Open</Button>}
+      {canOpen && <Button variant="ghost" size="xs" aria-label="Open in Predicates Explorer" title="Open in Predicates Explorer" onClick={() => openSingletonPanel({ id: "expression_tab", component: "expression", title: "Predicates Explorer", params: { family, source, request: crypto.randomUUID() } })}><GitBranch />Open</Button>}
       <div className="shrink-0">
         <StackTracePopover bt={message.backtrace} t={t} />
       </div>

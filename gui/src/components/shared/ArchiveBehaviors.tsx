@@ -15,7 +15,7 @@ export function ArchiveBehaviors({ sources, select }: { sources: BehaviorSource[
     <PopoverContent align="end" className="max-h-[min(32rem,var(--available-height))] w-[min(34rem,var(--available-width))] gap-2 overflow-auto p-0">
       <div className="border-b p-3">
         <PopoverTitle>Behavior-bearing objects</PopoverTitle>
-        <PopoverDescription className="mt-1 text-xs">Archive objects stay inert. Predicates reconstructs only a stored format and never evaluates it.</PopoverDescription>
+        <PopoverDescription className="mt-1 text-xs">Archive objects stay inert. Predicates Explorer reconstructs only a stored format and never evaluates it.</PopoverDescription>
       </div>
       <div className="divide-y">
         {rows.map(({ behavior, source }, index) => {
@@ -24,9 +24,9 @@ export function ArchiveBehaviors({ sources, select }: { sources: BehaviorSource[
           const content = <span className="min-w-0 flex-1"><span className="block truncate font-mono text-xs">{name}</span><span className="block truncate text-[11px] text-muted-foreground">{source.label ? `${source.label} / ` : ""}object #{behavior.id} / {detail}</span></span>;
           return <div key={`${index}-${behavior.id}`} className="flex items-center gap-1 px-1 py-1">
             {select ? <button type="button" className="flex min-w-0 flex-1 items-center px-2 py-1 text-left hover:bg-muted/50" onClick={() => select(source, behavior.id)}>{content}</button> : <div className="flex min-w-0 flex-1 items-center px-2 py-1">{content}</div>}
-            {behavior.kind !== "class" && <Button variant="ghost" size="xs" aria-label={`Open ${name} in Predicates`} title="Open in Predicates" onClick={() => {
+            {behavior.kind !== "class" && <Button variant="ghost" size="xs" aria-label={`Open ${name} in Predicates Explorer`} title="Open in Predicates Explorer" onClick={() => {
               select?.(source, behavior.id);
-              openSingletonPanel({ id: "expression_tab", component: "expression", title: "Predicates", params: { family: behavior.kind, source: behavior.source ?? "", request: crypto.randomUUID() } });
+              openSingletonPanel({ id: "expression_tab", component: "expression", title: "Predicates Explorer", params: { family: behavior.kind, source: behavior.source ?? "", request: crypto.randomUUID() } });
             }}><GitBranch />Open</Button>}
           </div>;
         })}

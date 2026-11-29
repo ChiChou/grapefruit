@@ -5254,7 +5254,7 @@ test("Foundation expression explorer builds an expandable graph", async ({ page 
   await tool(page, "Inspect");
   await page.getByRole("complementary", { name: "Inspect", exact: true })
     .getByRole("region", { name: "Foundation", exact: true })
-    .getByRole("button", { name: "Predicates", exact: true })
+    .getByRole("button", { name: "Predicates Explorer", exact: true })
     .click();
   const doc = page.getByTestId("documents");
   await expect(doc.getByText("Enter a Foundation format", { exact: true })).toBeVisible();

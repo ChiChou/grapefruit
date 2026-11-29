@@ -326,7 +326,7 @@
   "hook_no_results": "No hook results yet. Enable a hook group to start capturing.",
   "crypto_results": "Crypto",
   "crypto_monitor": "Cryptography Monitor",
-  "expression_lab": "Predicates",
+  "expression_lab": "Predicates Explorer",
   "home_expression_desc": "Visualize Foundation predicates and expressions",
   "crypto_no_results": "No crypto logs yet.",
   "crypto_hash": "Hash",
