@@ -40,7 +40,7 @@ fn run() -> Result<String, String> {
 
 fn main() {
     match run() {
-        Ok(code) => print!("{code}"),
+        Ok(code) => println!("{code}"),
         Err(error) => { eprintln!("{error}"); std::process::exit(1); }
     }
 }

@@ -19,7 +19,7 @@ export const key = (location: Location) => `${location.section}:${location.item 
 export function documents(state: State): Location[] {
   const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map((item) => [key(item), item]));
   const current = state.history[state.cursor];
-  if (current && (current.item !== undefined || current.section === "bytes" || current.section === "components")) tabs.set(key(current), current);
+  if (current && (current.item !== undefined || ["bytes", "components", "sections", "strings", "imports", "exports", "findings"].includes(current.section))) tabs.set(key(current), current);
   return [...tabs.values()];
 }
 
@@ -31,8 +31,16 @@ export function visit(state: State, location: Location): State {
   if (location.section === "functions") location = { ...location, mode: location.mode ?? state.mode ?? "disassembly" };
   if (same(state.history[state.cursor], location)) return { ...state, tabs: documents(state) };
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
-  const next = { ...state, tabs: documents(state), section: location.section === "overview" || location.section === "bytes" ? state.section : location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
+  const table = location.item === undefined && ["sections", "strings", "imports", "exports", "findings"].includes(location.section);
+  const next = { ...state, tabs: documents(state), section: location.section === "overview" || location.section === "bytes" || table ? state.section : location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
   return { ...next, tabs: documents(next) };
+}
+
+export function reuse(state: State, location: Location): State {
+  const active = state.history[state.cursor];
+  const next = visit(state, location);
+  if (!active || key(active) === key(location)) return next;
+  return { ...next, tabs: documents(next).filter((tab) => key(tab) !== key(active)) };
 }
 
 export function dismiss(state: State, location: Location): State {

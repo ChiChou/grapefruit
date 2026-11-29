@@ -2,7 +2,7 @@ import { it } from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
 import "fake-indexeddb/auto";
-import { detect, initial, visit, bookmark, documents, dismiss } from "../src/lib/analysis/model.ts";
+import { detect, initial, visit, reuse, bookmark, documents, dismiss, key } from "../src/lib/analysis/model.ts";
 import { archive } from "../src/lib/analysis/archive.ts";
 import { client } from "../src/lib/analysis/worker.ts";
 import * as store from "../src/lib/analysis/store.ts";
@@ -173,10 +173,35 @@ it("keeps distinct analysis tabs, reuses reference targets, and closes to a neig
   assert.equal(documents(visit(legacy, { section: "strings", item: "7" })).length, 2);
 });
 
+it("reuses the active analysis tab for catalog selections", () => {
+  let state = visit(initial(), { section: "functions", item: "1" });
+  state = reuse(state, { section: "functions", item: "2" });
+  assert.deepEqual(documents(state).map(key), ["functions:2"]);
+  state = visit(state, { section: "strings", item: "3" });
+  assert.deepEqual(documents(state).map(key), ["functions:2", "strings:3"]);
+  state = reuse(state, { section: "functions", item: "4" });
+  assert.deepEqual(documents(state).map(key), ["functions:2", "functions:4"]);
+});
+
 it("file-wide views preserve the catalog selection", () => {
   let state = visit(initial(), { section: "strings", item: "2" });
   state = visit(state, { section: "bytes" });
   assert.equal(state.section, "strings");
+  state = visit(state, { section: "sections" });
+  assert.equal(state.section, "strings");
+  assert(documents(state).some((tab) => key(tab) === "sections:"));
+  state = visit(state, { section: "strings" });
+  assert.equal(state.section, "strings");
+  assert(documents(state).some((tab) => key(tab) === "strings:"));
+  state = visit(state, { section: "imports" });
+  assert.equal(state.section, "strings");
+  assert(documents(state).some((tab) => key(tab) === "imports:"));
+  state = visit(state, { section: "exports" });
+  assert.equal(state.section, "strings");
+  assert(documents(state).some((tab) => key(tab) === "exports:"));
+  state = visit(state, { section: "findings" });
+  assert.equal(state.section, "strings");
+  assert(documents(state).some((tab) => key(tab) === "findings:"));
   state = visit(state, { section: "overview" });
   assert.equal(state.section, "strings");
 });
