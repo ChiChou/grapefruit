@@ -4,9 +4,11 @@ import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import Editor from "@/components/shared/CodeEditor";
 import type { editor, languages, Position } from "monaco-editor";
 import { useTranslation } from "react-i18next";
-import { Play, RotateCcw, Send } from "lucide-react";
+import { ArrowUpRight, Play, RotateCcw, Send } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { generate } from "@/lib/url-payload";
@@ -14,6 +16,7 @@ import { generate } from "@/lib/url-payload";
 export interface Draft {
   url: string;
   code?: string;
+  expression?: string;
   mode?: string;
   result?: { code: string; input: string; url: string };
 }
@@ -33,19 +36,32 @@ const options = {
   wordBasedSuggestions: "off" as const, fixedOverflowWidgets: true,
 };
 
-export function URLBuilder({ value, initial, schemes, pending, change, send }: {
+const template = `const target = new URL(scheme);
+const params = new URLSearchParams(target.search);
+
+params.set("message", "hello world");
+params.set("data", JSON.stringify({ enabled: true }));
+target.search = params.toString();
+
+return target.toString();`;
+
+export function URLBuilder({ value, initial, schemes, pending, change, send, compact = false, expand }: {
   value: Draft;
   initial: string;
   schemes: string[];
   pending: boolean;
   change(patch: Partial<Draft>): void;
   send(url: string): void;
+  compact?: boolean;
+  expand?: () => void;
 }) {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const mode = value.mode ?? "url";
   const script = mode === "javascript";
-  const code = value.code ?? 'const payload = JSON.stringify({ message: "hello" });\nreturn url + "?data=" + encodeURIComponent(btoa(payload));';
+  const expression = value.expression ?? 'scheme + "?" + new URLSearchParams({ message: "hello world" })';
+  const expressionCode = `return (\n${expression}\n);`;
+  const code = compact ? expressionCode : value.code ?? (value.expression === undefined ? template : expressionCode);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const job = useRef<AbortController | null>(null);
@@ -90,32 +106,74 @@ export function URLBuilder({ value, initial, schemes, pending, change, send }: {
       },
     });
     editor.addAction({ id: "url-run", label: t("urls_generate"), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => editor.getModel()?.getLanguageId() === "javascript" ? callbacks.current.run() : callbacks.current.send() });
+    if (compact && script) {
+      editor.addCommand(monaco.KeyCode.Enter, () => {}, "!suggestWidgetVisible");
+      editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {});
+    }
   };
   const editorTheme = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches) ? "vs-dark" : "light";
 
   const backgroundColor = editorTheme === "vs-dark" ? "#1e1e1e" : "#ffffff";
 
-  return <div className="space-y-3">
-    <div role="toolbar" aria-label="URL actions" className="flex flex-wrap items-center gap-2">
-      <Tabs value={mode} onValueChange={(mode) => { setError(""); change({ mode }); }}>
-        <TabsList><TabsTrigger value="url">URL</TabsTrigger><TabsTrigger value="javascript">JavaScript</TabsTrigger></TabsList>
-      </Tabs>
-      {script && (running ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Spinner aria-label={t("loading")} />{t("stop")}</Button> : <Button size="sm" variant="secondary" onClick={() => void run()}><Play />{t("urls_generate")}</Button>)}
-      <Button size="sm" variant="secondary" disabled={pending || running || !output.trim()} onClick={() => send(output)}>{pending ? <Spinner aria-label={t("loading")} /> : <Send />}{t("send")}</Button>
-      <Button size="sm" variant="ghost" onClick={() => { job.current?.abort(); change(script ? { code: undefined, result: undefined } : { url: initial }); setError(""); editorRef.current?.focus(); }}><RotateCcw />{t("reset")}</Button>
-      <span className="text-[11px] text-muted-foreground">⌘ / Ctrl + Enter</span>
-    </div>
-    {script && <div className="truncate font-mono text-xs text-muted-foreground" title={value.url}>url = {JSON.stringify(value.url)}</div>}
-    <div className="overflow-hidden rounded-md border px-3" style={{ height: script ? 240 : 176, backgroundColor }}>
-      <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
-        value={script ? code : value.url} onChange={(text) => { setError(""); change(script ? { code: text ?? "" } : { url: text ?? "" }); }}
-        options={{ ...options, ariaLabel: script ? "URL JavaScript" : "URL", lineNumbers: script ? "on" : "off", lineDecorationsWidth: script ? 8 : 0, glyphMargin: false, quickSuggestions: true, tabCompletion: "on" }} />
-    </div>
-    {script && <>
-      <div className="text-xs text-muted-foreground">{t("urls_preview")}</div>
-      {error && <p role="alert" className="break-all text-xs text-destructive">{error}</p>}
-      <div className="h-28 overflow-hidden rounded-md border px-3" style={{ backgroundColor }}><Editor loading={<Loading className="h-full" />} language="igf-url" beforeMount={setup} theme={editorTheme} value={result} options={{ ...options, ariaLabel: t("urls_preview"), readOnly: true, lineNumbers: "off", lineDecorationsWidth: 0 }} /></div>
-    </>}
+  const modes = <Tabs value={mode} onValueChange={(mode) => { setError(""); change({ mode }); }}>
+    <TabsList variant={compact ? "default" : "line"}><TabsTrigger value="url">URL</TabsTrigger><TabsTrigger value="javascript">JavaScript</TabsTrigger></TabsList>
+  </Tabs>;
+  const generateButton = running
+    ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Spinner aria-label={t("loading")} />{t("stop")}</Button>
+    : <Button size="sm" variant="secondary" onClick={() => void run()}><Play />{t("urls_generate")}</Button>;
+  const input = <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
+    value={script ? code : value.url} onChange={(text) => { setError(""); change(script ? { code: text ?? "" } : { url: text ?? "" }); }}
+    options={{ ...options, ariaLabel: script ? "URL JavaScript" : "URL", lineNumbers: script ? "on" : "off", lineDecorationsWidth: script ? 8 : 0, glyphMargin: false, quickSuggestions: true, tabCompletion: "on" }} />;
+  const preview = <Editor loading={<Loading className="h-full" />} language="igf-url" beforeMount={setup} theme={editorTheme} value={result} options={{ ...options, ariaLabel: t("urls_preview"), readOnly: true, lineNumbers: "off", lineDecorationsWidth: 0 }} />;
+  const actions = <div role="toolbar" aria-label="URL actions" className={compact ? "flex flex-wrap items-center gap-2" : "flex h-11 shrink-0 items-center gap-2 border-t px-3"}>
+    <Button size="sm" variant="secondary" disabled={pending || running || !output.trim()} onClick={() => send(output)}>{pending ? <Spinner aria-label={t("loading")} /> : <Send />}{t("send")}</Button>
+    <Button size="sm" variant="ghost" onClick={() => { job.current?.abort(); change(script ? compact ? { expression: undefined, result: undefined } : { code: undefined, result: undefined } : { url: initial }); setError(""); editorRef.current?.focus(); }}><RotateCcw />{t("reset")}</Button>
+    {!compact && !script && <span className="ml-auto text-[11px] text-muted-foreground">⌘ / Ctrl + Enter</span>}
+  </div>;
 
+  if (compact) return <div className="space-y-3">
+    <div role="toolbar" aria-label="URL editor" className="flex flex-wrap items-center gap-2">
+      {modes}
+      {expand && <Button size="icon-xs" variant="ghost" className="ml-auto" aria-label={t("urls_expand")} title={t("urls_expand")} onClick={expand}><ArrowUpRight /></Button>}
+    </div>
+    {script && <div className="truncate font-mono text-xs text-muted-foreground" title={value.url}>scheme = {JSON.stringify(value.url)}</div>}
+    {script ? <div className="h-8 overflow-hidden rounded-sm border px-2 focus-within:ring-1 focus-within:ring-ring" style={{ backgroundColor }}>
+      <Editor key="expression" loading={null} language="javascript" onMount={mount} theme={editorTheme} value={expression} onChange={(text) => {
+        setError(""); change({ expression: (text ?? "").replace(/[\r\n\u2028\u2029]+/g, " ") });
+      }} options={{ ...options, ariaLabel: t("urls_expression"), lineNumbers: "off", lineDecorationsWidth: 0, glyphMargin: false, wordWrap: "off", lineHeight: 20, padding: { top: 5, bottom: 5 }, scrollbar: { vertical: "hidden", horizontal: "hidden", handleMouseWheel: false }, quickSuggestions: true, tabCompletion: "on", snippetSuggestions: "none", formatOnPaste: false, formatOnType: false }} />
+    </div>
+      : <div className="h-[120px] overflow-hidden rounded-sm border" style={{ backgroundColor }}>{input}</div>}
+    {script && <>
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("urls_preview")}</span>{generateButton}</div>
+      {error && <p role="alert" className="break-all text-xs text-destructive">{error}</p>}
+      <Input aria-label={t("urls_preview")} value={result} readOnly className="h-8 font-mono text-xs" />
+    </>}
+    {actions}
+  </div>;
+
+  return <div className="flex h-full min-h-0 min-w-0 flex-col">
+    <div role="toolbar" aria-label="URL editor" className="flex h-9 shrink-0 items-center border-b px-1">{modes}</div>
+    {script && <label className="flex shrink-0 items-center gap-3 border-b px-3 py-2 text-xs">
+      <span className="shrink-0 text-muted-foreground">{t("urls_base")}</span>
+      <Input aria-label={t("urls_base")} value={value.url} onChange={(event) => { setError(""); change({ url: event.target.value }); }} onKeyDown={(event) => {
+        if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void run(); }
+      }} className="h-7 min-w-0 flex-1 font-mono text-xs" />
+    </label>}
+    <div className="min-h-0 flex-1 overflow-hidden">
+      {script ? <ResizablePanelGroup orientation="vertical" autoSaveId="url-generator-split">
+        <ResizablePanel id="code" defaultSize="65%" minSize="100px"><div className="h-full px-3" style={{ backgroundColor }}>{input}</div></ResizablePanel>
+        <ResizableHandle withHandle aria-label={t("urls_preview_resize")} />
+        <ResizablePanel id="preview" defaultSize="35%" minSize="120px">
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b px-3">
+              <span className="text-xs text-muted-foreground">{t("urls_preview")}</span>{generateButton}
+            </div>
+            {error && <p role="alert" className="max-h-20 shrink-0 overflow-auto border-b px-3 py-2 text-xs text-destructive">{error}</p>}
+            <div className="min-h-0 flex-1 px-3" style={{ backgroundColor }}>{preview}</div>
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup> : <div className="h-full px-3" style={{ backgroundColor }}>{input}</div>}
+    </div>
+    {actions}
   </div>;
 }

@@ -1,4 +1,5 @@
 import { TransferProvider } from "@/context/TransferContext";
+import { URLProvider } from "@/context/URLContext";
 import { useRepl } from "@/context/useRepl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -210,5 +211,5 @@ function WorkspaceContent() {
 
 export function Workspace() {
   const { platform, device, mode, target } = useParams();
-  return <SessionProvider key={`${platform}:${device}:${mode}:${target}`}><RuntimeProvider><WorkspaceContent /></RuntimeProvider></SessionProvider>;
+  return <SessionProvider key={`${platform}:${device}:${mode}:${target}`}><RuntimeProvider><URLProvider><WorkspaceContent /></URLProvider></RuntimeProvider></SessionProvider>;
 }

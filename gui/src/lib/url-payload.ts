@@ -1,4 +1,4 @@
-export function generate(code: string, url: string, signal: AbortSignal): Promise<string> {
+export function generate(code: string, scheme: string, signal: AbortSignal): Promise<string> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) { reject(new Error("Cancelled")); return; }
     const worker = new Worker(new URL("./url-payload.worker.ts", import.meta.url), { type: "module" });
@@ -17,6 +17,6 @@ export function generate(code: string, url: string, signal: AbortSignal): Promis
       else finish(undefined, data.value);
     };
     worker.onerror = (event) => { event.preventDefault(); finish(new Error(event.message || "Generation failed.")); };
-    worker.postMessage({ code, url });
+    worker.postMessage({ code, scheme });
   });
 }
