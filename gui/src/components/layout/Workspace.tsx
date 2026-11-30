@@ -1,3 +1,4 @@
+import { TransferProvider } from "@/context/TransferContext";
 import { useRepl } from "@/context/useRepl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -177,7 +178,7 @@ function WorkspaceContent() {
     if (panel && panel.api.group.panels.length > 1) panel.api.moveTo({ group: panel.api.group, position });
   };
   const context = useMemo(() => ({ api: dock, openSingletonPanel: open, openFilePanel: open, resetLayout: reset }), [dock, open, reset]);
-  return <R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}>
+  return <R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}><TransferProvider workspace={`${platform}:${device}:${mode}:${target}`}>
     <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset, canSplit, onSplit: split, maximized, onMaximize: (target) => { const panel = target ?? dock?.activePanel; if (!panel) return; if (panel.api.isMaximized()) panel.api.exitMaximized(); else panel.api.maximize(); setMaximized(panel.api.isMaximized()); } }}>
       <WorkspaceControls />
       <div className="flex h-full min-h-0">
@@ -204,7 +205,7 @@ function WorkspaceContent() {
       <CommandPalette open={palette} onOpenChange={setPalette} />
       <Shortcuts dock={dock} />
     </WorkspaceActionsContext.Provider>
-  </DockContext.Provider></R2Provider>;
+  </TransferProvider></DockContext.Provider></R2Provider>;
 }
 
 export function Workspace() {

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Code2, RefreshCw } from "lucide-react";
 import { useDroidQuery } from "@/lib/queries";
 import { useDock } from "@/context/DockContext";
-import { useRepl } from "@/context/useRepl";
+import { useTransfer } from "@/context/TransferContext";
 import { java } from "@/lib/codegen/hookjs";
 import type { Archive, Node } from "@/lib/keyed-archive";
 import { ArchiveGraph } from "@/components/shared/ArchiveGraph";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 
 export function DroidUIEventsTab() {
   const [selected, select] = useState(0), [search, setSearch] = useState("");
-  const { openFilePanel } = useDock(), { appendCode } = useRepl();
+  const { openFilePanel } = useDock(), { appendCode } = useTransfer("DroidUIEventsTab");
   const query = useDroidQuery(["ui-snapshot"], (api) => api.ui.snapshot());
   const view = query.data?.views[selected];
   const handlers = useDroidQuery(["ui-handlers", view?.id ?? ""], (api) => api.ui.handlers(view!.id), { enabled: !!view, retry: false });

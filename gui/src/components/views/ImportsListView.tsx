@@ -16,7 +16,7 @@ import { useDock } from "@/context/DockContext";
 import { Spinner } from "@/components/ui/spinner";
 import { usePlatformQuery } from "@/lib/queries";
 import { useSession, Status, Platform } from "@/context/SessionContext";
-import { useRepl } from "@/context/useRepl";
+import { useTransfer } from "@/context/TransferContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { native, type NativeHookTarget } from "@/lib/codegen/hookjs";
@@ -48,7 +48,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
     fridaMajor,
   } = useSession();
   const api = platform === Platform.Droid ? droid : fruity;
-  const { appendCode } = useRepl();
+  const { appendCode } = useTransfer("ImportsListView");
 
   const [expandedModules, setExpandedModules] = useState<Set<string>>(
     new Set(),

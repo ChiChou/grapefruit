@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useDroidQuery } from "@/lib/queries";
-import { useRepl } from "@/context/useRepl";
+import { useTransfer } from "@/context/TransferContext";
 import { java, javaBatch } from "@/lib/codegen/hookjs.ts";
 
 import type {
@@ -37,7 +37,7 @@ export function DroidClassDetailTab({
 }: ViewProps<JavaClassDetailParams>) {
   const { openFilePanel } = useDock();
   const { t } = useTranslation();
-  const { appendCode } = useRepl();
+  const { appendCode } = useTransfer("DroidClassDetailTab");
 
   const [activeTab, setActiveTab] = useState("methods");
   const [methodSearch, setMethodSearch] = useState("");

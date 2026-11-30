@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useDock } from "@/context/DockContext";
 import { useSession, Status, Platform } from "@/context/SessionContext";
-import { useRepl } from "@/context/useRepl";
+import { useTransfer } from "@/context/TransferContext";
 import { native, type NativeHookTarget } from "@/lib/codegen/hookjs";
 import { NativeHookDialog } from "@/components/shared/NativeHookDialog";
 
@@ -61,7 +61,7 @@ export function SymbolsTableView({
     fridaMajor,
   } = useSession();
   const api = platform === Platform.Droid ? droid : fruity;
-  const { appendCode } = useRepl();
+  const { appendCode } = useTransfer("SymbolsTableView");
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
