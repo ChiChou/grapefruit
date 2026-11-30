@@ -11,6 +11,7 @@ import * as store from "@/lib/analysis/store";
 import { useTitle } from "../layout/Shell";
 import { formatSize } from "@/lib/explorer";
 import { useFiles } from "./data";
+import { PageChrome } from "../layout/PageChrome";
 
 export function FilesPage() {
   const { t } = useTranslation();
@@ -31,13 +32,11 @@ export function FilesPage() {
     finally { setBusy(false); }
   }
   return <div className="flex h-full flex-col" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void add(event.dataTransfer.files); }}>
-    <header className="flex h-12 shrink-0 items-center gap-4 border-b px-4">
-      <h1 className="text-sm font-medium">{t("file_workspaces")}</h1>
-      <div className="relative mx-auto w-full max-w-md"><Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" /><Input data-search
-              aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" /></div>
-      <Button size="sm" variant="outline" disabled={busy} onClick={() => input.current?.click()}><FilePlus2 className="h-4 w-4" />{t("open")}</Button>
-      <input ref={input} type="file" multiple className="hidden" onChange={(event) => { void add(event.target.files); event.target.value = ""; }} />
-    </header>
+    <PageChrome
+      search={<div className="relative w-full max-w-md"><Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input data-search type="search" aria-label={t("search")} placeholder={t("search")} value={query} onChange={(e) => setQuery(e.target.value)} className="h-7 pl-9 text-xs" /></div>}
+      actions={<Button size="sm" variant="outline" className="h-7" disabled={busy} onClick={() => input.current?.click()}><FilePlus2 className="h-4 w-4" />{t("open")}</Button>}
+    />
+    <input ref={input} type="file" multiple className="hidden" onChange={(event) => { void add(event.target.files); event.target.value = ""; }} />
     <div className="min-h-0 flex-1 overflow-auto px-4">
       {error && <p role="alert" className="py-3 text-sm text-destructive">{error.message}</p>}
       {isLoading && <LoadingRows />}
@@ -50,7 +49,6 @@ export function FilesPage() {
           <TableCell><Button variant="ghost" size="icon-sm" aria-label={`${t("delete")} ${file.name}`} onClick={() => { void store.remove(file.id).catch((error) => toast.error(String(error))); }}><Trash2 className="h-3.5 w-3.5" /></Button></TableCell>
         </TableRow>)}</TableBody>
       </Table>
-      {!isLoading && !files.length && <div className="flex justify-center py-16"><Button variant="outline" disabled={busy} onClick={() => input.current?.click()}><FilePlus2 className="h-4 w-4" />{t("open")}</Button></div>}
     </div>
   </div>;
 }

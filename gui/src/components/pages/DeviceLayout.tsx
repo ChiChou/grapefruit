@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import type { DeviceInfo } from "@/types/device";
+import { PageChrome } from "@/components/layout/PageChrome";
 
 interface DeviceContext {
   searchQuery: string;
@@ -45,41 +46,38 @@ function DeviceContent() {
     ? requested
     : info?.os?.name?.toLowerCase().includes("android") ? "droid" : "fruity";
   const searchLabel = t(view === "apps" ? "search_apps" : "search_processes");
+  const access = info?.access === "full" ? t("device_access_full") : info?.access === "jailed" ? t("device_access_jailed") : info?.access;
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <header className="native-chrome shrink-0 border-b border-border bg-background px-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(10rem,2fr)_auto] items-center gap-4 py-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)_minmax(0,1fr)]">
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-semibold">{info?.name || t("device")}</h1>
-            <p className="min-h-4 truncate text-xs text-muted-foreground">
-              {info && `${info.arch} ${info.os?.name ?? ""} ${info.os?.version ?? ""}`}
-            </p>
-          </div>
-          <div className="relative mx-auto w-full max-w-md">
+      <PageChrome
+        context={<div className="w-64 min-w-0 leading-tight"><p className="truncate text-xs font-medium">{info?.name || t("device")}</p>{info && <div className="flex min-h-3 min-w-0 items-center text-[10px] text-muted-foreground"><span className="shrink-0">{info.arch}</span><span className="ml-2 min-w-0 truncate border-l pl-2">{info.os?.name} {info.os?.version}</span>{access && <span className="ml-2 shrink-0 border-l pl-2">{access}</span>}</div>}</div>}
+        search={
+          <div className="relative w-full max-w-md">
             <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
+              data-search
               type="search"
               aria-label={searchLabel}
               placeholder={searchLabel}
               value={queries[view]}
               onChange={(e) => setQueries((prev) => ({ ...prev, [view]: e.target.value }))}
-              className="pl-10"
+              className="h-7 pl-9 text-xs"
             />
           </div>
-          <nav aria-label={t("device")} className="flex justify-self-end rounded-md bg-muted/50 p-1">
+        }
+        actions={<nav aria-label={t("device")} className="flex rounded-md bg-muted/50 p-0.5">
           {(["apps", "processes"] as const).map((name) => (
             <NavLink
               key={name}
               to={{ pathname: `/list/${udid}/${name}`, search: params.toString() }}
-              className={({ isActive }) => `rounded px-3 py-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+              className={({ isActive }) => `rounded px-2.5 py-1 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
             >
               {t(name)}
             </NavLink>
           ))}
-          </nav>
-        </div>
-      </header>
+        </nav>}
+      />
       <div key={view} className="min-h-0 flex-1 overflow-auto">
         <Outlet context={{ searchQuery: queries[view], platform, loading: isLoading, error } satisfies DeviceContext} />
       </div>

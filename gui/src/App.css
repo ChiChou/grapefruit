@@ -92,3 +92,7 @@
 [data-slot="resizable-handle"][data-separator="active"] {
     background: var(--primary);
 }
+.page-chrome:has(#page-chrome-context:not(:empty)) .page-chrome-title,
+.page-chrome:has(#page-chrome-search:not(:empty)) .page-chrome-title {
+  display: none;
+}

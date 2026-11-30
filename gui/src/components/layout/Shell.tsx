@@ -69,13 +69,18 @@ export function Shell() {
             </>}
           </nav>
           {session?.mode === "app" && session.device && session.target && <AppIcon device={session.device} identifier={session.target} className="size-5 rounded" />}
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{title || (target ? t("file_target") : pathname.startsWith("/files") ? t("file_workspaces") : t("devices"))}</span>
+          <div className="page-chrome flex min-w-0 flex-1 items-center gap-3">
+            <div id="page-chrome-context" className="min-w-0 shrink-0 empty:hidden" />
+            <span className="page-chrome-title min-w-0 flex-1 truncate text-xs text-muted-foreground">{title || (target ? t("file_target") : pathname.startsWith("/files") ? t("file_workspaces") : t("devices"))}</span>
+            <div id="page-chrome-search" className="flex min-w-0 flex-1 justify-center empty:hidden" />
+          </div>
+          <div id="page-chrome-actions" className="flex shrink-0 items-center gap-1 empty:hidden" />
           {target && <div id="workspace-controls" className="flex items-center gap-1" />}
           <div className="flex items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>
         </header>
         <main className="min-h-0 min-w-0 flex-1"><Outlet /></main>
         <div className="native-chrome flex h-6 shrink-0 items-center border-t bg-sidebar text-[11px] text-muted-foreground">
-          {!target && <span className="px-3">{pathname.startsWith("/files/") ? t("file_snapshot") : t("ready")}</span>}
+          {!target && pathname.startsWith("/files/") && <span className="px-3">{t("file_snapshot")}</span>}
           <div id="workspace-status" className="min-w-0 flex-1" />
         </div>
       </div>

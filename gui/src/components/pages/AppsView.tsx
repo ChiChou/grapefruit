@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useDevice } from "./DeviceLayout";
+import { PageChrome } from "@/components/layout/PageChrome";
 
 interface Application { name: string; identifier: string; pid: number }
 
@@ -56,10 +57,18 @@ export function AppsView() {
 
 
   const above = prefs.view === "above";
+  const filtering = !!searchQuery.trim();
   const root = useRef<HTMLDivElement>(null);
   const keys = useList(root, { count: filteredApps.length, grid: true });
   const layout = { gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${prefs.size + (above ? 112 : 240)}px), 1fr))` };
   return <div className="flex h-full min-h-0 flex-col">
+    <PageChrome status={<div className="flex h-6 w-full items-center gap-3 px-3 text-[11px] text-muted-foreground">
+      <span className="mr-auto tabular-nums">{loading ? t("loading") : filtering ? t("apps_filtered_count", { filtered: filteredApps.length, total: apps.length }) : t("apps_count", { count: apps.length })}</span>
+      <div role="group" aria-label={t("apps_view")} className="flex gap-0.5">
+        {([["beside", LayoutList], ["above", Grid2X2]] as const).map(([view, Icon]) => <button type="button" key={view} title={t(`apps_view_${view}`)} aria-label={t(`apps_view_${view}`)} aria-pressed={prefs.view === view} onClick={() => setPrefs((p) => ({ ...p, view }))} className={`flex size-5 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${prefs.view === view ? "bg-accent text-foreground" : "hover:text-foreground"}`}><Icon className="size-3" /></button>)}
+      </div>
+      <div className="flex w-28 items-center gap-2" title={t("apps_icon_size")}><Image aria-hidden className="size-2.5 shrink-0" /><Slider aria-label={t("apps_icon_size")} min={32} max={96} step={8} value={[prefs.size]} onValueChange={(value) => setPrefs((p) => ({ ...p, size: Array.isArray(value) ? value[0] : value }))} /><Image aria-hidden className="size-3.5 shrink-0" /></div>
+    </div>} />
     <div className="min-h-0 flex-1 overflow-auto p-4">
       {error ? <Alert variant="destructive" className="mx-auto max-w-md"><AlertCircleIcon /><AlertTitle>{t("error")}</AlertTitle><AlertDescription>{error.message}</AlertDescription></Alert> :
         <div ref={root} {...keys} role="list" aria-label={t("apps")} className="grid content-start gap-1" style={layout}>
@@ -79,12 +88,5 @@ export function AppsView() {
         </div>}
       {!loading && !error && !filteredApps.length && <p role="status" className="py-8 text-center text-sm text-muted-foreground">{t(searchQuery ? "no_apps_matching_search" : "no_apps_found")}</p>}
     </div>
-    <footer className="native-chrome flex h-11 shrink-0 items-center gap-4 border-t bg-sidebar/40 px-4 text-xs text-muted-foreground">
-      <span className="mr-auto tabular-nums">{loading ? t("loading") : `${filteredApps.length} / ${apps.length}`} {t("apps")}</span>
-      <div role="group" aria-label={t("apps_view")} className="flex gap-0.5 rounded-md bg-muted/50 p-0.5">
-        {([["beside", LayoutList], ["above", Grid2X2]] as const).map(([view, Icon]) => <button type="button" key={view} title={t(`apps_view_${view}`)} aria-label={t(`apps_view_${view}`)} aria-pressed={prefs.view === view} onClick={() => setPrefs((p) => ({ ...p, view }))} className={`flex size-7 items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring ${prefs.view === view ? "bg-accent text-foreground shadow-sm" : "hover:text-foreground"}`}><Icon className="size-4" /></button>)}
-      </div>
-      <div className="flex w-36 items-center gap-3" title={t("apps_icon_size")}><Image aria-hidden className="size-3 shrink-0" /><Slider aria-label={t("apps_icon_size")} min={32} max={96} step={8} value={[prefs.size]} onValueChange={(value) => setPrefs((p) => ({ ...p, size: Array.isArray(value) ? value[0] : value }))} /><Image aria-hidden className="size-4 shrink-0" /></div>
-    </footer>
   </div>;
 }
