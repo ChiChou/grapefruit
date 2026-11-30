@@ -30,12 +30,13 @@ function getStores() {
 }
 
 describe("API tests", () => {
-  it("keeps removed LLM endpoints absent with an SPA fallback", async () => {
+  it("keeps removed API endpoints absent with an SPA fallback", async () => {
     const production = new Hono().route("/", app).all("*", (c) => c.text("frontend"));
     for (const path of ["/api/llm", "/api/llm/stream"]) {
       const response = await production.request(path, { method: "POST", body: "test" });
       assert.strictEqual(response.status, 404);
     }
+    assert.strictEqual((await production.request("/api/assessment")).status, 404);
   });
 
   it("should start http server", async () => {

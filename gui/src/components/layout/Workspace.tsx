@@ -78,7 +78,7 @@ function WorkspaceContent() {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { api.clear(); }
-    for (const panel of [...api.panels]) if (panel.api.component === "traceSummary") panel.api.close();
+    for (const panel of [...api.panels]) if (["assessment", "traceSummary"].includes(panel.api.component)) panel.api.close();
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);
