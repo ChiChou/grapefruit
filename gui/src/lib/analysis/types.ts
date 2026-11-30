@@ -2,7 +2,7 @@ import type { FlutterAnalysis } from "../flutter-aot";
 import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
 export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components";
-export type Mode = "disassembly" | "decompiled" | "graph" | "split";
+export type Mode = "disassembly" | "decompiled" | "graph";
 
 export interface Session {
   device: string;
@@ -73,6 +73,7 @@ export interface Analysis {
   language?: "c" | "java" | "javascript";
   info: Record<string, unknown>;
   lists: Partial<Record<Section, Item[]>>;
+  hydrate?: () => Promise<Partial<Record<Section, Item[]>>>;
   disassemble(item: Item, options?: { bytes?: boolean }): Promise<string>;
   decompile?: (item: Item, signal: AbortSignal) => Promise<string>;
   graph?: (item: Item) => Promise<Graph | null>;

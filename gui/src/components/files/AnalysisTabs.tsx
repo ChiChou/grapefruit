@@ -1,70 +1,144 @@
-import { useId, useRef, useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { canLeave } from "@/lib/close-document";
-import { key } from "@/lib/analysis/model";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { DockviewDefaultTab, DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from "dockview";
+import { key, same } from "@/lib/analysis/model";
 import type { Location } from "@/lib/analysis/types";
 
-export function AnalysisTabs({ tabs, active, label, select, close, children }: {
-  tabs: Location[]; active: Location; label(tab: Location): string;
-  select(tab: Location): void; close(tab: Location): void; children(tab: Location, toolbar: HTMLElement | null): ReactNode;
-}) {
-  const id = useId();
-  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const strip = useRef<HTMLDivElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  const activeKey = key(active);
-  const [visited, setVisited] = useState(() => new Set([activeKey]));
-  useEffect(() => { setVisited((previous) => previous.has(activeKey) ? previous : new Set([...previous, activeKey])); }, [activeKey]);
-  const tabId = (tab: Location) => `${id}:${key(tab)}`;
-  const closeTab = (tab: Location) => {
-    const panel = root.current?.querySelector<HTMLElement>(`[id="${CSS.escape(`${tabId(tab)}:panel`)}"]`);
-    if (canLeave(panel ?? null)) close(tab);
-  };
+interface Params { tab: Location }
+interface Context {
+  close(tab: Location): void;
+  render(tab: Location, toolbar: HTMLElement | null): ReactNode;
+  toolbars: Map<string, HTMLElement>;
+  visited: Set<string>;
+  bind(group: string, panel: string | undefined, element: HTMLElement | null): void;
+}
+
+const AnalysisContext = createContext<Context | null>(null);
+const useAnalysis = () => {
+  const value = useContext(AnalysisContext);
+  if (!value) throw new Error("Analysis dock is unavailable");
+  return value;
+};
+const panelId = (tab: Location) => `analysis:${key(tab)}`;
+
+function Panel({ params, api }: IDockviewPanelProps<Params>) {
+  const context = useAnalysis();
+  const [title, setTitle] = useState(api.title);
+  const [visible, setVisible] = useState(api.isVisible);
   useEffect(() => {
-    const element = strip.current;
-    if (!element) return;
-    const reveal = () => {
-      setOverflow(element.scrollWidth > element.clientWidth);
-      element.querySelector('[aria-selected="true"]')?.parentElement?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const titleDisposable = api.onDidTitleChange((event) => setTitle(event.title));
+    const visibilityDisposable = api.onDidVisibilityChange((event) => setVisible(event.isVisible));
+    setVisible(api.isVisible);
+    return () => { titleDisposable.dispose(); visibilityDisposable.dispose(); };
+  }, [api]);
+  return <div role="tabpanel" aria-label={title} hidden={!visible} className="h-full min-h-0 overflow-hidden">{context.visited.has(api.id) ? context.render(params.tab, visible ? context.toolbars.get(api.id) ?? null : null) : null}</div>;
+}
+
+function Tab(props: IDockviewPanelHeaderProps<Params>) {
+  const context = useAnalysis();
+  const fixed = key(props.params.tab) === "functions:disassembly";
+  const [selected, setSelected] = useState(props.api.isActive);
+  useEffect(() => {
+    const disposable = props.containerApi.onDidActivePanelChange((panel) => setSelected(panel?.api.id === props.api.id));
+    return () => disposable.dispose();
+  }, [props.api.id, props.containerApi]);
+  return <DockviewDefaultTab {...props} role="tab" aria-selected={selected} hideClose={fixed} closeActionOverride={() => { if (!fixed) context.close(props.params.tab); }} />;
+}
+
+function Actions({ activePanel, group }: IDockviewHeaderActionsProps) {
+  const { bind } = useAnalysis();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    bind(group.id, activePanel?.id, ref.current);
+    return () => bind(group.id, undefined, null);
+  }, [activePanel?.id, bind, group.id]);
+  return <div ref={ref} className="flex h-full items-center gap-1 px-1" />;
+}
+
+export function AnalysisTabs({ tabs, active, label, select, close, children }: {
+  tabs: Location[];
+  active: Location;
+  label(tab: Location): string;
+  select(tab: Location): void;
+  close(tab: Location): void;
+  children(tab: Location, toolbar: HTMLElement | null): ReactNode;
+}) {
+  const [api, setApi] = useState<DockviewApi | null>(null);
+  const [toolbars, setToolbars] = useState(new Map<string, HTMLElement>());
+  const [visited, setVisited] = useState(() => new Set([panelId(active)]));
+  const groups = useRef(new Map<string, string>());
+  const syncing = useRef(false);
+  const selectRef = useRef(select);
+  const activeRef = useRef(active);
+  const tabsRef = useRef(tabs);
+  const labelRef = useRef(label);
+  selectRef.current = select;
+  activeRef.current = active;
+  tabsRef.current = tabs;
+  labelRef.current = label;
+  const tabKeys = tabs.map(key).join("\0");
+  const tabTitles = tabs.map(label).join("\0");
+  const activeKey = key(active);
+  const bind = useCallback((group: string, panel: string | undefined, element: HTMLElement | null) => {
+    setToolbars((previous) => {
+      const old = groups.current.get(group);
+      if (old === panel && (!panel || previous.get(panel) === element)) return previous;
+      const next = new Map(previous);
+      if (old) next.delete(old);
+      if (panel && element) { groups.current.set(group, panel); next.set(panel, element); }
+      else groups.current.delete(group);
+      return next;
+    });
+  }, []);
+  const context = useMemo<Context>(() => ({ close, render: children, toolbars, visited, bind }), [bind, children, close, toolbars, visited]);
+  const components = useMemo(() => ({ analysis: Panel }), []);
+  const ready = useCallback((event: DockviewReadyEvent) => setApi(event.api), []);
+
+  useEffect(() => {
+    if (!api) return;
+    const disposable = api.onDidActivePanelChange((panel) => {
+      if (syncing.current) return;
+      const tab = panel?.params?.tab as Location | undefined;
+      if (panel) setVisited((previous) => previous.has(panel.id) ? previous : new Set([...previous, panel.id]));
+      if (tab && key(tab) !== key(activeRef.current)) selectRef.current(tab);
+    });
+    return () => disposable.dispose();
+  }, [api]);
+
+  useEffect(() => { setVisited((previous) => previous.has(panelId(active)) ? previous : new Set([...previous, panelId(active)])); }, [active]);
+
+  useEffect(() => {
+    const closeActive = (event: KeyboardEvent) => {
+      const w = event.code === "KeyW" || event.key.toLowerCase() === "w" || event.key.toLowerCase() === "keyw";
+      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !w || key(activeRef.current) === "functions:disassembly") return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(activeRef.current);
     };
-    reveal();
-    const observer = new ResizeObserver(reveal);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [activeKey, tabs.length]);
-  return <div ref={root} className="flex h-full min-h-0 min-w-0 flex-col" onKeyDown={(event) => {
-    if (event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
-    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.code === "KeyW") {
-      event.preventDefault(); event.stopPropagation(); closeTab(active);
+    window.addEventListener("keydown", closeActive, true);
+    return () => window.removeEventListener("keydown", closeActive, true);
+  }, [close]);
+
+  useEffect(() => {
+    if (!api) return;
+    syncing.current = true;
+    const documents = tabsRef.current;
+    const wanted = new Set(documents.map(panelId));
+    for (const tab of documents) {
+      const id = panelId(tab);
+      const title = labelRef.current(tab);
+      const panel = api.getPanel(id);
+      if (panel) {
+        panel.api.setTitle(title);
+        const previous = panel.params?.tab as Location | undefined;
+        if (!previous || !same(previous, tab)) panel.api.updateParameters({ tab });
+      }
+      else api.addPanel({ id, component: "analysis", title, params: { tab }, renderer: "always" });
     }
-  }}>
-    <div hidden={!tabs.length} className="flex h-9 min-w-0 shrink-0 border-b"><div ref={strip} role="tablist" aria-label="Analysis documents" className="flex min-w-0 flex-1 overflow-x-auto bg-muted/20" onKeyDown={(event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-      const index = buttons.indexOf(event.target as HTMLButtonElement);
-      if (index < 0) return;
-      let next = index;
-      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-      else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-      else if (event.key === "Home") next = 0;
-      else if (event.key === "End") next = tabs.length - 1;
-      else if (event.key === "Delete") { event.preventDefault(); closeTab(tabs[index]); return; }
-      else return;
-      event.preventDefault(); buttons[next].focus(); select(tabs[next]);
-    }}>
-      {tabs.map((tab, index) => {
-        const name = label(tab);
-        const selected = key(tab) === activeKey;
-        return <div key={key(tab)} role="presentation" className={`group flex shrink-0 items-center border-r border-t-2 ${selected ? "border-t-primary bg-background" : "border-t-transparent text-muted-foreground"}`}>
-          <button id={tabId(tab)} role="tab" type="button" aria-selected={selected} aria-controls={`${tabId(tab)}:panel`} tabIndex={selected || (active.section === "overview" && index === 0) ? 0 : -1} title={`${tab.section} / ${name}`} className="h-full max-w-56 truncate px-3 text-xs outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring" onClick={() => select(tab)} onAuxClick={(event) => { if (event.button === 1) { event.preventDefault(); closeTab(tab); } }}>{name}</button>
-          {tab.section !== "overview" && <button type="button" aria-label={`Close ${name}`} title="Close tab" className="mr-1 flex size-6 items-center justify-center rounded hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring" onClick={() => closeTab(tab)}><X className="size-3" /></button>}
-        </div>;
-      })}
-    </div>{overflow && <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="h-full shrink-0 rounded-none border-l" aria-label="Open documents" title="Open documents" />}><ChevronDown className="size-4" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-64">{tabs.map((tab) => <DropdownMenuItem key={key(tab)} aria-current={key(tab) === activeKey ? "true" : undefined} onClick={() => select(tab)}><span className="truncate">{label(tab)}</span></DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}<div ref={setToolbar} role="toolbar" aria-label="Document controls" className="flex shrink-0 items-center gap-1 border-l px-1" /></div>
-    <div hidden={active.section !== "overview"} className="min-h-0 flex-1 overflow-auto">{children({ section: "overview" }, active.section === "overview" ? toolbar : null)}</div>
-    {tabs.map((tab) => <div key={key(tab)} id={`${tabId(tab)}:panel`} role="tabpanel" aria-labelledby={tabId(tab)} tabIndex={0} hidden={key(tab) !== activeKey} className="min-h-0 flex-1 overflow-hidden outline-none">{(visited.has(key(tab)) || key(tab) === activeKey) && children(tab, key(tab) === activeKey ? toolbar : null)}</div>)}
-  </div>;
+    for (const panel of api.panels) if (panel.id.startsWith("analysis:") && !wanted.has(panel.id)) api.removePanel(panel);
+    const target = api.getPanel(panelId(activeRef.current)) ?? api.getPanel("analysis:functions:disassembly") ?? api.panels[0];
+    if (target && api.activePanel?.id !== target.id) target.api.setActive();
+    queueMicrotask(() => { syncing.current = false; });
+  }, [activeKey, api, tabKeys, tabTitles]);
+
+  return <AnalysisContext.Provider value={context}><div className="h-full min-h-0"><DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} components={components} defaultRenderer="always" defaultTabComponent={Tab} rightHeaderActionsComponent={Actions} onReady={ready} /></div></AnalysisContext.Provider>;
 }

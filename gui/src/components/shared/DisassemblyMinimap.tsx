@@ -14,12 +14,16 @@ interface MinimapFunction {
 }
 
 interface Props {
+  cacheKey?: string;
   cmd: (command: string) => Promise<string>;
   isReady: boolean;
+  orientation?: "horizontal" | "vertical";
   currentAddr?: string;
   functions?: Array<{ addr: string; name: string; size: number }>;
   onSeek?: (addr: string, fnName?: string) => void;
 }
+
+const cache = new Map<string, { sections: MinimapSection[]; functions: MinimapFunction[] }>();
 
 function parseAddr(s: string): number {
   if (s.startsWith("0x")) return parseInt(s, 16);
@@ -31,9 +35,9 @@ function readCssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propFns, onSeek }: Props) {
-  const [sections, setSections] = useState<MinimapSection[]>([]);
-  const [fnList, setFnList] = useState<MinimapFunction[]>([]);
+export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vertical", currentAddr, functions: propFns, onSeek }: Props) {
+  const [sections, setSections] = useState<MinimapSection[]>(() => cacheKey ? cache.get(cacheKey)?.sections ?? [] : []);
+  const [fnList, setFnList] = useState<MinimapFunction[]>(() => cacheKey ? cache.get(cacheKey)?.functions ?? [] : []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -59,37 +63,38 @@ export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propF
         const results = await Promise.all(cmds);
 
         if (cancelled) return;
+        let nextSections = cacheKey ? cache.get(cacheKey)?.sections ?? [] : [];
+        let nextFunctions = cacheKey ? cache.get(cacheKey)?.functions ?? [] : [];
         try {
           const arr = JSON.parse(results[0]);
-          setSections(
-            (Array.isArray(arr) ? arr : [])
-              .filter((s: any) => s.size > 0)
-              .map((s: any) => ({
-                name: s.name ?? "",
-                vaddr: s.vaddr ?? 0,
-                size: s.size ?? 0,
-                perm: s.perm ?? "",
-              })),
-          );
+          nextSections = (Array.isArray(arr) ? arr : [])
+            .filter((s: any) => s.size > 0)
+            .map((s: any) => ({
+              name: s.name ?? "",
+              vaddr: s.vaddr ?? 0,
+              size: s.size ?? 0,
+              perm: s.perm ?? "",
+            }));
+          setSections(nextSections);
         } catch {}
 
         if (!externalFns && results[1]) {
           try {
             const arr = JSON.parse(results[1]);
-            setFnList(
-              (Array.isArray(arr) ? arr : []).map((f: any) => ({
-                addr: f.offset ?? f.addr ?? 0,
-                size: f.size ?? 0,
-                name: f.name ?? "",
-              })),
-            );
+            nextFunctions = (Array.isArray(arr) ? arr : []).map((f: any) => ({
+              addr: f.offset ?? f.addr ?? 0,
+              size: f.size ?? 0,
+              name: f.name ?? "",
+            }));
+            setFnList(nextFunctions);
           } catch {}
         }
+        if (cacheKey) cache.set(cacheKey, { sections: nextSections, functions: nextFunctions });
       } catch {}
     })();
 
     return () => { cancelled = true; };
-  }, [cmd, isReady, externalFns]);
+  }, [cacheKey, cmd, isReady, externalFns]);
 
   const range = useMemo(() => {
     if (sections.length === 0) return null;
@@ -132,28 +137,32 @@ export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propF
     const fnColor = readCssVar("--r2-minimap-fn", "rgba(34,211,238,0.5)");
     const cursorColor = readCssVar("--r2-minimap-cursor", "rgba(239,68,68,0.9)");
 
-    const toY = (addr: number) => ((addr - range.lo) / range.span) * h;
+    const horizontal = orientation === "horizontal";
+    const position = (addr: number) => ((addr - range.lo) / range.span) * (horizontal ? w : h);
 
     for (const s of sections) {
-      const y = toY(s.vaddr);
-      const sh = Math.max((s.size / range.span) * h, 1);
+      const start = position(s.vaddr);
+      const length = Math.max((s.size / range.span) * (horizontal ? w : h), 1);
       ctx.fillStyle = sectionColor;
-      ctx.fillRect(0, y, w, sh);
+      if (horizontal) ctx.fillRect(start, 0, length, h);
+      else ctx.fillRect(0, start, w, length);
     }
 
     for (const f of fns) {
-      const y = toY(f.addr);
-      const fh = Math.max((f.size / range.span) * h, 0.5);
+      const start = position(f.addr);
+      const length = Math.max((f.size / range.span) * (horizontal ? w : h), 0.5);
       ctx.fillStyle = fnColor;
-      ctx.fillRect(0, y, w * 0.6, fh);
+      if (horizontal) ctx.fillRect(start, 0, length, h * 0.6);
+      else ctx.fillRect(0, start, w * 0.6, length);
     }
 
     if (currentOffset != null && currentOffset >= range.lo && currentOffset <= range.hi) {
-      const y = toY(currentOffset);
+      const cursor = position(currentOffset);
       ctx.fillStyle = cursorColor;
-      ctx.fillRect(0, y - 1, w, 3);
+      if (horizontal) ctx.fillRect(cursor - 1, 0, 3, h);
+      else ctx.fillRect(0, cursor - 1, w, 3);
     }
-  }, [sections, fns, range, currentOffset]);
+  }, [currentOffset, fns, orientation, range, sections]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -167,7 +176,7 @@ export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propF
     (e: React.MouseEvent) => {
       if (!range || !onSeek || !containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const ratio = (e.clientY - rect.top) / rect.height;
+      const ratio = orientation === "horizontal" ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
       const clickAddr = Math.round(range.lo + ratio * range.span);
 
       let best: MinimapFunction | null = null;
@@ -187,7 +196,7 @@ export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propF
       const addr = `0x${clickAddr.toString(16)}`;
       onSeek(best ? `0x${best.addr.toString(16)}` : addr, best?.name);
     },
-    [range, onSeek, fns],
+    [fns, onSeek, orientation, range],
   );
 
   if (sections.length === 0) return null;
@@ -195,7 +204,7 @@ export function DisassemblyMinimap({ cmd, isReady, currentAddr, functions: propF
   return (
     <div
       ref={containerRef}
-      className="h-full w-10 border-l cursor-pointer shrink-0"
+      className={orientation === "horizontal" ? "h-full w-full cursor-pointer overflow-hidden rounded border" : "h-full w-10 shrink-0 cursor-pointer border-l"}
       onClick={handleClick}
     >
       <canvas ref={canvasRef} className="block" />

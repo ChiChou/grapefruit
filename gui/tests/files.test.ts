@@ -164,7 +164,7 @@ it("keeps distinct analysis tabs, reuses reference targets, and closes to a neig
   state = visit(state, { section: "functions", item: "0" });
   assert.equal(documents(state).length, 3);
   assert.equal(documents(JSON.parse(JSON.stringify(state))).length, 3);
-  state = dismiss(state, { section: "functions", item: "0" });
+  state = dismiss(state, { section: "functions", item: "0", mode: "decompiled" });
   assert.deepEqual(state.history[state.cursor], { section: "strings", item: "2" });
   assert.equal(documents(state).length, 2);
   assert.deepEqual(dismiss(state, { section: "overview" }), state);
@@ -176,11 +176,18 @@ it("keeps distinct analysis tabs, reuses reference targets, and closes to a neig
 it("reuses the active analysis tab for catalog selections", () => {
   let state = visit(initial(), { section: "functions", item: "1" });
   state = reuse(state, { section: "functions", item: "2" });
-  assert.deepEqual(documents(state).map(key), ["functions:2"]);
+  assert.deepEqual(documents(state).map(key), ["functions:disassembly"]);
   state = visit(state, { section: "strings", item: "3" });
-  assert.deepEqual(documents(state).map(key), ["functions:2", "strings:3"]);
+  assert.deepEqual(documents(state).map(key), ["functions:disassembly", "strings:3"]);
   state = reuse(state, { section: "functions", item: "4" });
-  assert.deepEqual(documents(state).map(key), ["functions:2", "functions:4"]);
+  assert.deepEqual(documents(state).map(key), ["functions:disassembly"]);
+});
+
+it("keeps function representations as separate dockable documents", () => {
+  let state = visit(initial(), { section: "functions", item: "1" });
+  state = visit(state, { section: "functions", item: "1", mode: "decompiled" });
+  state = visit(state, { section: "functions", item: "1", mode: "graph" });
+  assert.deepEqual(documents(state).map(key), ["functions:disassembly", "functions:1:decompiled", "functions:1:graph"]);
 });
 
 it("file-wide views preserve the catalog selection", () => {

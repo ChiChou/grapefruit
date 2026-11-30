@@ -84,26 +84,33 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
       };
     }
     await runtime.init();
-    await runtime.loadFile(file.name, file.data.slice(0));
+    await runtime.loadFile(file.name, file.data.slice(0), { analyze: false });
     const rename = async (item: Item, name: string) => {
       if (!/^[A-Za-z_$][\w.$:]*$/.test(name)) throw new Error("Use letters, digits, underscores, dots, colons or dollar signs for a symbol name.");
       await cmd(`afn ${name} @ ${hex(item)}`);
     };
-    for (const [id, name] of Object.entries(names)) if (/^0x[\da-f]+$/i.test(id)) await rename({ id, name, address: Number(id) }, name);
     const json = async (command: string) => JSON.parse(await cmd(command));
     const info = await json("ij");
-    const functions: Item[] = (await json("aflj") ?? []).map((f: { offset?: number; addr?: number; name?: string; size?: number }) => {
-      const addr = f.offset ?? f.addr ?? 0;
-      return { id: address(addr), name: f.name ?? address(addr), address: addr, detail: `${f.size ?? 0} B` };
-    });
-    const classes = parseIc(await cmd("ic"));
-    const types = classes.map((cls): Item => ({ id: cls.addr, name: cls.name, detail: `${cls.superclass}\n${cls.fields.map((f) => f.signature).join("\n")}`, members: cls.methods.map((m) => ({ id: m.addr, name: m.name, address: Number(m.addr), detail: m.signature })) }));
-    for (const cls of types) for (const method of cls.members ?? []) if (!functions.some((fn) => fn.id === method.id)) functions.push({ ...method, name: `${cls.name}.${method.name}` });
-    const strings: Item[] = (await json("izj") ?? []).map((s: { vaddr: number; string: string }, i: number) => ({ id: String(i), name: s.string, address: s.vaddr }));
+    const candidate = Number(info?.core?.offset ?? info?.bin?.baddr ?? 0);
+    const entry = Number.isSafeInteger(candidate) && candidate >= 0 ? candidate : 0;
+    const functions: Item[] = [{ id: address(entry), name: names[address(entry)] ?? "entry", address: entry }];
     const entries = async (command: string): Promise<Item[]> => (await json(command) ?? []).map((item: { name?: string; vaddr?: number; plt?: number; size?: number; type?: string }, i: number) => ({ id: String(i), name: item.name ?? String(i), address: item.vaddr ?? item.plt, detail: JSON.stringify(item, null, 2) }));
-    const sections = await entries("iSj");
-    const imports = await entries("iij");
-    const exports = await entries("iEj");
+    let hydration: Promise<Partial<Analysis["lists"]>> | undefined;
+    const hydrate = () => hydration ??= (async () => {
+      await cmd("aa");
+      for (const [id, name] of Object.entries(names)) if (/^0x[\da-f]+$/i.test(id)) await rename({ id, name, address: Number(id) }, name);
+      const [rawFunctions, rawClasses, rawStrings, sections, imports, exports] = await Promise.all([json("aflj"), cmd("ic"), json("izj"), entries("iSj"), entries("iij"), entries("iEj")]);
+      const analyzed: Item[] = (rawFunctions ?? []).map((f: { offset?: number; addr?: number; name?: string; size?: number }) => {
+        const addr = f.offset ?? f.addr ?? 0;
+        const id = address(addr);
+        return { id, name: names[id] ?? f.name ?? id, address: addr, detail: `${f.size ?? 0} B` };
+      });
+      const types = parseIc(rawClasses).map((cls): Item => ({ id: cls.addr, name: cls.name, detail: `${cls.superclass}\n${cls.fields.map((f) => f.signature).join("\n")}`, members: cls.methods.map((m) => ({ id: m.addr, name: m.name, address: Number(m.addr), detail: m.signature })) }));
+      const complete = analyzed.length ? analyzed : functions;
+      for (const cls of types) for (const method of cls.members ?? []) if (!complete.some((fn) => fn.id === method.id)) complete.push({ ...method, name: `${cls.name}.${method.name}` });
+      const strings: Item[] = (rawStrings ?? []).map((s: { vaddr: number; string: string }, i: number) => ({ id: String(i), name: s.string, address: s.vaddr }));
+      return { functions: complete, strings, ...(types.length ? { types } : {}), sections, imports, exports };
+    })();
     const arch = info?.bin?.arch ?? "";
     const bits = info?.bin?.bits ?? 0;
     const isDex = arch === "dalvik" || /dex/i.test(info?.bin?.type ?? "");
@@ -119,7 +126,8 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
         pic: info.bin?.pic, canary: info.bin?.canary, nx: info.bin?.nx,
         crypto: info.bin?.crypto, signed: info.bin?.signed,
       },
-      lists: { functions, strings, ...(types.length ? { types } : {}), sections, imports, exports },
+      lists: { functions },
+      hydrate,
       disassemble: (item, options) => cmd(`e asm.bytes=${!!options?.bytes}; e asm.nbytes=8; s ${hex(item)}; af; pdf`),
       decompile: target ? (item, signal) => decompiler.decompile({ data: file.data, target, address: hex(item) }, signal) : undefined,
       graph: async (item) => {
@@ -134,7 +142,7 @@ export async function open(file: File, kind: Kind, signal: AbortSignal, names: R
           ]),
         };
       },
-      references: async (item) => (await json(`axtj @ ${hex(item)}`) ?? []).map((ref: { from: number; fcn_addr?: number; fcn_name?: string }) => ({ id: address(ref.fcn_addr ?? ref.from), name: ref.fcn_name ?? address(ref.from), address: ref.fcn_addr ?? ref.from, detail: address(ref.from) })),
+      references: async (item) => (await json(`axtj @ ${hex(item)}`) ?? []).map((ref: { from: number; fcn_name?: string; opcode?: string; type?: string }) => ({ id: address(ref.from), name: ref.fcn_name ?? ref.opcode ?? address(ref.from), address: ref.from, detail: [ref.type, ref.opcode].filter(Boolean).join(" / ") })),
       dispose,
     };
   } catch (error) {

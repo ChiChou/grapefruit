@@ -14,11 +14,21 @@ export function initial(): State {
   return { history: [{ section: "overview" }], cursor: 0, bookmarks: [], tabs: [] };
 }
 
-export const key = (location: Location) => `${location.section}:${location.item ?? ""}`;
+export function key(location: Location) {
+  if (location.section !== "functions") return `${location.section}:${location.item ?? ""}`;
+  const mode = location.mode === "decompiled" || location.mode === "graph" ? location.mode : "disassembly";
+  return mode === "disassembly" ? "functions:disassembly" : `functions:${location.item ?? ""}:${mode}`;
+}
+
+function normalize(location: Location): Location {
+  if (location.section !== "functions") return location;
+  const mode = location.mode === "decompiled" || location.mode === "graph" ? location.mode : "disassembly";
+  return location.mode === mode ? location : { ...location, mode };
+}
 
 export function documents(state: State): Location[] {
-  const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map((item) => [key(item), item]));
-  const current = state.history[state.cursor];
+  const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map(normalize).map((item) => [key(item), item]));
+  const current = state.history[state.cursor] ? normalize(state.history[state.cursor]) : undefined;
   if (current && (current.item !== undefined || ["bytes", "components", "sections", "strings", "imports", "exports", "findings"].includes(current.section))) tabs.set(key(current), current);
   return [...tabs.values()];
 }
@@ -28,7 +38,7 @@ export function same(a: Location, b: Location) {
 }
 
 export function visit(state: State, location: Location): State {
-  if (location.section === "functions") location = { ...location, mode: location.mode ?? state.mode ?? "disassembly" };
+  if (location.section === "functions") location = normalize({ ...location, mode: location.mode ?? state.mode });
   if (same(state.history[state.cursor], location)) return { ...state, tabs: documents(state) };
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
   const table = location.item === undefined && ["sections", "strings", "imports", "exports", "findings"].includes(location.section);

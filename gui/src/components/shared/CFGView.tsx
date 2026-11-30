@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Minus, Plus } from "lucide-react";
+import { Download, Minus, Plus } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dagre from "@dagrejs/dagre";
 import { highlight, plain } from "@/lib/syntax/highlight";
@@ -237,18 +237,10 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex min-h-9 shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1 text-xs text-muted-foreground">
-        <Button size="icon-xs" variant="ghost" aria-label="Zoom in" onClick={() => scale(1.2)}><Plus /></Button>
-        <Button size="icon-xs" variant="ghost" aria-label="Zoom out" onClick={() => scale(1 / 1.2)}><Minus /></Button>
-        <Button size="sm" variant="ghost" aria-label="Actual size (100%)" onClick={() => position()}>100%</Button>
-        <Button size="sm" variant="ghost" onClick={() => position(true)}>Fit</Button>
-        <output className="ml-auto tabular-nums" aria-label="Graph zoom">{Math.round(zoom * 100)}%</output>
-        <Button size="sm" variant="ghost" onClick={() => { if (svgRef.current) downloadSvg(svgRef.current, fnName ?? "cfg"); }}>SVG</Button>
-      </div>
+    <div className="h-full">
       <div
         ref={containerRef}
-        className="min-h-0 flex-1 overflow-hidden relative outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+        className="relative h-full overflow-hidden outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
         tabIndex={0}
         aria-label="Control flow graph"
         onKeyDown={(event) => {
@@ -264,6 +256,13 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
       >
+        <div role="toolbar" aria-label="Graph controls" className="absolute bottom-3 right-3 z-10 flex items-center gap-0.5 rounded-md border bg-background/90 p-1 text-xs text-muted-foreground shadow backdrop-blur" onMouseDown={(event) => event.stopPropagation()}>
+          <Button size="icon-xs" variant="ghost" aria-label="Zoom out" onClick={() => scale(1 / 1.2)}><Minus /></Button>
+          <Button size="xs" variant="ghost" aria-label="Actual size (100%)" onClick={() => position()}><output className="min-w-9 text-center tabular-nums" aria-label="Graph zoom">{Math.round(zoom * 100)}%</output></Button>
+          <Button size="icon-xs" variant="ghost" aria-label="Zoom in" onClick={() => scale(1.2)}><Plus /></Button>
+          <Button size="xs" variant="ghost" onClick={() => position(true)}>Fit</Button>
+          <Button size="icon-xs" variant="ghost" aria-label="Download SVG" title="Download SVG" onClick={() => { if (svgRef.current) downloadSvg(svgRef.current, fnName ?? "cfg"); }}><Download /></Button>
+        </div>
         <svg
           ref={svgRef}
           width={layout.width}
