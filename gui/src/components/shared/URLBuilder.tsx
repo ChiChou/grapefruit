@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTheme } from "@/components/providers/ThemeProvider";
+import { urlScript } from "@/lib/javascript";
 import { generate } from "@/lib/url-payload";
 
 export interface Draft {
@@ -105,7 +106,7 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
         })) };
       },
     });
-    editor.addAction({ id: "url-run", label: t("urls_generate"), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => editor.getModel()?.getLanguageId() === "javascript" ? callbacks.current.run() : callbacks.current.send() });
+    editor.addAction({ id: "url-run", label: t("urls_generate"), keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => editor.getModel()?.getLanguageId() !== "igf-url" ? callbacks.current.run() : callbacks.current.send() });
     if (compact && script) {
       editor.addCommand(monaco.KeyCode.Enter, () => {}, "!suggestWidgetVisible");
       editor.addCommand(monaco.KeyMod.Shift | monaco.KeyCode.Enter, () => {});
@@ -121,7 +122,7 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
   const generateButton = running
     ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Spinner aria-label={t("loading")} />{t("stop")}</Button>
     : <Button size="sm" variant="secondary" onClick={() => void run()}><ArrowDown />{t("urls_generate")}</Button>;
-  const input = <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
+  const input = <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} javascript={urlScript} beforeMount={setup} onMount={mount} theme={editorTheme}
     value={script ? code : value.url} onChange={(text) => { setError(""); change(script ? { code: text ?? "" } : { url: text ?? "" }); }}
     options={{ ...options, ariaLabel: script ? "URL JavaScript" : "URL", lineNumbers: script ? "on" : "off", lineDecorationsWidth: script ? 8 : 0, glyphMargin: false, quickSuggestions: true, tabCompletion: "on" }} />;
   const preview = <Editor loading={<Loading className="h-full" />} language="igf-url" beforeMount={setup} theme={editorTheme} value={result} options={{ ...options, ariaLabel: t("urls_preview"), readOnly: true, lineNumbers: "off", lineDecorationsWidth: 0 }} />;
@@ -138,7 +139,7 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
     </div>
     {script && <div className="truncate font-mono text-xs text-muted-foreground" title={value.url}>scheme = {JSON.stringify(value.url)}</div>}
     {script ? <div className="h-8 overflow-hidden rounded-sm border px-2 focus-within:ring-1 focus-within:ring-ring" style={{ backgroundColor }}>
-      <Editor key="expression" loading={null} language="javascript" onMount={mount} theme={editorTheme} value={expression} onChange={(text) => {
+      <Editor key="expression" loading={null} language="javascript" javascript={urlScript} onMount={mount} theme={editorTheme} value={expression} onChange={(text) => {
         setError(""); change({ expression: (text ?? "").replace(/[\r\n\u2028\u2029]+/g, " ") });
       }} options={{ ...options, ariaLabel: t("urls_expression"), lineNumbers: "off", lineDecorationsWidth: 0, glyphMargin: false, wordWrap: "off", lineHeight: 20, padding: { top: 5, bottom: 5 }, scrollbar: { vertical: "hidden", horizontal: "hidden", handleMouseWheel: false }, quickSuggestions: true, tabCompletion: "on", snippetSuggestions: "none", formatOnPaste: false, formatOnType: false }} />
     </div>

@@ -1,7 +1,7 @@
 import { Loading } from "@/components/shared/Loading";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import type { Monaco } from "@monaco-editor/react";
+import { browser } from "@/lib/javascript";
 import Editor from "@/components/shared/CodeEditor";
 import type { editor } from "monaco-editor";
 import {
@@ -41,20 +41,6 @@ import type {
 
 type WebViewKind = "UI" | "WK";
 type WebViewEntry = WKWebViewInfo | UIWebViewInfo;
-
-// Configure Monaco to include DOM types for JavaScript
-function handleEditorWillMount(monaco: Monaco) {
-  monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-    target: monaco.languages.typescript.ScriptTarget.ESNext,
-    allowNonTsExtensions: true,
-    lib: ["esnext", "dom", "dom.iterable"],
-  });
-
-  monaco.languages.typescript.javascriptDefaults.setDiagnosticsOptions({
-    noSemanticValidation: false,
-    noSyntaxValidation: false,
-  });
-}
 
 function isWKWebView(entry: WebViewEntry): entry is WKWebViewInfo {
   return entry.kind === "WK";
@@ -440,7 +426,7 @@ document.title`);
                           language="javascript"
                           value={jsCode}
                           onChange={(value) => setJsCode(value || "")}
-                          beforeMount={handleEditorWillMount}
+                          javascript={browser}
                           onMount={handleEditorDidMount}
                           theme={theme === "dark" ? "vs-dark" : "light"}
                           options={{

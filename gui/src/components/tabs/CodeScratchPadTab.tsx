@@ -1,5 +1,5 @@
 import { Loading } from "@/components/shared/Loading";
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Download,
@@ -9,7 +9,7 @@ import {
   Save,
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import type { BeforeMount, OnMount } from "@monaco-editor/react";
+import type { OnMount } from "@monaco-editor/react";
 import Editor from "@/components/shared/CodeEditor";
 
 import { Button } from "@/components/ui/button";
@@ -50,25 +50,7 @@ export function CodeScratchPadTab() {
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  const handleBeforeMount = useCallback<BeforeMount>(
-    (monaco) => {
-      const jsDefaults = monaco.languages.typescript.javascriptDefaults;
-      jsDefaults.setCompilerOptions({
-        ...jsDefaults.getCompilerOptions(),
-        target: monaco.languages.typescript.ScriptTarget.ESNext,
-        lib: ["esnext"],
-        allowJs: true,
-        checkJs: false,
-      });
-
-      if (dts) {
-        for (const [name, source] of Object.entries(dts)) {
-          jsDefaults.addExtraLib(source, name);
-        }
-      }
-    },
-    [dts],
-  );
+  const javascript = useMemo(() => ({ libs: dts }), [dts]);
 
   const host = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
@@ -147,7 +129,7 @@ export function CodeScratchPadTab() {
         {isPending ? (
           <div className="flex h-full items-center justify-center gap-2 text-muted-foreground"><Spinner className="size-5" /><span>{t("loading")}...</span></div>
         ) : (
-          <Editor loading={<Loading className="h-full" />} height="100%" language="javascript" value={content} onChange={handleChange} beforeMount={handleBeforeMount} onMount={handleEditorMount} theme={theme === "dark" ? "vs-dark" : "light"} options={{ ariaLabel: "Code scratch pad", minimap: { enabled: false }, scrollBeyondLastLine: false, wordWrap: "on", fontSize: 13, lineNumbers: "on", folding: true, automaticLayout: true, tabSize: 2, insertSpaces: true, formatOnPaste: true }} />
+          <Editor loading={<Loading className="h-full" />} height="100%" language="javascript" value={content} onChange={handleChange} javascript={javascript} onMount={handleEditorMount} theme={theme === "dark" ? "vs-dark" : "light"} options={{ ariaLabel: "Code scratch pad", minimap: { enabled: false }, scrollBeyondLastLine: false, wordWrap: "on", fontSize: 13, lineNumbers: "on", folding: true, automaticLayout: true, tabSize: 2, insertSpaces: true, formatOnPaste: true }} />
         )}
       </div>
     </div>
