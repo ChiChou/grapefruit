@@ -18,7 +18,7 @@ const views = [
   ["moduleGraph", "Dependencies"],
   ["binaryLayout", "Binary layout"],
   ["moduleImports", "imports"], ["moduleExported", "exports"],
-  ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleClasses", "classes"],
+  ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleRuntime", "Runtime types"],
 ] as const;
 
 function ModuleActions({ mod }: { mod: ModuleInfo }) {
@@ -41,7 +41,7 @@ function ModuleActions({ mod }: { mod: ModuleInfo }) {
   return <>
     <DropdownMenuGroup>
       <DropdownMenuLabel>{t("views")}</DropdownMenuLabel>
-      {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleClasses").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name}: ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
+      {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleRuntime").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name}: ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
     </DropdownMenuGroup>
     <DropdownMenuSeparator />
     <DropdownMenuGroup>
@@ -69,6 +69,8 @@ function ModulePath({ mod }: { mod: ModuleInfo }) {
 
 export function ModulesPanel() {
   const { t } = useTranslation();
+  const { openFilePanel } = useDock();
+  const { platform } = useSession();
   const [search, setSearch] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
   const { data: modules = [], isLoading, isFetching, error, refetch } = usePlatformQuery(["modules"], (api) => api.symbol.modules());
@@ -90,7 +92,7 @@ export function ModulesPanel() {
         {virtualizer.getVirtualItems().map((row) => {
           const mod = filtered[row.index];
           return <div key={row.key} className="absolute left-0 top-0 w-full border-b border-border/40 px-3 hover:bg-muted/40 focus-within:bg-muted/40" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
-            <div className="flex h-7 items-center gap-2"><span title={mod.path} className="min-w-0 flex-1 truncate text-[13px]">{mod.name}</span>
+            <div className="flex h-7 items-center gap-2"><button type="button" data-nav-index={row.index} title={mod.path} className="min-w-0 flex-1 truncate text-left text-[13px] hover:text-primary" onClick={() => openFilePanel({ id: `module:${mod.path}`, component: platform === Platform.Droid ? "moduleSymbols" : "moduleRuntime", title: mod.name, params: { path: mod.path } })}>{mod.name}</button>
               <DropdownMenu><DropdownMenuTrigger render={<Button variant="ghost" size="icon-xs" data-nav-index={row.index} aria-label={`${t("actions")}: ${mod.name}`} />}><MoreHorizontal /></DropdownMenuTrigger><DropdownMenuContent align="end" className="min-w-48"><ModuleActions mod={mod} /></DropdownMenuContent></DropdownMenu>
             </div>
             <div className="flex h-5 min-w-0 items-center gap-2"><ModuleRange mod={mod} /></div>

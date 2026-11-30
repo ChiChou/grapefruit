@@ -33,7 +33,7 @@ import {
   ChartNoAxesGantt,
   GitBranch,
 } from "lucide-react";
-import { SiFlutter, SiReact, SiUnity } from "@icons-pack/react-simple-icons";
+import { SiFlutter, SiReact, SiSwift, SiUnity } from "@icons-pack/react-simple-icons";
 
 import type { PlatformType, ModeType } from "@/context/SessionContext";
 
@@ -87,6 +87,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("home", Info, "home"),
     rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
+    rf("swift", SiSwift, "Swift"),
     rf("modules", Package, "modules"),
     rf("urls", LinkIcon, "URL Schemes"),
     rf("extensions", Blocks, "Extensions"),
@@ -98,6 +99,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
     rf("home", Info, "home"),
     rf("hooks", Anchor, "hook_templates"),
     rf("classes", Braces, "classes"),
+    rf("swift", SiSwift, "Swift"),
     rf("modules", Package, "modules"),
     rf("il2cpp", SiUnity, "IL2CPP"),
     rf("flutter", SiFlutter, "Flutter"),
@@ -128,6 +130,8 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
 
 const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
   "fruity:app": [
+    pf("objc-runtime", "objcRuntime", Braces, "Objective-C", "Browse classes, protocols, and runtime relationships"),
+    pf("swift-browser", "swiftBrowser", SiSwift, "Swift", "Browse Swift types and reflection metadata"),
     pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {
@@ -186,6 +190,8 @@ const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
     pf("expression_tab", "expression", GitBranch, "expression_lab", "home_expression_desc"),
   ],
   "fruity:daemon": [
+    pf("objc-runtime", "objcRuntime", Braces, "Objective-C", "Browse classes, protocols, and runtime relationships"),
+    pf("swift-browser", "swiftBrowser", SiSwift, "Swift", "Browse Swift types and reflection metadata"),
     pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
     pf("checksec_tab", "checksec", ShieldCheck, "mitigations", "home_checksec_desc"),
     pf("files_tab", "files", FolderSearch, "files", "home_files_desc", {

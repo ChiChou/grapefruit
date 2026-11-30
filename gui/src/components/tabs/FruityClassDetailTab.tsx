@@ -6,7 +6,6 @@ import {
   Check,
   Code,
   Copy,
-  FileCode2,
   GitBranch,
   Loader2,
   Search,
@@ -40,6 +39,7 @@ import { control, type ViewProps } from "@/lib/workspace";
 
 import type { ClassDetail } from "@agent/fruity/modules/classdump";
 import { ClassHeaderCode } from "./FruityClassDumpTab";
+import { ReflectionHeader } from "@/components/shared/ReflectionHeader";
 
 export interface ClassDetailParams {
   className: string;
@@ -53,8 +53,7 @@ type Section = "methods" | "properties" | "ivars" | "protocols";
 type Member =
   | { kind: "method"; value: Method }
   | { kind: "property"; name: string; value: Property }
-  | { kind: "ivar"; value: Ivar }
-  | { kind: "protocol"; name: string };
+  | { kind: "ivar"; value: Ivar };
 
 const METHOD_HEIGHT = 38;
 
@@ -89,8 +88,7 @@ function propertyFlags(property: Property) {
 function keyOf(member: Member) {
   if (member.kind === "method") return `method:${member.value.name}`;
   if (member.kind === "property") return `property:${member.name}`;
-  if (member.kind === "ivar") return `ivar:${member.value.name}`;
-  return `protocol:${member.name}`;
+  return `ivar:${member.value.name}`;
 }
 
 export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
@@ -281,23 +279,22 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
 
   if (isLoading) {
     return (
-      <div className="flex h-full items-center justify-center text-muted-foreground">
+      <div className="flex h-full flex-col"><ReflectionHeader /><div className="flex flex-1 items-center justify-center text-muted-foreground">
         <Loader2 className="mr-2 size-4 animate-spin" />
         {t("loading")}
-      </div>
+      </div></div>
     );
   }
   if (!classInfo) {
     return (
-      <div className="flex h-full items-center justify-center text-destructive">
+      <div className="flex h-full flex-col"><ReflectionHeader /><div className="flex flex-1 items-center justify-center text-destructive">
         {t("failed_to_load_class")}
-      </div>
+      </div></div>
     );
   }
 
-  const immediateSuper = classInfo.proto.at(-1);
   const counts = {
-    methods: classInfo.methods.length,
+    methods: showInherited ? classInfo.methods.length : classInfo.methods.filter((method) => own.has(method.name)).length,
     properties: Object.keys(classInfo.properties).length,
     ivars: classInfo.ivars.length,
     protocols: classInfo.protocols.length,
@@ -314,7 +311,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
-      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b px-3 py-2">
+      <ReflectionHeader>
         <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-violet-500/10 text-violet-600 dark:text-violet-300">
           <Braces className="size-4" />
         </div>
@@ -326,49 +323,14 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
             >
               {classInfo.name}
             </h2>
-            {immediateSuper && (
-              <>
-                <span className="text-xs text-muted-foreground">:</span>
-                <button
-                  type="button"
-                  className="truncate font-mono text-xs text-amber-700 hover:underline dark:text-amber-400"
-                  onClick={() => openClass(immediateSuper)}
-                >
-                  {immediateSuper}
-                </button>
-              </>
-            )}
           </div>
-          <div
-            className="truncate font-mono text-[11px] text-muted-foreground"
+          <button type="button"
+            onClick={() => openFilePanel({ id: `module:${classInfo.module}`, component: "moduleRuntime", title: classInfo.module.split("/").pop(), params: { path: classInfo.module } })}
+            className="block max-w-full truncate text-left font-mono text-[11px] text-muted-foreground hover:text-primary"
             title={classInfo.module}
           >
             {classInfo.module}
-          </div>
-        </div>
-        <div role="tablist" aria-label="Class view" className="flex items-center rounded-md border p-0.5">
-          <Button
-            role="tab"
-            aria-selected={view === "members"}
-            variant={view === "members" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 px-2"
-            onClick={() => setView("members")}
-          >
-            <Braces className="size-3.5" />
-            Members
-          </Button>
-          <Button
-            role="tab"
-            aria-selected={view === "header"}
-            variant={view === "header" ? "secondary" : "ghost"}
-            size="sm"
-            className="h-7 px-2"
-            onClick={() => setView("header")}
-          >
-            <FileCode2 className="size-3.5" />
-            Header
-          </Button>
+          </button>
         </div>
         {view === "header" && <Button variant="ghost" size="icon-sm" title={t("copy")} aria-label={`Copy ${classInfo.name} header`} onClick={copyHeader}>
           <Copy className="size-3.5" />
@@ -377,21 +339,25 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
           <GitBranch className="size-3.5" />
           Class tree
         </Button>
-      </header>
+      </ReflectionHeader>
 
-      {view === "header"
-        ? <div role="tabpanel" aria-label={`${classInfo.name} header`} className="min-h-0 flex-1"><ClassHeaderCode classInfo={classInfo} /></div>
-        : <Tabs
-        value={section}
+      <Tabs
+        value={view === "header" ? "header" : section}
         onValueChange={(value) => {
+          if (value === "header") {
+            setView("header");
+            return;
+          }
+          setView("members");
+          if (value === section) return;
           setSection(value as Section);
           setSearch("");
           setMember(undefined);
         }}
         className="min-h-0 flex-1 gap-0"
       >
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-2 border-b px-2">
-          <TabsList variant="line" className="h-10">
+        <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto border-b px-2">
+          <TabsList variant="line" className="h-10 shrink-0">
             <TabsTrigger value="methods">
               {t("methods")} {counts.methods}
             </TabsTrigger>
@@ -404,7 +370,9 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
             <TabsTrigger value="protocols">
               {t("protocols")} {counts.protocols}
             </TabsTrigger>
+            <TabsTrigger value="header">Header</TabsTrigger>
           </TabsList>
+          {view === "members" && <>
           <div className="relative ml-auto min-w-40 max-w-80 flex-1">
             <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -442,9 +410,12 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
               </Button>
             </div>
           )}
+          </>}
         </div>
 
-        <ResizablePanelGroup
+        {view === "header"
+          ? <div role="tabpanel" aria-label={`${classInfo.name} header`} className="min-h-0 flex-1"><ClassHeaderCode classInfo={classInfo} /></div>
+          : <ResizablePanelGroup
           orientation="horizontal"
           autoSaveId="objc-class-detail"
           className="min-h-0 flex-1"
@@ -461,10 +432,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
                     onCheckedChange={(checked) => selectAll(!!checked)}
                     aria-label={t("select_all_methods")}
                   />
-                  <span>
-                    {methods.length}{" "}
-                    {showInherited ? t("visible_methods") : t("own_methods")}
-                  </span>
+                  <span>{t("name")}</span>
                   <span className="ml-auto">{t("implementation")}</span>
                 </div>
               )}
@@ -532,12 +500,6 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
                                 {t("inherited")}
                               </Badge>
                             )}
-                            <span
-                              className="max-w-[28%] truncate font-mono text-[11px] text-muted-foreground"
-                              title={method.types}
-                            >
-                              {method.types}
-                            </span>
                           </button>
                           <button
                             type="button"
@@ -639,8 +601,6 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
               {section === "protocols" && protocols.length > 0 && (
                 <div className="min-h-0 flex-1 overflow-auto">
                   {protocols.map((protocol) => {
-                    const next: Member = { kind: "protocol", name: protocol };
-                    const active = member && keyOf(member) === keyOf(next);
                     return (
                       <div
                         key={protocol}
@@ -648,10 +608,9 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
                         tabIndex={0}
                         className={cn(
                           "flex h-11 items-center gap-3 border-b px-4 text-xs outline-none hover:bg-muted/60 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-                          active && "bg-accent",
                         )}
-                        onClick={() => inspect(next)}
-                        onKeyDown={(event) => activate(event, next)}
+                        onClick={() => openFilePanel({ id: `protocol_${protocol}`, component: "protocolDetail", title: protocol, params: { name: protocol } })}
+                        onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openFilePanel({ id: `protocol_${protocol}`, component: "protocolDetail", title: protocol, params: { name: protocol } }); } }}
                       >
                         <Check className="size-4 shrink-0 text-emerald-500" />
                         <span className="font-mono font-medium">
@@ -707,7 +666,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
                       {isHooking
                         ? <Loader2 className="size-3.5 animate-spin" />
                         : <Anchor className="size-3.5" />}
-                      {t("hook_add")} ({selectedCount})
+                      {t("hook_add")}
                     </Button>
                   </div>
                 </div>
@@ -715,7 +674,7 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
             </section>
           </ResizablePanel>
 
-          <ResizableHandle />
+          {(member || classInfo.proto.length > 0) && <><ResizableHandle />
 
           <ResizablePanel
             defaultSize="340px"
@@ -730,7 +689,6 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
               <MemberInspector
                 classInfo={classInfo}
                 member={member}
-                own={own}
                 status={status}
                 onClass={openClass}
                 onHook={hook}
@@ -738,9 +696,9 @@ export function FruityClassDetailTab({ params }: ViewProps<ClassDetailParams>) {
                 onDisassembly={openDisassembly}
               />
             </aside>
-          </ResizablePanel>
-        </ResizablePanelGroup>
-      </Tabs>}
+          </ResizablePanel></>}
+        </ResizablePanelGroup>}
+      </Tabs>
     </div>
   );
 }
@@ -749,7 +707,6 @@ function MemberInspector(
   {
     classInfo,
     member,
-    own,
     status,
     onClass,
     onHook,
@@ -758,7 +715,6 @@ function MemberInspector(
   }: {
     classInfo: ClassDetail;
     member?: Member;
-    own: Set<string>;
     status: StatusType;
     onClass: (name: string) => void;
     onHook: (name: string) => Promise<void>;
@@ -771,26 +727,6 @@ function MemberInspector(
   if (!member) {
     return (
       <div className="space-y-5">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("class_overview")}
-          </p>
-          <h3 className="mt-1 break-all font-mono text-sm font-semibold">
-            {classInfo.name}
-          </h3>
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Summary value={classInfo.methods.length} label={t("methods")} />
-          <Summary
-            value={Object.keys(classInfo.properties).length}
-            label={t("properties")}
-          />
-          <Summary
-            value={classInfo.ivars.length}
-            label={t("instance_variables")}
-          />
-          <Summary value={classInfo.protocols.length} label={t("protocols")} />
-        </div>
         {classInfo.proto.length > 0 && (
           <section>
             <h4 className="mb-2 text-xs font-medium text-muted-foreground">
@@ -807,20 +743,9 @@ function MemberInspector(
                   {name}
                 </button>
               ))}
-              <span className="max-w-full truncate font-mono text-xs font-semibold">
-                {classInfo.name}
-              </span>
             </div>
           </section>
         )}
-        <section>
-          <h4 className="mb-1 text-xs font-medium text-muted-foreground">
-            {t("module")}
-          </h4>
-          <p className="break-all font-mono text-[11px] leading-5">
-            {classInfo.module}
-          </p>
-        </section>
       </div>
     );
   }
@@ -828,18 +753,9 @@ function MemberInspector(
   if (member.kind === "method") {
     const method = member.value;
     const signature = methodSignature(method.types);
-    const prefix = method.name.startsWith("+") ? "+" : "-";
     return (
       <div className="space-y-5">
         <div>
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            <Badge variant="secondary">
-              {prefix === "+" ? t("class_method") : t("instance_method")}
-            </Badge>
-            <Badge variant="outline">
-              {own.has(method.name) ? t("declared_here") : t("inherited")}
-            </Badge>
-          </div>
           <h3 className="break-all font-mono text-sm font-semibold">
             {method.name}
           </h3>
@@ -884,7 +800,6 @@ function MemberInspector(
         )}
         <section className="space-y-2">
           <Detail label={t("type_encoding")} value={method.types} mono />
-          <Detail label={t("implementation")} value={method.impl} mono />
         </section>
       </div>
     );
@@ -895,7 +810,6 @@ function MemberInspector(
     return (
       <div className="space-y-5">
         <div>
-          <Badge variant="secondary" className="mb-2">{t("property")}</Badge>
           <h3 className="break-all font-mono text-sm font-semibold">
             {member.name}
           </h3>
@@ -930,9 +844,6 @@ function MemberInspector(
     return (
       <div className="space-y-5">
         <div>
-          <Badge variant="secondary" className="mb-2">
-            {t("instance_variable")}
-          </Badge>
           <h3 className="break-all font-mono text-sm font-semibold">
             {member.value.name}
           </h3>
@@ -954,31 +865,6 @@ function MemberInspector(
     );
   }
 
-  return (
-    <div className="space-y-5">
-      <div>
-        <Badge variant="secondary" className="mb-2">{t("protocol")}</Badge>
-        <h3 className="break-all font-mono text-sm font-semibold">
-          {member.name}
-        </h3>
-      </div>
-      <p className="text-xs leading-5 text-muted-foreground">
-        {t("class_conforms_to_protocol", {
-          className: classInfo.name,
-          protocol: member.name,
-        })}
-      </p>
-    </div>
-  );
-}
-
-function Summary({ value, label }: { value: number; label: string }) {
-  return (
-    <div className="rounded-md border bg-background p-2.5">
-      <div className="text-lg font-semibold tabular-nums">{value}</div>
-      <div className="truncate text-[11px] text-muted-foreground">{label}</div>
-    </div>
-  );
 }
 
 function Detail(

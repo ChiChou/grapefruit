@@ -11,7 +11,6 @@ import { useTranslation } from "react-i18next";
 import { useSession } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
 import { Button } from "../ui/button";
-import { ModuleHeader } from "../panels/ModulesPanel";
 import { RuntimeGate } from "@/context/RuntimeContext";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { FruityHandlesTab } from "../tabs/FruityHandlesTab";
@@ -68,6 +67,12 @@ import { R2HexTab } from "../tabs/R2HexTab";
 import { R2DisasmTab } from "../tabs/R2DisasmTab";
 import { FridaConsoleTab } from "../tabs/FridaConsoleTab";
 import { ExpressionTab } from "../tabs/ExpressionTab";
+import { SwiftRuntimeTab } from "../tabs/SwiftRuntimeTab";
+import { SwiftBrowserTab } from "../tabs/SwiftBrowserTab";
+import { ModuleRuntimeTab } from "../tabs/ModuleRuntimeTab";
+import { ObjCProtocolTab } from "../tabs/ObjCProtocolTab";
+import { ObjCRuntimeTab } from "../tabs/ObjCRuntimeTab";
+import { ReflectionBrowser } from "../shared/ReflectionBrowser";
 export const views = {
     traceSummary: () => null,
     dyldCache: DyldCacheTab,
@@ -82,9 +87,11 @@ export const views = {
     moduleImports: ModuleImportsTab,
     moduleSections: ModuleSectionsTab,
     moduleClasses: ModuleClassesTab,
+    moduleRuntime: (props: React.ComponentProps<typeof ModuleRuntimeTab>) => <ReflectionBrowser><ModuleRuntimeTab {...props} /></ReflectionBrowser>,
     moduleSymbols: ModuleSymbolsTab,
     moduleExported: ModuleExportedTab,
     classDetail: FruityClassDetailTab,
+    protocolDetail: ObjCProtocolTab,
     classDump: (props: React.ComponentProps<typeof FruityClassDetailTab>) => <FruityClassDetailTab {...props} params={{ ...props.params, view: "header" }} />,
     javaClassDetail: DroidClassDetailTab,
     binaryCookie: FruityBinaryCookieTab,
@@ -98,6 +105,9 @@ export const views = {
     jsc: FruityJSCTab,
     fridaConsole: FridaConsoleTab,
     expression: ExpressionTab,
+    objcRuntime: (props: React.ComponentProps<typeof ObjCRuntimeTab>) => <ReflectionBrowser><ObjCRuntimeTab {...props} /></ReflectionBrowser>,
+    swiftBrowser: (props: React.ComponentProps<typeof SwiftBrowserTab>) => <ReflectionBrowser><SwiftBrowserTab {...props} /></ReflectionBrowser>,
+    swiftRuntime: SwiftRuntimeTab,
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,
@@ -147,5 +157,5 @@ export function SessionDocument({ component, params }: { component: string; para
     </div>;
   }
   const Component = views[component as keyof typeof views];
-  return <ErrorBoundary><div className="flex h-full min-h-0 flex-col">{component.startsWith("module") && typeof params.path === "string" && <ModuleHeader path={params.path} />}<div className="min-h-0 flex-1 overflow-auto"><Component params={params as never} /></div></div></ErrorBoundary>;
+  return <ErrorBoundary><div className="flex h-full min-h-0 flex-col"><div className="min-h-0 flex-1 overflow-auto"><Component params={params as never} /></div></div></ErrorBoundary>;
 }

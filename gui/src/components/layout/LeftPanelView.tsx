@@ -10,7 +10,7 @@ import { useDock } from "@/context/DockContext";
 import { useList } from "@/lib/use-list";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ModulesPanel } from "../panels/ModulesPanel";
-import { FruityClassesPanel } from "../panels/FruityClassesPanel";
+import { RuntimeClassesPanel } from "../panels/RuntimeClassesPanel";
 import { DroidClassesPanel } from "../panels/DroidClassesPanel";
 import { FruityURLSchemesPanel } from "../panels/FruityURLSchemesPanel";
 import { DroidURLSchemesPanel } from "../panels/DroidURLSchemesPanel";
@@ -22,7 +22,7 @@ import { FlutterPanel } from "../panels/FlutterPanel";
 import { ReactNativePanel } from "../panels/ReactNativePanel";
 import { Il2CppPanel } from "../panels/Il2CppPanel";
 
-const runtime = new Set(["classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memory"]);
+const runtime = new Set(["objcRuntime", "swiftBrowser", "classes", "modules", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memory"]);
 const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
 const instruments = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "uiDump", "timeline"]);
 const foundation = new Set(["expression"]);
@@ -87,7 +87,8 @@ export function ToolPanel({ tool, filePath, document }: { tool: string; filePath
     hooks: <HooksPanel />,
     flutter: <RuntimeGate runtime="flutter"><FlutterPanel /></RuntimeGate>,
     "react-native": <RuntimeGate runtime="reactNative"><ReactNativePanel /></RuntimeGate>,
-    files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <FruityClassesPanel />,
+    swift: <RuntimeClassesPanel runtime="swift" />,
+    files: <FilesPanel location={filePath} />, modules: <ModulesPanel />, classes: platform === "droid" ? <DroidClassesPanel /> : <RuntimeClassesPanel runtime="objc" />,
     urls: platform === "droid" ? <DroidURLSchemesPanel /> : <FruityURLSchemesPanel />,
     extensions: <FruityPluginsPanel />, components: <DroidComponentsPanel />, il2cpp: <Il2CppPanel key={socket?.id} />,
   };

@@ -45,7 +45,7 @@ interface ObjCApi {
   objc_allocateProtocol: Fn<NativePointer, [Ptr]>;
   objc_registerProtocol: Fn<void, [Ptr]>;
   protocol_getName: Fn<NativePointer, [Ptr]>;
-  protocol_copyMethodDescriptionList: Fn<NativePointer, [Ptr, Ptr, Ptr, Ptr]>;
+  protocol_copyMethodDescriptionList: Fn<NativePointer, [Ptr, number, number, Ptr]>;
   protocol_copyPropertyList: Fn<NativePointer, [Ptr, Ptr]>;
   protocol_copyProtocolList: Fn<NativePointer, [Ptr, Ptr]>;
   protocol_addProtocol: Fn<void, [Ptr, Ptr]>;

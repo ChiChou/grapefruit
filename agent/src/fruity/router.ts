@@ -31,6 +31,7 @@ import * as native from "@/common/hooks/native.js";
 import * as sqlite from "@/common/sqlite.js";
 import * as symbol from "@/common/symbol.js";
 import * as script from "@/common/script.js";
+import * as swift from "./modules/swift.js";
 import * as syslog from "@/common/syslog.js";
 import * as crypto from "@/common/hooks/crypto-data.js";
 
@@ -62,6 +63,7 @@ export default {
   plugins,
   rn,
   script,
+  swift,
   sqlite,
   symbol,
   syslog,

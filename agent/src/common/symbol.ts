@@ -25,6 +25,7 @@ function cxaDemangle(name: string): string | null {
 }
 
 export interface ModuleInfo {
+  main?: boolean;
   name: string;
   size: number;
   version: string | null;
@@ -35,6 +36,7 @@ export interface ModuleInfo {
 export function modules(): ModuleInfo[] {
   return Process.enumerateModules().map(
     ({ name, version, base, path, size }) => ({
+      main: path === Process.mainModule.path,
       name,
       size,
       version,
