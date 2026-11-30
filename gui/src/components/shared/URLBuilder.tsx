@@ -4,7 +4,7 @@ import type { BeforeMount, OnMount } from "@monaco-editor/react";
 import Editor from "@/components/shared/CodeEditor";
 import type { editor, languages, Position } from "monaco-editor";
 import { useTranslation } from "react-i18next";
-import { ArrowUpRight, Play, RotateCcw, Send } from "lucide-react";
+import { ArrowDown, ArrowUpRight, RotateCcw, Send } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,7 +120,7 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
   </Tabs>;
   const generateButton = running
     ? <Button size="sm" variant="ghost" onClick={() => job.current?.abort()}><Spinner aria-label={t("loading")} />{t("stop")}</Button>
-    : <Button size="sm" variant="secondary" onClick={() => void run()}><Play />{t("urls_generate")}</Button>;
+    : <Button size="sm" variant="secondary" onClick={() => void run()}><ArrowDown />{t("urls_generate")}</Button>;
   const input = <Editor loading={<Loading className="h-full" />} language={script ? "javascript" : "igf-url"} beforeMount={setup} onMount={mount} theme={editorTheme}
     value={script ? code : value.url} onChange={(text) => { setError(""); change(script ? { code: text ?? "" } : { url: text ?? "" }); }}
     options={{ ...options, ariaLabel: script ? "URL JavaScript" : "URL", lineNumbers: script ? "on" : "off", lineDecorationsWidth: script ? 8 : 0, glyphMargin: false, quickSuggestions: true, tabCompletion: "on" }} />;
@@ -144,7 +144,7 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
     </div>
       : <div className="h-[120px] overflow-hidden rounded-sm border" style={{ backgroundColor }}>{input}</div>}
     {script && <>
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span>{t("urls_preview")}</span>{generateButton}</div>
+      <div className="flex items-center gap-2">{generateButton}</div>
       {error && <p role="alert" className="break-all text-xs text-destructive">{error}</p>}
       <Input aria-label={t("urls_preview")} value={result} readOnly className="h-8 font-mono text-xs" />
     </>}
@@ -165,8 +165,8 @@ export function URLBuilder({ value, initial, schemes, pending, change, send, com
         <ResizableHandle withHandle aria-label={t("urls_preview_resize")} />
         <ResizablePanel id="preview" defaultSize="35%" minSize="120px">
           <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-9 shrink-0 items-center justify-between gap-2 border-b px-3">
-              <span className="text-xs text-muted-foreground">{t("urls_preview")}</span>{generateButton}
+            <div className="flex h-9 shrink-0 items-center gap-2 border-b px-3">
+              {generateButton}
             </div>
             {error && <p role="alert" className="max-h-20 shrink-0 overflow-auto border-b px-3 py-2 text-xs text-destructive">{error}</p>}
             <div className="min-h-0 flex-1 px-3" style={{ backgroundColor }}>{preview}</div>
