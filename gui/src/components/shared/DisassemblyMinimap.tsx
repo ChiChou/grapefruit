@@ -19,6 +19,7 @@ interface Props {
   isReady: boolean;
   orientation?: "horizontal" | "vertical";
   currentAddr?: string;
+  viewport?: { start: number; end: number };
   functions?: Array<{ addr: string; name: string; size: number }>;
   onSeek?: (addr: string, fnName?: string) => void;
 }
@@ -35,7 +36,7 @@ function readCssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vertical", currentAddr, functions: propFns, onSeek }: Props) {
+export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vertical", currentAddr, viewport, functions: propFns, onSeek }: Props) {
   const [sections, setSections] = useState<MinimapSection[]>(() => cacheKey ? cache.get(cacheKey)?.sections ?? [] : []);
   const [fnList, setFnList] = useState<MinimapFunction[]>(() => cacheKey ? cache.get(cacheKey)?.functions ?? [] : []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -136,6 +137,8 @@ export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vert
     const sectionColor = readCssVar("--r2-minimap-section", "rgba(100,160,100,0.3)");
     const fnColor = readCssVar("--r2-minimap-fn", "rgba(34,211,238,0.5)");
     const cursorColor = readCssVar("--r2-minimap-cursor", "rgba(239,68,68,0.9)");
+    const viewportColor = readCssVar("--r2-minimap-viewport", "rgba(255,255,255,0.16)");
+    const viewportBorder = readCssVar("--r2-minimap-viewport-border", "rgba(255,255,255,0.55)");
 
     const horizontal = orientation === "horizontal";
     const position = (addr: number) => ((addr - range.lo) / range.span) * (horizontal ? w : h);
@@ -156,13 +159,30 @@ export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vert
       else ctx.fillRect(0, start, w * 0.6, length);
     }
 
+    if (viewport && viewport.end >= range.lo && viewport.start <= range.hi) {
+      const start = position(Math.max(range.lo, viewport.start));
+      const end = position(Math.min(range.hi, viewport.end));
+      ctx.fillStyle = viewportColor;
+      ctx.strokeStyle = viewportBorder;
+      ctx.lineWidth = 1;
+      if (horizontal) {
+        const width = Math.max(6, end - start);
+        ctx.fillRect(start, 0.5, width, Math.max(0, h - 1));
+        ctx.strokeRect(start + 0.5, 0.5, Math.max(0, width - 1), Math.max(0, h - 1));
+      } else {
+        const height = Math.max(6, end - start);
+        ctx.fillRect(0.5, start, Math.max(0, w - 1), height);
+        ctx.strokeRect(0.5, start + 0.5, Math.max(0, w - 1), Math.max(0, height - 1));
+      }
+    }
+
     if (currentOffset != null && currentOffset >= range.lo && currentOffset <= range.hi) {
       const cursor = position(currentOffset);
       ctx.fillStyle = cursorColor;
       if (horizontal) ctx.fillRect(cursor - 1, 0, 3, h);
       else ctx.fillRect(0, cursor - 1, w, 3);
     }
-  }, [currentOffset, fns, orientation, range, sections]);
+  }, [currentOffset, fns, orientation, range, sections, viewport]);
 
   useEffect(() => { draw(); }, [draw]);
 
@@ -172,40 +192,46 @@ export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vert
     return () => obs.disconnect();
   }, [draw]);
 
-  const handleClick = useCallback(
-    (e: React.MouseEvent) => {
+  const seek = useCallback(
+    (clientX: number, clientY: number) => {
       if (!range || !onSeek || !containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const ratio = orientation === "horizontal" ? (e.clientX - rect.left) / rect.width : (e.clientY - rect.top) / rect.height;
+      const ratio = Math.max(0, Math.min(1, orientation === "horizontal" ? (clientX - rect.left) / rect.width : (clientY - rect.top) / rect.height));
       const clickAddr = Math.round(range.lo + ratio * range.span);
-
-      let best: MinimapFunction | null = null;
-      let bestDist = Infinity;
-      for (const f of fns) {
-        if (clickAddr >= f.addr && clickAddr < f.addr + f.size) {
-          best = f;
-          break;
-        }
-        const dist = Math.abs(f.addr - clickAddr);
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = f;
-        }
-      }
-
       const addr = `0x${clickAddr.toString(16)}`;
-      onSeek(best ? `0x${best.addr.toString(16)}` : addr, best?.name);
+      const fn = fns.find((entry) => clickAddr >= entry.addr && clickAddr < entry.addr + Math.max(1, entry.size));
+      onSeek(addr, fn?.name);
     },
     [fns, onSeek, orientation, range],
   );
 
-  if (sections.length === 0) return null;
+  const pointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    seek(event.clientX, event.clientY);
+  }, [seek]);
+
+  const pointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    seek(event.clientX, event.clientY);
+  }, [seek]);
+
+  if (!range) return null;
 
   return (
     <div
       ref={containerRef}
-      className={orientation === "horizontal" ? "h-full w-full cursor-pointer overflow-hidden rounded border" : "h-full w-10 shrink-0 cursor-pointer border-l"}
-      onClick={handleClick}
+      className={orientation === "horizontal" ? "h-full w-full cursor-pointer overflow-hidden rounded border" : "h-full w-11 shrink-0 cursor-pointer border-l bg-muted/10"}
+      role="scrollbar"
+      aria-label="Binary minimap"
+      aria-orientation={orientation}
+      aria-valuemin={range.lo}
+      aria-valuemax={range.hi}
+      aria-valuenow={currentOffset ?? undefined}
+      title="Click or drag to navigate"
+      style={{ touchAction: "none" }}
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
     >
       <canvas ref={canvasRef} className="block" />
     </div>

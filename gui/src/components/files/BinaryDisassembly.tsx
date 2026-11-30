@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Loader2 } from "lucide-react";
 import { address } from "@/lib/analysis/model";
 import { highlight, plain } from "@/lib/syntax/highlight";
 import type { Analysis, Item } from "@/lib/analysis/types";
@@ -36,17 +35,18 @@ function FunctionBlock({ analysis, fileId, item, bytes, selected, cursor, onSele
       <span className="min-w-0 flex-1 truncate font-medium">{item.name}</span>
       {item.detail && <span className="shrink-0 text-[10px] text-muted-foreground">{item.detail}</span>}
     </button>
-    {code.isLoading ? <div className="flex h-24 items-center justify-center"><Loader2 className="size-4 animate-spin text-muted-foreground" /></div> : code.error ? <p role="alert" className="p-3 text-xs text-destructive">{code.error.message}</p> : <div className="min-w-0 max-w-full overflow-x-auto"><Assembly text={code.data ?? ""} cursor={cursor} onAddress={onAddress} /></div>}
+    {code.isLoading ? <div className="h-24" /> : code.error ? <p role="alert" className="p-3 text-xs text-destructive">{code.error.message}</p> : <div className="min-w-0 max-w-full overflow-x-auto"><Assembly text={code.data ?? ""} cursor={cursor} onAddress={onAddress} /></div>}
   </section>;
 }
 
-export function BinaryDisassembly({ analysis, fileId, functions, selected, bytes, onSelect }: {
+export function BinaryDisassembly({ analysis, fileId, functions, selected, bytes, onSelect, onViewport }: {
   analysis: Analysis;
   fileId: string;
   functions: Item[];
   selected: Item;
   bytes: boolean;
   onSelect(item: Item): void;
+  onViewport(viewport: { start: number; end: number } | undefined): void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const items = useMemo(() => [...(functions.length ? functions : [selected])].sort((a, b) => (a.address ?? Number.MAX_SAFE_INTEGER) - (b.address ?? Number.MAX_SAFE_INTEGER)), [functions, selected]);
@@ -61,9 +61,21 @@ export function BinaryDisassembly({ analysis, fileId, functions, selected, bytes
   useEffect(() => {
     if (items.length) rows.scrollToIndex(selectedIndex, { align: "start" });
   }, [items.length, rows, selectedIndex]);
+  const virtual = rows.getVirtualItems();
+  const top = root.current?.scrollTop ?? 0;
+  const bottom = top + (root.current?.clientHeight ?? 0);
+  const visible = virtual.filter((row) => row.end >= top && row.start <= bottom);
+  const first = items[visible[0]?.index ?? selectedIndex];
+  const lastIndex = visible.at(-1)?.index ?? selectedIndex;
+  const last = items[Math.min(items.length - 1, lastIndex + 1)] ?? items[lastIndex];
+  const viewportStart = first?.address;
+  const viewportEnd = viewportStart === undefined || last?.address === undefined ? undefined : Math.max(viewportStart + 1, last.address);
+  useEffect(() => {
+    onViewport(viewportStart === undefined || viewportEnd === undefined ? undefined : { start: viewportStart, end: viewportEnd });
+  }, [onViewport, viewportEnd, viewportStart]);
   return <div ref={root} className="h-full min-w-0 max-w-full overflow-y-auto overflow-x-hidden bg-background">
     <div className="min-w-0 max-w-full" style={{ height: rows.getTotalSize(), position: "relative" }}>
-      {rows.getVirtualItems().map((row) => {
+      {virtual.map((row) => {
         const item = items[row.index];
         return <div className="min-w-0 max-w-full overflow-hidden" key={row.key} ref={rows.measureElement} data-index={row.index} style={{ position: "absolute", width: "100%", transform: `translateY(${row.start}px)` }}>
           <FunctionBlock analysis={analysis} fileId={fileId} item={item} bytes={bytes} selected={row.index === selectedIndex} cursor={selected.address} onSelect={onSelect} onAddress={(value) => onSelect({ id: address(value), name: address(value), address: value })} />

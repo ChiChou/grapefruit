@@ -1,8 +1,17 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { elf } from "../scripts/fixtures/native";
 
 const binary = Buffer.from(elf(62, Uint8Array.of(0xb8, 42, 0, 0, 0, 0xc3), true));
+
+async function openView(page: Page, name: "Disassembly" | "Decompiled" | "Graph") {
+  await page.getByRole("button", { name: "Open function view", exact: true }).click();
+  await page.getByRole("menuitem", { name, exact: true }).click();
+}
+
+async function more(page: Page) {
+  await page.getByRole("button", { name: "More analysis actions", exact: true }).click();
+}
 
 test.beforeEach(async ({ context }) => {
   await context.route("**/radare2.wasm", (route) => route.fulfill({ contentType: "application/wasm", path: fileURLToPath(new URL("../../radare2.wasm", import.meta.url)) }));
@@ -16,26 +25,22 @@ test("keeps the application frame mounted across target selection and file analy
   await expect(page).toHaveURL(/\/files\/.+/);
   await expect(page.getByText("x86", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).originalFrame === document.querySelector("header"))).toBe(true);
-  await page.getByRole("button", { name: /^Functions/ }).click();
   await page.getByRole("button", { name: /entry0/ }).click();
-  await expect(page.locator("pre")).toContainText("ret");
+  await expect(page.locator("pre:visible")).toContainText("ret");
   await expect(page.locator("pre .hljs-keyword").first()).toBeVisible();
-  await expect(page.locator("pre")).not.toContainText("\u001b");
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
-  await expect(page.locator("pre")).toContainText(/return (42|0x2a);/);
+  await expect(page.locator("pre:visible")).not.toContainText("\u001b");
+  await openView(page, "Decompiled");
+  await expect(page.locator("pre:visible")).toContainText(/return (42|0x2a);/);
   await expect(page.locator("pre[data-language=c] .hljs-keyword")).toContainText(["return"]);
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  await openView(page, "Graph");
   await expect(page.locator('svg tspan[fill="var(--r2-c35)"]').first()).toBeVisible();
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await openView(page, "Decompiled");
   await page.getByRole("button", { name: "Toggle bookmark" }).click();
   await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
   const url = page.url();
   await page.reload();
   await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator("pre")).toContainText(/return (42|0x2a);/);
+  await expect(page.locator("pre:visible")).toContainText(/return (42|0x2a);/);
   const second = await page.context().newPage();
   await second.goto(url);
   await expect(second.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
@@ -51,13 +56,13 @@ test("opens DEX in the same workspace and decompiles the selected method", async
   await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
   await expect(page).toHaveURL(/\/files\/.+/);
   await expect(page.getByText("dalvik", { exact: true }).first()).toBeVisible();
+  await page.keyboard.press("g");
   await page.getByRole("textbox", { name: "Go to symbol / address" }).fill("0x22c");
   await page.getByRole("textbox", { name: "Go to symbol / address" }).press("Enter");
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await openView(page, "Decompiled");
   await expect(page.locator("pre[data-language=java]")).toContainText("class Greeter");
   await expect(page.locator("pre .hljs-string").first()).toBeVisible();
-  await expect(page.locator("pre")).toContainText('return "hi " + this.name;');
+  await expect(page.locator("pre:visible")).toContainText('return "hi " + this.name;');
 });
 
 test("shows a usable error without losing navigation for malformed files", async ({ page }) => {
@@ -73,15 +78,13 @@ test("opens Hermes through the same code and references operations", async ({ pa
   const { hermes } = await import("../scripts/fixtures/hermes");
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "return42.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes()) });
-  await page.getByRole("button", { name: /^Functions/ }).click();
   await page.getByRole("button", { name: /main/ }).click();
   await expect(page.getByLabel("Hermes disassembly")).toContainText("ret");
   await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toBeVisible();
   await expect(page.getByLabel("Hermes disassembly")).not.toContainText("\u001b");
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await openView(page, "Decompiled");
   await expect(page.locator("pre[data-language=javascript]")).toContainText("42");
-  await expect(page.getByText("References / 0", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Cross references").getByText("Xrefs", { exact: true })).toBeVisible();
 });
 
 test("fetches into the session, opens a saved copy separately, and refetches a new snapshot", async ({ page, context }) => {
@@ -90,11 +93,10 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("source"); });
   await page.getByRole("button", { name: "Open target file" }).click();
   await expect(page.getByText("x86", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "File info", exact: true }).click();
   await expect(page.getByText("/app/return42.elf", { exact: true })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await more(page);
   const popupPromise = page.waitForEvent("popup");
-  await page.getByRole("button", { name: "Open in new window", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
   const popup = await popupPromise;
   await expect(popup).toHaveURL(/\/files\/.+/);
   const original = popup.url();
@@ -102,12 +104,14 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await context.route("**/api/download/fixture/42?*", (route) => route.fulfill({ status: 410 }));
   await popup.reload();
   await expect(popup.getByText("x86", { exact: true })).toBeVisible();
-  await popup.getByRole("button", { name: "Fetch again" }).click();
+  await more(popup);
+  await popup.getByRole("menuitem", { name: "Fetch again" }).click();
   await expect(popup.getByText("Could not fetch return42.elf (410)")).toBeVisible();
   await expect(popup).toHaveURL(original);
   await context.unroute("**/api/download/fixture/42?*");
   await context.route("**/api/download/fixture/42?*", (route) => route.fulfill({ contentType: "application/octet-stream", body: binary }));
-  await popup.getByRole("button", { name: "Fetch again" }).click();
+  await more(popup);
+  await popup.getByRole("menuitem", { name: "Fetch again" }).click();
   await expect(popup).not.toHaveURL(original);
   await expect(popup.getByText("x86", { exact: true })).toBeVisible();
   await expect(page.getByText("x86", { exact: true })).toBeVisible();
@@ -121,7 +125,7 @@ test("opens a Flutter snapshot with the shared functions, types, strings and byt
   await expect(page.getByRole("button", { name: /^Functions/ })).toBeVisible();
   await page.getByRole("button", { name: /^Functions/ }).click();
   await page.locator("button[data-nav-index]").first().click();
-  await expect(page.locator("pre")).toContainText(/0x[\da-f]+/);
+  await expect(page.locator("pre:visible")).toContainText(/0x[\da-f]+/);
   await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: /^Types/ }).click();
   await page.getByRole("button", { name: /^Strings/ }).click();
@@ -134,44 +138,42 @@ test("Hermes inner tabs retain xref context, graph scale and code mode across na
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "navigation.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "second", "endpoint"], [[115, 0, 2, 0, 92, 0], [110, 0, 42, 92, 0]])) });
   await page.getByRole("button", { name: /^Strings/ }).click();
-  await page.getByRole("button", { name: /0x.* endpoint$/ }).click();
-  const strip = page.getByRole("tablist", { name: "Analysis documents" });
-  await expect(strip.getByRole("tab", { name: "endpoint", exact: true })).toBeVisible();
-  await expect(page.getByText("References / 1", { exact: true })).toBeVisible();
-  await page.getByRole("tabpanel", { name: "endpoint", exact: true }).getByRole("button", { name: /0x.* main$/ }).click();
-  await expect(strip.getByRole("tab", { name: "endpoint", exact: true })).toBeVisible();
-  await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  const dock = page.locator(".dockview-theme-app").last();
+  const endpoint = page.getByRole("row").filter({ hasText: "endpoint" });
+  await endpoint.click();
+  await page.getByRole("button", { name: "Xrefs", exact: true }).click();
+  await page.getByRole("button", { name: /main/ }).last().click();
+  await expect(dock.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
+  await openView(page, "Graph");
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("100%");
   await page.getByRole("button", { name: "Zoom in", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("120%");
-  await strip.getByRole("tab", { name: "endpoint", exact: true }).click();
-  await page.getByRole("tabpanel", { name: "endpoint", exact: true }).getByRole("button", { name: /0x.* main$/ }).click();
-  await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveCount(1);
+  await dock.getByRole("tab", { name: "Strings", exact: true }).click();
+  await endpoint.click();
+  await page.getByRole("button", { name: "Xrefs", exact: true }).click();
+  await page.getByRole("button", { name: /main/ }).last().click();
+  await expect(dock.getByRole("tab", { name: "main · Graph", exact: true })).toHaveCount(1);
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("120%");
   await page.getByRole("button", { name: "Actual size (100%)", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toHaveText("100%");
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await openView(page, "Decompiled");
   await page.getByRole("button", { name: /0x.* second$/ }).click();
-  await expect(page.getByRole("button", { name: "Code view", exact: true })).toHaveText("Decompiled");
+  await expect(dock.getByRole("tab", { name: "second · Decompiled", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
   await page.reload();
-  await expect(strip.getByRole("tab")).toHaveCount(3);
-  await expect(strip.getByRole("tab", { name: "Overview", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Code view", exact: true })).toHaveText("Decompiled");
-  await strip.getByRole("tab", { name: "second", exact: true }).focus();
+  await expect(dock.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await expect(dock.getByRole("tab", { name: "second · Decompiled", exact: true })).toHaveAttribute("aria-selected", "true");
+  await dock.getByRole("tab", { name: "second · Decompiled", exact: true }).focus();
   await page.keyboard.press("Alt+KeyW");
-  await expect(strip.getByRole("tab", { name: "second", exact: true })).toHaveCount(0);
-  await expect(strip.getByRole("tab", { name: "main", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(dock.getByRole("tab", { name: "second · Decompiled", exact: true })).toHaveCount(0);
+  await expect(dock.getByRole("tab", { name: "main · Graph", exact: true })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Open Hex", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "File navigation" }).getByRole("button", { name: "Overview", exact: true })).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "File navigation" }).getByRole("button", { name: "Bytes", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /0x.* second$/ })).toBeVisible();
-  await strip.getByRole("tab", { name: "main", exact: true }).click();
+  await dock.getByRole("tab", { name: "main · Graph", exact: true }).click();
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(strip).toBeInViewport();
+  await expect(dock).toBeInViewport();
   await page.screenshot({ path: info.outputPath("hermes-tabs-ipad.png") });
   await page.setViewportSize({ width: 2560, height: 1440 });
   await page.screenshot({ path: info.outputPath("hermes-tabs-desktop.png") });
@@ -189,17 +191,15 @@ test("restoring Hermes documents only analyzes the active function", async ({ pa
   const { hermes } = await import("../scripts/fixtures/hermes");
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "lazy.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "second"], [[110, 0, 1, 92, 0], [110, 0, 42, 92, 0]])) });
-  await page.getByRole("button", { name: /^Functions/ }).click();
   await page.getByRole("button", { name: /0x.* main$/ }).click();
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await openView(page, "Decompiled");
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
   await page.getByRole("button", { name: /0x.* second$/ }).click();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
   await page.reload();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
   expect(await page.evaluate(() => (window as any).analysisRequests)).toEqual([{ type: "decompile", funcId: 1, id: 2 }]);
-  await page.getByRole("tab", { name: "main", exact: true }).click();
+  await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
 });
 
@@ -214,8 +214,7 @@ test("Hermes resolves operands, draws branches and opens closure targets without
   await page.getByRole("button", { name: "Instruction addresses", exact: true }).click();
   await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toHaveAttribute("aria-pressed", "false");
   await code.getByRole("button", { name: "Open child()", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "main", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "child", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
 });
 
 test("exports the entire Hermes bundle as assembly and JavaScript", async ({ page }) => {
@@ -223,9 +222,10 @@ test("exports the entire Hermes bundle as assembly and JavaScript", async ({ pag
   const { readFile } = await import("node:fs/promises");
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "bundle.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes(["main", "child"], [[110, 0, 42, 92, 0], [110, 0, 7, 92, 0]])) });
-  await expect(page.getByRole("button", { name: /^Functions/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /0x.* main$/ })).toBeVisible();
   for (const [label, extension] of [["Disassembly (.asm)", "asm"], ["JavaScript (.js)", "js"]]) {
-    await page.getByRole("button", { name: "Download", exact: true }).click();
+    await more(page);
+    await page.getByRole("menuitem", { name: "Download", exact: true }).hover();
     const downloaded = page.waitForEvent("download");
     await page.getByRole("menuitem", { name: label, exact: true }).click();
     const file = await downloaded;
@@ -236,31 +236,53 @@ test("exports the entire Hermes bundle as assembly and JavaScript", async ({ pag
   }
 });
 
-test("native files retain renaming, opcode bytes, minimap and split graph controls", async ({ page }, info) => {
+test("native files retain renaming, pinned xrefs, minimap rail and dockable graph controls", async ({ page }, info) => {
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "native.elf", mimeType: "application/octet-stream", buffer: binary });
   await page.getByRole("button", { name: /0x.* entry0$/ }).click();
-  await page.getByRole("button", { name: "Rename function", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Go to symbol / address" })).toHaveCount(0);
+  await page.keyboard.press("g");
+  await expect(page.getByRole("textbox", { name: "Go to symbol / address" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "Go to symbol / address" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Document actions", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Rename function", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("answer");
   await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "answer", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Disassembly options", exact: true }).click();
   await page.getByRole("menuitemcheckbox", { name: "Opcode bytes", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.locator("pre:visible")).toContainText("b82a000000");
-  await page.getByRole("button", { name: "Disassembly options", exact: true }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Minimap", exact: true }).click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByLabel("Function minimap").locator("canvas")).toBeVisible();
-  await page.getByRole("button", { name: "Code view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Split", exact: true }).click();
-  await expect(page.locator("pre:visible")).toContainText("answer");
+  const minimap = page.getByLabel("Binary minimap");
+  await expect(minimap.locator("canvas")).toBeVisible();
+  const rail = await minimap.boundingBox();
+  expect(rail).not.toBeNull();
+  expect(rail!.height).toBeGreaterThan(rail!.width * 5);
+  const cursor = await minimap.getAttribute("aria-valuenow");
+  await page.getByRole("button", { name: "Pin xrefs", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Unpin xrefs", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Cross references")).toContainText("answer");
+  await page.mouse.move(rail!.x + rail!.width / 2, rail!.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(rail!.x + rail!.width / 2, rail!.y + rail!.height * 0.8);
+  await page.mouse.up();
+  await expect.poll(() => minimap.getAttribute("aria-valuenow")).not.toBe(cursor);
+  await expect(page.getByLabel("Binary minimap").locator("canvas")).toBeVisible();
+  await expect(page.getByLabel("Cross references")).toContainText("answer");
+  await page.getByRole("button", { name: "Open function view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "answer · Graph", exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("native-split.png") });
+  await expect(minimap).toBeVisible();
+  await page.screenshot({ path: info.outputPath("native-dock.png") });
   await page.reload();
-  await expect(page.getByRole("tab", { name: "answer", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "answer · Graph", exact: true })).toBeVisible();
+  await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
   await expect(page.locator("pre:visible")).toContainText("answer");
   await expect(page.locator("pre:visible")).toContainText("b82a000000");
+  await page.getByRole("tab", { name: "answer · Graph", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
 });
 
@@ -281,8 +303,7 @@ test("Flutter metadata exposes fields, methods, complete reference inventory and
   await expect(page.getByRole("cell", { name: "token", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "String", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "void run()", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "run", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^References 1$/ }).click();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await page.getByRole("button", { name: /run references https:\/\/example.test/ }).click();
   await expect(page.getByText("object-pool", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "https://example.test", exact: true }).click();
