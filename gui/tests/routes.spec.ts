@@ -1289,7 +1289,7 @@ async function tool(page: Page, name: string) {
 }
 async function moduleAction(page: Page, action: string, name = "Fixture") {
   const panel = page.getByRole("complementary", {
-    name: "Modules",
+    name: "Loaded Modules",
     exact: true,
   });
   await panel.getByRole("button", {
@@ -1312,7 +1312,7 @@ async function files(page: Page) {
 test(
   "one document stage retains module results, memory, disassembly and file state",
   async ({ page }, info) => {
-    await tool(page, "Modules");
+    await tool(page, "Loaded Modules");
     const search = page.getByRole("textbox", {
       name: "Search modules or paths",
       exact: true,
@@ -1330,7 +1330,7 @@ test(
     await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(2);
     await expect(page.getByText("entry", { exact: true }).first())
       .toBeVisible();
-    await page.getByRole("complementary", { name: "Modules" }).getByRole(
+    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole(
       "button",
       { name: "0x1000–0x2000", exact: true },
     ).click();
@@ -1346,7 +1346,7 @@ test(
         key === "memory.dump"
       ).length;
     await tool(page, "Home");
-    await tool(page, "Modules");
+    await tool(page, "Loaded Modules");
     await expect(search).toHaveValue("Fixture");
     await tab(page, "Fixture: 0x1000").click();
     await expect(
@@ -1364,7 +1364,7 @@ test(
     await page.setViewportSize({ width: 2560, height: 1440 });
     await page.screenshot({ path: info.outputPath("workbench-desktop.png") });
     await page.setViewportSize({ width: 1024, height: 768 });
-    await expect(page.getByRole("complementary", { name: "Modules" }))
+    await expect(page.getByRole("complementary", { name: "Loaded Modules" }))
       .toBeInViewport();
     await expect(tab(page, "Fixture: 0x1000")).toBeInViewport();
     await page.locator(".dv-tabs-and-actions-container").filter({
@@ -1377,7 +1377,7 @@ test(
     await page.setViewportSize({ width: 768, height: 1024 });
     await expect(
       page.getByRole("navigation", { name: "Navigation", exact: true })
-        .getByRole("button", { name: "Modules", exact: true }),
+        .getByRole("button", { name: "Loaded Modules", exact: true }),
     ).toBeInViewport();
     const stage = await page.getByRole("region", {
       name: "Documents",
@@ -1406,7 +1406,7 @@ test(
       exact: true,
     });
     const initialTabs = await page.locator(".dv-tab").count();
-    for (const name of ["Files", "Modules", "Inspect"]) {
+    for (const name of ["Files", "Loaded Modules", "Inspect"]) {
       await rail.getByRole("button", { name, exact: true }).click();
       await expect(page.getByRole("complementary", { name, exact: true }))
         .toBeVisible();
@@ -1420,16 +1420,16 @@ test(
     await inspect.click();
     await expect(page.getByRole("complementary", { name: "Inspect", exact: true }))
       .toBeVisible();
-    await rail.getByRole("button", { name: "Modules", exact: true }).hover();
+    await rail.getByRole("button", { name: "Loaded Modules", exact: true }).hover();
     await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText(
-      "Modules",
+      "Loaded Modules",
     );
     await tool(page, "Info.plist");
     await expect(tab(page, "Info.plist")).toBeVisible();
     await page.getByRole("button", { name: "Split right", exact: true })
       .click();
-    await tool(page, "Modules");
-    await page.getByRole("complementary", { name: "Modules" }).getByRole(
+    await tool(page, "Loaded Modules");
+    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole(
       "button",
       { name: "0x1000–0x2000", exact: true },
     ).click();
@@ -1530,7 +1530,7 @@ test(
 );
 
 test("virtual tool panels retain filters and keyboard position without a route change", async ({ page }) => {
-  await tool(page, "Classes");
+  await tool(page, "Objective-C Classes");
   const first = page.getByRole("button", {
     name: "FixtureClass0000",
     exact: true,
@@ -1545,12 +1545,12 @@ test("virtual tool panels retain filters and keyboard position without a route c
   await page.keyboard.press("ControlOrMeta+f");
   await expect(page.locator("input[data-search]").filter({ visible: true }))
     .toBeFocused();
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   await page.getByRole("textbox", { name: "Search modules or paths" }).fill(
     "Fixture",
   );
   await tool(page, "Home");
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   await expect(page.getByRole("textbox", { name: "Search modules or paths" }))
     .toHaveValue("Fixture");
   await expect(page).toHaveURL(base);
@@ -1618,7 +1618,7 @@ test("URL scheme documents retain separate Monaco drafts and explicit dispatch h
     exact: true,
   }).click();
   await text(url, "fixture://account/42?mode=test");
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   await tool(page, "URL Schemes");
   await first.click();
   await text(url, "fixture://account/42?mode=test");
@@ -1649,7 +1649,7 @@ test("capture events continue away from their route and global controls stay acc
     .toBeVisible();
   await expect(hooks.getByRole("switch")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await tool(page, "Hook Templates");
+  await tool(page, "Built-in Hooks");
   await page.getByRole("button", { name: "Expand SQLite", exact: true })
     .click();
   await page.getByRole("checkbox", { name: "sqlite3_open", exact: true })
@@ -1671,7 +1671,7 @@ test("capture events continue away from their route and global controls stay acc
   await expect(location.getByText("48.858400, 2.294500", { exact: true }))
     .toBeVisible();
   await page.keyboard.press("Escape");
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   await page.getByRole("button", { name: "Simulated Location", exact: true })
     .click();
   await expect(location.getByText("48.858400, 2.294500", { exact: true }))
@@ -1685,7 +1685,7 @@ test(
   "React Native inspects native modules, exports a snapshot and retains selection",
   async ({ page }, info) => {
     await page.setViewportSize({ width: 2560, height: 1440 });
-    await tool(page, "React Native");
+    await tool(page, "React Native Runtime");
     await page.getByRole("button", { name: /bridgeless RCTInstance 0x1234/ })
       .click();
     const search = page.getByRole("textbox", {
@@ -1707,9 +1707,9 @@ test(
     await page.screenshot({ path: info.outputPath("react-native.png") });
     const reads = calls.filter((key) => key === "rn.inspect").length;
     await tool(page, "Home");
-    await tool(page, "React Native");
+    await tool(page, "React Native Runtime");
     await expect(search).toHaveValue("Storage");
-    await page.getByRole("complementary", { name: "React Native" }).getByRole(
+    await page.getByRole("complementary", { name: "React Native Runtime" }).getByRole(
       "button",
       { name: "FixtureStorage", exact: true },
     ).click();
@@ -1719,7 +1719,7 @@ test(
     expect(calls).not.toContain("rn.inject");
     await page.setViewportSize({ width: 1024, height: 768 });
     const panel = page.getByRole("complementary", {
-      name: "React Native",
+      name: "React Native Runtime",
       exact: true,
     });
     expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
@@ -1824,9 +1824,9 @@ test("IL2CPP reads static values, explicitly captures instances and opens native
 
 test("IL2CPP keeps version detection failures inside its panel", async ({ page }) => {
   il2cppVersionError = true;
-  await tool(page, "IL2CPP");
+  await tool(page, "IL2CPP Assemblies");
   const panel = page.getByRole("complementary", {
-    name: "IL2CPP",
+    name: "IL2CPP Assemblies",
     exact: true,
   });
   await expect(panel.getByRole("alert")).toContainText(
@@ -1951,9 +1951,9 @@ test(
   "Flutter tools open engine documents and channel-filtered Traffic tabs",
   async ({ page }, info) => {
     await page.setViewportSize({ width: 2560, height: 1440 });
-    await tool(page, "Flutter");
+    await tool(page, "Flutter Runtime");
     const panel = page.getByRole("complementary", {
-      name: "Flutter",
+      name: "Flutter Runtime",
       exact: true,
     });
     await expect(panel.getByText("isolates/42", { exact: true })).toBeVisible();
@@ -2127,9 +2127,9 @@ test("KeyChain password and inline UserDefaults data commit through their own AP
 });
 
 test("module menus retain all analysis and download actions in compact panels", async ({ page }) => {
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   const panel = page.getByRole("complementary", {
-    name: "Modules",
+    name: "Loaded Modules",
     exact: true,
   });
   await expect(panel.getByRole("button", { name: "/app/Fixture", exact: true }))
@@ -2224,7 +2224,7 @@ test("UserDefaults edits numbers and strings inline without losing focus or larg
 test("Threads and Stalker are not exposed in the GUI", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Threads", exact: true }))
     .toHaveCount(0);
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   await moduleAction(page, "Exports");
   await expect(
     page.getByRole("button", { name: "Trace next call: entry", exact: true }),
@@ -2253,9 +2253,9 @@ for (const platform of ["fruity", "droid"]) {
         await page.goto(base.replace("fruity", "droid"));
       }
       await page.setViewportSize({ width: 2560, height: 1440 });
-      await tool(page, "Hook Templates");
+      await tool(page, "Built-in Hooks");
       const panel = page.getByRole("complementary", {
-        name: "Hook Templates",
+        name: "Built-in Hooks",
         exact: true,
       });
       await expect(panel.getByRole("textbox")).toHaveCount(0);
@@ -2432,9 +2432,9 @@ test("Alt W closes documents, preserves pinned tabs and guards unsaved edits", a
 test("hook expansion reports loading and retry, while draft selections can be discarded", async ({ page }) => {
   branchDelay = 700;
   branchError = true;
-  await tool(page, "Hook Templates");
+  await tool(page, "Built-in Hooks");
   const panel = page.getByRole("complementary", {
-    name: "Hook Templates",
+    name: "Built-in Hooks",
     exact: true,
   });
   await panel.getByRole("button", { name: "Expand SQLite", exact: true })
@@ -2466,7 +2466,7 @@ test(
       "**/api/signatures?**",
       (route) => route.fulfill({ json: { match: null } }),
     );
-    await tool(page, "Modules");
+    await tool(page, "Loaded Modules");
     await moduleAction(page, "Exports");
     await page.getByRole("button", { name: "Hook", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "entry", exact: true });
@@ -2532,7 +2532,7 @@ test(
       size: 80000000,
     }];
     await page.setViewportSize({ width: 2560, height: 1440 });
-    await tool(page, "Modules");
+    await tool(page, "Loaded Modules");
     await expect(page.locator('[data-testid="module-header"]:visible'))
       .toHaveCount(0);
     await page.getByRole("button", { name: "Actions: UIKitCore", exact: true })
@@ -2575,9 +2575,9 @@ test(
   async ({ page }, info) => {
     il2cppError = true;
     await page.setViewportSize({ width: 1024, height: 768 });
-    await tool(page, "IL2CPP");
+    await tool(page, "IL2CPP Assemblies");
     const panel = page.getByRole("complementary", {
-      name: "IL2CPP",
+      name: "IL2CPP Assemblies",
       exact: true,
     });
     await expect(panel.getByRole("button", { name: "Threads", exact: true }))
@@ -2646,9 +2646,9 @@ test(
 );
 
 test("runtime tools and their documents remain separate across reload", async ({ page }) => {
-  await tool(page, "React Native");
+  await tool(page, "React Native Runtime");
   const panel = page.getByRole("complementary", {
-    name: "React Native",
+    name: "React Native Runtime",
     exact: true,
   });
   await panel.getByRole("button", { name: "FixtureStorage", exact: true })
@@ -2669,7 +2669,7 @@ test("runtime tools and their documents remain separate across reload", async ({
   await expect(
     page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole(
       "button",
-      { name: "React Native", exact: true },
+      { name: "React Native Runtime", exact: true },
     ),
   ).toHaveAttribute("aria-pressed", "true");
   await tab(page, "FixtureStorage").click();
@@ -2720,7 +2720,7 @@ test(
           },
         }),
     );
-    await tool(page, "React Native");
+    await tool(page, "React Native Runtime");
     await page.getByRole("tab", { name: "Bundles / 0", exact: true }).click();
     await page.getByRole("button", {
       name: "Analyze current bundle",
@@ -2906,9 +2906,9 @@ test("folder trees include hidden folders independently of the file list", async
 
 test("workspace lists show loading and retain results while refreshing", async ({ page }) => {
   delays["symbol.modules"] = 1500;
-  await tool(page, "Modules");
+  await tool(page, "Loaded Modules");
   const modules = page.getByRole("complementary", {
-    name: "Modules",
+    name: "Loaded Modules",
     exact: true,
   });
   await expect(modules.getByRole("status")).toBeVisible();
@@ -2928,9 +2928,9 @@ test("workspace lists show loading and retain results while refreshing", async (
   await expect(page.getByRole("row").filter({ hasText: "Fixture secret" }))
     .toBeVisible();
   delays["rn.list"] = 1500;
-  await tool(page, "React Native");
+  await tool(page, "React Native Runtime");
   const rn = page.getByRole("complementary", {
-    name: "React Native",
+    name: "React Native Runtime",
     exact: true,
   });
   await expect(rn.getByRole("status")).toBeVisible();
@@ -4149,8 +4149,8 @@ test(
           json: { logs: [...records].reverse(), total: records.length },
         }),
     );
-    await tool(page, "Flutter");
-    await page.getByRole("complementary", { name: "Flutter", exact: true })
+    await tool(page, "Flutter Runtime");
+    await page.getByRole("complementary", { name: "Flutter Runtime", exact: true })
       .getByRole("button", { name: "Flutter Traffic", exact: true }).click();
     const doc = page.getByTestId("documents");
     await expect(doc.getByText("2004 events", { exact: true })).toBeVisible();
@@ -4188,7 +4188,7 @@ test(
   "React Native bridge capture requires Start and links recorded modules",
   async ({ page }, info) => {
     rnArch = "legacy";
-    await tool(page, "React Native");
+    await tool(page, "React Native Runtime");
     await page.getByRole("button", {
       name: "Bridge traffic 0x1234",
       exact: true,
@@ -4225,7 +4225,7 @@ test(
   },
 );
 test("React Native bridge viewer reports bridgeless capture as unavailable", async ({ page }) => {
-  await tool(page, "React Native");
+  await tool(page, "React Native Runtime");
   await page.getByRole("button", { name: "Bridge traffic 0x1234", exact: true })
     .click();
   await expect(
@@ -4241,7 +4241,7 @@ test("React Native bridge viewer reports bridgeless capture as unavailable", asy
 test(
   "class tree expands subclasses and filters while keeping ancestors",
   async ({ page }, info) => {
-    await tool(page, "Classes");
+    await tool(page, "Objective-C Classes");
     await page.getByRole("button", { name: "Class tree", exact: true }).click();
     const tree = page.getByRole("tree", { name: "Objective-C class tree" });
     const root = tree.getByRole("treeitem", { name: "NSObject", exact: true });
@@ -5001,9 +5001,9 @@ for (const platform of ["fruity", "droid"]) {
     await doc.getByRole("button", { name: "Start", exact: true }).click();
     await expect(doc.getByText("2 access probes active", { exact: true }))
       .toBeVisible();
-    await tool(page, "Hook Templates");
+    await tool(page, "Built-in Hooks");
     const panel = page.getByRole("complementary", {
-      name: "Hook Templates",
+      name: "Built-in Hooks",
       exact: true,
     });
     await panel.getByRole("button", {
@@ -5264,9 +5264,9 @@ test("Foundation expression explorer builds an expandable graph", async ({ page 
   expect(requests.some((request) => request.key === "expression.parse" && request.args[1] === "predicate" && request.args[2] === "standard")).toBe(true);
   await doc.getByRole("button", { name: "NSComparisonPredicate direct BEGINSWITH" }).click();
   await expect(doc.getByRole("group", { name: "Foundation expression graph" })).not.toContainText("NSKeyPathExpression");
-  await tool(page, "Hook Templates");
+  await tool(page, "Built-in Hooks");
   const hooks = page.getByRole("complementary", {
-    name: "Hook Templates",
+    name: "Built-in Hooks",
     exact: true,
   });
   await hooks.getByRole("button", {

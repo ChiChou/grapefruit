@@ -1,4 +1,5 @@
 import { LoadingRows } from "@/components/shared/Loading";
+import { PanelActions } from "@/components/shared/PanelActions";
 import { useRef, useState, useDeferredValue, useEffect } from "react";
 import {
   Search,
@@ -152,7 +153,7 @@ function AssembliesTab() {
   return <>
     <div className="flex shrink-0 items-center gap-1 border-b p-2">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label="Search assemblies and classes" placeholder="Search assemblies and classes" value={search} onChange={(event) => { setSearch(event.target.value); ref.current?.scrollTo({ top: 0 }); }} className="h-7 pl-7 text-xs" /></div>
-      <Button size="icon-xs" variant="ghost" aria-label="Reload assemblies" title="Reload" disabled={query.isFetching || loading.size > 0 || index.isFetching} onClick={() => { void query.refetch(); if (term) void index.refetch(); else expanded.forEach((name) => void load(name)); }}><RefreshCw /></Button>
+      <PanelActions><Button size="icon-xs" variant="ghost" aria-label="Reload assemblies" title="Reload" disabled={query.isFetching || loading.size > 0 || index.isFetching} onClick={() => { void query.refetch(); if (term) void index.refetch(); else expanded.forEach((name) => void load(name)); }}><RefreshCw /></Button></PanelActions>
     </div>
     <div className="flex shrink-0 items-center gap-2 border-b px-3 py-1 text-[10px] text-muted-foreground">{term ? `${entries.length} results` : `${assemblies.length} assemblies`}{index.isFetching && <span role="status" className="ml-auto inline-flex items-center gap-1"><Loader2 className="size-3 animate-spin" />Indexing classes</span>}</div>
     <Issues error={query.error || index.error} />

@@ -1,4 +1,5 @@
 import { LoadingRows } from "@/components/shared/Loading";
+import { PanelActions } from "@/components/shared/PanelActions";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -83,8 +84,7 @@ export function ModulesPanel() {
   return <div className="flex h-full min-h-0 flex-col">
     <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1.5">
       <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("modules_search")} placeholder={t("modules_search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filtered.length} / {modules.length}</span>
-      <Button variant="ghost" size="icon-xs" aria-label={t("reload")} title={t("reload")} data-action="refresh" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button>
+      <PanelActions><Button variant="ghost" size="icon-xs" aria-label={t("reload")} title={t("reload")} data-action="refresh" disabled={isFetching} onClick={() => void refetch()}><RefreshCw className={isFetching ? "animate-spin" : ""} /></Button></PanelActions>
     </div>
     {error && <div role="alert" className="p-3 text-xs text-destructive">{error.message}</div>}
     <div ref={scrollRef} {...keys} className="min-h-0 flex-1 overflow-auto">

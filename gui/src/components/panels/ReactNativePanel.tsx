@@ -4,6 +4,7 @@ import { bundlePath } from "@/lib/runtime-source";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Activity, Braces, Code, Download, FileSearch, Info, RefreshCw, Search, Trash2 } from "lucide-react";
+import { PanelActions } from "@/components/shared/PanelActions";
 import type { RNInstance } from "@agent/common/hermes";
 import { useSession, Status } from "@/context/SessionContext";
 import { useDock } from "@/context/DockContext";
@@ -61,7 +62,7 @@ export function ReactNativePanel() {
     <div className="flex min-h-9 shrink-0 items-center gap-1 border-b pr-1">
     <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="min-w-0 flex-1"><TabsList variant="line" className="h-9 w-full"><TabsTrigger value="instances" className="flex-1">Instances / {instances.data?.length ?? 0}</TabsTrigger><TabsTrigger value="bundles" className="flex-1">Bundles / {bundles.data?.total ?? 0}</TabsTrigger></TabsList></Tabs>
       {tab === "bundles" && <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label="Clear bundles" disabled={!bundles.data?.logs.length || action.isPending} />}><Trash2 /></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem onClick={() => action.mutate({})}>Clear all bundles</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
-      <Button size="icon-xs" variant="ghost" title="Reload" aria-label="Reload" data-action="refresh" disabled={instances.isFetching || details.isFetching || bundles.isFetching} onClick={() => { void instances.refetch(); if (selected) void details.refetch(); void bundles.refetch(); }}><RefreshCw className={instances.isFetching || details.isFetching || bundles.isFetching ? "animate-spin" : ""} /></Button>
+      <PanelActions><Button size="icon-xs" variant="ghost" title="Reload" aria-label="Reload" data-action="refresh" disabled={instances.isFetching || details.isFetching || bundles.isFetching} onClick={() => { void instances.refetch(); if (selected) void details.refetch(); void bundles.refetch(); }}><RefreshCw className={instances.isFetching || details.isFetching || bundles.isFetching ? "animate-spin" : ""} /></Button></PanelActions>
     </div>
 
     <Issues error={instances.error || details.error || bundles.error || action.error} issues={details.data?.issues} />

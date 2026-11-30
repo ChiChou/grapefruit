@@ -1,4 +1,5 @@
 import { LoadingRows } from "@/components/shared/Loading";
+import { PanelActions } from "@/components/shared/PanelActions";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DirectoryTree } from "../tabs/DirectoryTree";
@@ -26,11 +27,11 @@ export function FilesPanel({ location }: { location?: string }) {
     openSingletonPanel({ id: "files_tab", component: "files", title: t("file_browser"), params: { path, tree: false, request: crypto.randomUUID() } });
   };
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="flex min-h-9 shrink-0 flex-wrap items-center border-b">
-    <Tabs className="min-w-0 flex-1" value={root} onValueChange={(value) => { setRoot(value); if (roots) open(value === "home" ? roots.home : roots.bundle); }}>
+    <PanelActions>
+    <Tabs value={root} onValueChange={(value) => { setRoot(value); if (roots) open(value === "home" ? roots.home : roots.bundle); }}>
       <TabsList variant="line" className="h-9 w-full"><TabsTrigger value="home" className="flex-1">{t("home")}</TabsTrigger>{mode === "app" && <TabsTrigger value="bundle" className="flex-1">{platform === "droid" ? "APK" : t("bundle")}</TabsTrigger>}</TabsList>
     </Tabs>
-    </div>
+    </PanelActions>
     {error && <p role="alert" className="p-3 text-xs text-destructive">{error.message}</p>}
     <div className="min-h-0 flex-1">{isPending ? <LoadingRows /> : roots && <DirectoryTree key={root} root={root === "home" ? "~" : "!"} rootPath={root === "home" ? roots.home : roots.bundle} apiReady={status === Status.Ready && !!api} showHidden loadDirectory={load} onDirectorySelect={open} currentPath={path} />}</div>
   </div>;

@@ -80,16 +80,13 @@ export function HooksPanel() {
     </div>;
   };
   return <div className="flex h-full min-h-0 flex-col">
-    <div className="flex h-9 shrink-0 items-center gap-1 border-b px-2">
-      <span className="flex-1 px-1 text-xs text-muted-foreground">{t("hook_builtin")}</span>
-      <Button variant="ghost" size="icon-sm" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={status !== Status.Ready || query.isFetching || mutation.isPending || reload.isPending} onClick={() => reload.mutate()}><RefreshCw className="size-3.5" /></Button>
-    </div>
     {(query.error || mutation.error || reload.error) && <p role="alert" className="whitespace-pre-line px-3 py-2 text-xs text-destructive">{(query.error || mutation.error || reload.error)?.message}</p>}
     <div ref={ref} {...keys} role="tree" aria-label={t("hook_templates")} className="min-h-0 flex-1 overflow-auto p-1">
       {query.isLoading && <Loader2 role="status" aria-label={t("loading")} className="m-3 size-4 animate-spin" />}
       {query.data?.tree.filter((node) => !node.capture).map((node) => row(desired(node)))}
     </div>
     <div className="flex h-10 shrink-0 items-center justify-end gap-2 border-t px-2">
+      <Button variant="ghost" size="icon-sm" className="mr-auto" data-action="refresh" aria-label={t("reload")} title={t("reload")} disabled={status !== Status.Ready || query.isFetching || mutation.isPending || reload.isPending} onClick={() => reload.mutate()}><RefreshCw className="size-3.5" /></Button>
       <Button size="xs" variant="ghost" disabled={!draft.length || mutation.isPending} onClick={() => { setDraft([]); mutation.reset(); }}>{t("discard")}</Button>
       <Button size="xs" disabled={!draft.length || status !== Status.Ready || mutation.isPending || reload.isPending || loading.size > 0} onClick={() => mutation.mutate()}>{mutation.isPending && <Loader2 className="size-3 animate-spin" />}{t("apply")}</Button>
     </div>
