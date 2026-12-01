@@ -48,10 +48,10 @@ payload. Generate previews the result; Send dispatches it to the target. Generat
 runs in a worker with a two-second timeout, and drafts and request history remain
 with their document.
 
-Location and Hooks are session controls in the header. Location accepts coordinates,
-place search, map clicks, and marker dragging. Hooks manages built-in pins and user
-hooks. Thread inspection, Stalker capture, and trace analysis have been removed from
-the product and agent.
+Location and Hooks are session controls in the header. Location accepts
+coordinates, place search, map clicks, and marker dragging. Hooks manages built-in
+pins and user hooks. Thread inspection, Stalker capture, and trace analysis have
+been removed from the product and agent.
 
 Keyboard navigation supports arrows, Home/End, Page Up/Down, Enter to open, and
 Space to select table rows. Trees use Left/Right to collapse/expand. Use Ctrl/⌘ F or
@@ -335,7 +335,7 @@ deferred; these additions do not collect heap or memory-content snapshots.
 
 | View | Open from | Interaction |
 | --- | --- | --- |
-| Class hierarchy | Classes: **Class hierarchy** | Objective-C starts with an exact class and lazily expands toward its superclass; NSObject is a leaf, never a descendant-enumeration root. Methods and protocols load on request. Android classes retain loader identity. |
+| Class tree / hierarchy | iOS Classes: **Class tree**; Android Classes: **Class hierarchy** | Objective-C captures the runtime class forest and expands subclasses in a virtualized tree. Keyword filtering keeps matches and their ancestor paths. Open a class for its details. Android classes retain loader identity. |
 | Binary layout | A module's actions: **Binary layout** | Inspect a zoomable vertical stack of segments or sections in runtime-address or header-file-offset coordinates. Gaps are explicitly condensed and small ranges keep readable labels. Zoom a selection, load symbol markers, open disassembly or read a small byte range. |
 | Module dependencies | A module's actions: **Dependencies** | Expand a dependency tree one module at a time. Declared dependencies are the default; import providers are a separate mode. Repeated libraries retain each parent relationship, cycles stop expansion, and collapsed branches reuse fetched metadata. |
 | Code map | **Memory Map**, executable filter, select a region, **Inspect code** | Inspect permissions and overlapping sections, locate an address, isolate regions outside known images and show active native export-hook addresses. |
@@ -352,7 +352,14 @@ collected. Native export-hook markers do not include built-in or Objective-C hoo
 Symbol markers identify addresses, not inferred function extents. File offsets from
 shared-cache image headers can refer to cache files rather than standalone dylibs.
 
-The Objective-C ancestry UI uses exact lookup and never enumerates the class registry.
+The Objective-C tree enumerates class names and direct superclass relationships once
+per capture. Its wire format stores each name once with a parallel array of parent
+indices (`-1` for roots). The frontend builds compact typed-array child/sibling links,
+keeps the original name table, and renders only visible rows. Filtering runs locally;
+methods, protocols, and instance values are not included in this capture. Refresh
+explicitly recollects the tree. Keyboard arrows navigate and expand rows; Enter opens
+class information. Unit coverage includes a 50,000-node chain, and Chrome coverage
+checks expansion, ancestor-preserving filtering and opening class information.
 Android class collection bounds metadata traversal by count, depth and elapsed time;
 native class enumeration itself cannot be interrupted by that budget. Large captures report
 partial results and can be narrowed with the class filter. Graph expansion preserves
@@ -366,7 +373,7 @@ entries examined, 1,000 results and a 200 ms scan budget. A missing local-symbol
 is shown as unavailable. Unloaded images retain unslid symbol values without offering
 runtime navigation to an invented address.
 
-These five workflows have browser coverage at 2560 px and 1024 px widths, alongside
+Earlier versions of these five workflows had browser coverage at 2560 px and 1024 px widths, alongside
 parser, graph-identity and native-lifecycle tests. Live Books checks on iOS covered
 UIButton ancestry and declared methods, Foundation's shared-cache binary layout,
 and cache enumeration (2,710 images across 44 backing files). Pixel 4a checks covered
