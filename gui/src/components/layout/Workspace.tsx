@@ -38,6 +38,8 @@ function WorkspaceContent() {
   const runtimes = useRuntimes();
   useTitle(bundle || String(pid ?? target));
   const storageKey = `workspace-stage-v2:${platform}:${device}:${mode}:${target}`;
+  const [legacyLayout] = useState(() => !localStorage.getItem(storageKey)
+    && Object.keys(localStorage).some((key) => key.startsWith(`workspace-stage-v1:${device}:${mode}:${target}:`)));
   const [tool, setTool] = useState(() => {
     const saved = localStorage.getItem(`${storageKey}:tool`);
     return !saved || saved === "dyld-cache" ? "inspect" : saved;
@@ -192,7 +194,7 @@ function WorkspaceContent() {
           <ResizablePanel id="stage" minSize="35%">
             <ResizablePanelGroup orientation="vertical" autoSaveId={`${storageKey}:output-size`}>
               <ResizablePanel id="documents" minSize="20%">
-                <section aria-label={t("documents")} className="h-full min-w-0">{lastPid.current !== undefined && <Documents key={storageKey} onReady={onReady} />}</section>
+                <section aria-label={t("documents")} className="h-full min-w-0">{(!legacyLayout || lastPid.current !== undefined) && <Documents key={storageKey} onReady={onReady} />}</section>
               </ResizablePanel>
               <ResizableHandle />
               <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "32px"} minSize="160px" collapsible collapsedSize="32px" onResize={(size) => setBottomPanelVisible(size.inPixels > 33)}>

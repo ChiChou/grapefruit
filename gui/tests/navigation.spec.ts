@@ -4,6 +4,38 @@ import { globalNames } from "../src/lib/javascript.ts";
 
 test.setTimeout(45_000);
 
+for (const legacy of [false, true]) {
+  test(`${legacy ? "migrates a PID-keyed" : "restores the current"} layout when attachment is delayed`, async ({ page, backend }) => {
+    await tool(page, "Info.plist");
+    await expect(tab(page, "Info.plist")).toBeVisible();
+    const key = "workspace-stage-v2:fruity:fixture:app:test.fixture";
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toContain("infoPlist");
+    if (legacy) await page.evaluate((key) => {
+      localStorage.setItem("workspace-stage-v1:fixture:app:test.fixture:42", localStorage.getItem(key)!);
+      localStorage.removeItem(key);
+    }, key);
+    const ready = Promise.withResolvers<void>();
+    backend.waits.ready = ready.promise;
+    try {
+      const connections = backend.sessions.length;
+      await page.reload();
+      await expect.poll(() => backend.sessions.length).toBeGreaterThan(connections);
+      if (legacy) {
+        await expect(page.getByRole("navigation", { name: "Navigation", exact: true })).toBeVisible();
+        expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBeNull();
+      } else {
+        await expect(tab(page, "Home")).toBeVisible();
+        await expect(tab(page, "Info.plist")).toBeVisible();
+      }
+      ready.resolve();
+      await expect(tab(page, "Info.plist")).toBeVisible();
+      await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), key)).toContain("infoPlist");
+      await page.reload();
+      await expect(tab(page, "Info.plist")).toBeVisible();
+    } finally { ready.resolve(); }
+  });
+}
+
 test(
   "rail selects panels and the device/app layout survives reload and process restart",
   async ({ page, backend }, info) => {

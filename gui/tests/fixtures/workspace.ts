@@ -1207,7 +1207,8 @@ export const test = baseTest.extend<{ backend: Backend }>({
             : [];
           ack(null, result);
         });
-        socket.emit("ready", backend.processId);
+        if (backend.waits.ready) void backend.waits.ready.then(() => { if (socket.connected) socket.emit("ready", backend.processId); });
+        else socket.emit("ready", backend.processId);
       });
       io.of("/r2").on("connection", (socket) => {
         socket.on("open", (_options, ack) => ack(null, true));
