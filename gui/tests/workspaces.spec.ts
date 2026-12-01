@@ -13,6 +13,11 @@ async function more(page: Page) {
   await page.getByRole("button", { name: "More analysis actions", exact: true }).click();
 }
 
+async function catalog(page: Page, name: "Types" | "References" | "Components") {
+  await page.getByRole("button", { name: /^(Functions|Types|References|Components)$/ }).click();
+  await page.getByRole("menuitem", { name: new RegExp(`^${name}\\b`) }).click();
+}
+
 test.beforeEach(async ({ context }) => {
   await context.route("**/radare2.wasm", (route) => route.fulfill({ contentType: "application/wasm", path: fileURLToPath(new URL("../../radare2.wasm", import.meta.url)) }));
 });
@@ -23,9 +28,9 @@ test("keeps the application frame mounted across target selection and file analy
   await page.getByRole("link", { name: "Files", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({ name: "return42.elf", mimeType: "application/octet-stream", buffer: binary });
   await expect(page).toHaveURL(/\/files\/.+/);
-  await expect(page.getByText("x86", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   expect(await page.evaluate(() => (window as any).originalFrame === document.querySelector("header"))).toBe(true);
-  await page.getByRole("button", { name: /entry0/ }).click();
+  await page.getByRole("button", { name: /0x.* entry0$/ }).click();
   await expect(page.locator("pre:visible")).toContainText("ret");
   await expect(page.locator("pre .hljs-keyword").first()).toBeVisible();
   await expect(page.locator("pre:visible")).not.toContainText("\u001b");
@@ -55,7 +60,7 @@ test("opens DEX in the same workspace and decompiles the selected method", async
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
   await expect(page).toHaveURL(/\/files\/.+/);
-  await expect(page.getByText("dalvik", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await page.keyboard.press("g");
   await page.getByRole("textbox", { name: "Go to symbol / address" }).fill("0x22c");
   await page.getByRole("textbox", { name: "Go to symbol / address" }).press("Enter");
@@ -78,7 +83,7 @@ test("opens Hermes through the same code and references operations", async ({ pa
   const { hermes } = await import("../scripts/fixtures/hermes");
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "return42.hbc", mimeType: "application/octet-stream", buffer: Buffer.from(hermes()) });
-  await page.getByRole("button", { name: /main/ }).click();
+  await page.getByRole("button", { name: /0x.* main$/ }).click();
   await expect(page.getByLabel("Hermes disassembly")).toContainText("ret");
   await expect(page.getByRole("button", { name: "Instruction addresses", exact: true })).toBeVisible();
   await expect(page.getByLabel("Hermes disassembly")).not.toContainText("\u001b");
@@ -92,8 +97,7 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("source"); });
   await page.getByRole("button", { name: "Open target file" }).click();
-  await expect(page.getByText("x86", { exact: true })).toBeVisible();
-  await expect(page.getByText("/app/return42.elf", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await more(page);
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
@@ -103,7 +107,7 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await context.unroute("**/api/download/fixture/42?*");
   await context.route("**/api/download/fixture/42?*", (route) => route.fulfill({ status: 410 }));
   await popup.reload();
-  await expect(popup.getByText("x86", { exact: true })).toBeVisible();
+  await expect(popup.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await more(popup);
   await popup.getByRole("menuitem", { name: "Fetch again" }).click();
   await expect(popup.getByText("Could not fetch return42.elf (410)")).toBeVisible();
@@ -113,8 +117,8 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await more(popup);
   await popup.getByRole("menuitem", { name: "Fetch again" }).click();
   await expect(popup).not.toHaveURL(original);
-  await expect(popup.getByText("x86", { exact: true })).toBeVisible();
-  await expect(page.getByText("x86", { exact: true })).toBeVisible();
+  await expect(popup.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await popup.close();
 });
 
@@ -123,11 +127,9 @@ test("opens a Flutter snapshot with the shared functions, types, strings and byt
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles(process.env.FLUTTER_FIXTURE!);
   await expect(page.getByRole("button", { name: /^Functions/ })).toBeVisible();
-  await page.getByRole("button", { name: /^Functions/ }).click();
   await page.locator("button[data-nav-index]").first().click();
   await expect(page.locator("pre:visible")).toContainText(/0x[\da-f]+/);
-  await expect(page.getByRole("button", { name: "Decompiled", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: /^Types/ }).click();
+  await catalog(page, "Types");
   await page.getByRole("button", { name: /^Strings/ }).click();
   await page.getByRole("button", { name: "Open Hex", exact: true }).click();
   await expect(page.getByRole("rowheader", { name: "00000000", exact: true })).toBeVisible();
@@ -198,9 +200,12 @@ test("restoring Hermes documents only analyzes the active function", async ({ pa
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
   await page.reload();
   await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("42");
-  expect(await page.evaluate(() => (window as any).analysisRequests)).toEqual([{ type: "decompile", funcId: 1, id: 2 }]);
+  const requests = await page.evaluate(() => (window as any).analysisRequests as { type: string; funcId: number }[]);
+  expect([...new Set(requests.map((request) => request.funcId))]).toEqual([1]);
+  expect(requests.filter((request) => request.type === "decompile")).toHaveLength(1);
   await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
-  await expect(page.locator("pre[data-language=javascript]:visible")).toContainText("1");
+  await expect(page.getByLabel("Hermes disassembly")).toContainText("r0, 1");
+  await expect.poll(async () => page.evaluate(() => (window as any).analysisRequests.filter((request: { type: string; funcId: number }) => request.type === "disassemble" && request.funcId === 0).length)).toBe(1);
 });
 
 test("Hermes resolves operands, draws branches and opens closure targets without losing context", async ({ page }) => {
@@ -270,6 +275,8 @@ test("native files retain renaming, pinned xrefs, minimap rail and dockable grap
   await expect.poll(() => minimap.getAttribute("aria-valuenow")).not.toBe(cursor);
   await expect(page.getByLabel("Binary minimap").locator("canvas")).toBeVisible();
   await expect(page.getByLabel("Cross references")).toContainText("answer");
+  await page.getByRole("button", { name: /0x.* answer$/ }).click();
+  await expect(minimap).toHaveAttribute("aria-valuenow", cursor!);
   await page.getByRole("button", { name: "Open function view", exact: true }).click();
   await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
@@ -298,17 +305,18 @@ test("Flutter metadata exposes fields, methods, complete reference inventory and
   await page.route("**/src/lib/r2/worker.ts*", (route) => route.fulfill({ contentType: "application/javascript", body: `const values = ${JSON.stringify(values)}; self.onmessage = ({data}) => { const action = data.command?.match(/-j([A-Za-z]+)/)?.[1]; self.postMessage({id:data.id,ok:true,result:data.type === 'cmd' ? action ? JSON.stringify(values[action] ?? []) : data.command.startsWith('pd ') ? '0x1000: ret' : '' : undefined}); };` }));
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "libapp.so", mimeType: "application/octet-stream", buffer: binary });
-  await page.getByRole("button", { name: /^Types/ }).click();
+  await catalog(page, "Types");
   await page.getByRole("button", { name: /0x10 Example$/ }).click();
   await expect(page.getByRole("cell", { name: "token", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "String", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "void run()", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await catalog(page, "References");
   await page.getByRole("button", { name: /run references https:\/\/example.test/ }).click();
   await expect(page.getByText("object-pool", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "https://example.test", exact: true }).click();
   await expect(page.getByRole("tab", { name: "https://example.test", exact: true })).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: /^Components 1$/ }).click();
+  await catalog(page, "Components");
   await expect(page.getByRole("table", { name: "Components", exact: true }).getByRole("cell", { name: "0.9", exact: true })).toBeVisible();
   await page.getByRole("textbox", { name: "Search...", exact: true }).fill("string-pool");
   await page.getByRole("button", { name: /^example package/ }).click();

@@ -76,6 +76,7 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
   tabsRef.current = tabs;
   labelRef.current = label;
   const tabKeys = tabs.map(key).join("\0");
+  const tabLocations = tabs.map((tab) => tab.item ?? "").join("\0");
   const tabTitles = tabs.map(label).join("\0");
   const activeKey = key(active);
   const bind = useCallback((group: string, panel: string | undefined, element: HTMLElement | null) => {
@@ -138,7 +139,7 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
     const target = api.getPanel(panelId(activeRef.current)) ?? api.getPanel("analysis:functions:disassembly") ?? api.panels[0];
     if (target && api.activePanel?.id !== target.id) target.api.setActive();
     queueMicrotask(() => { syncing.current = false; });
-  }, [activeKey, api, tabKeys, tabTitles]);
+  }, [activeKey, api, tabKeys, tabLocations, tabTitles]);
 
   return <AnalysisContext.Provider value={context}><div className="h-full min-h-0"><DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} components={components} defaultRenderer="always" defaultTabComponent={Tab} rightHeaderActionsComponent={Actions} onReady={ready} /></div></AnalysisContext.Provider>;
 }

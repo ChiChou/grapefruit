@@ -248,6 +248,7 @@ export const HexViewer = forwardRef<HexViewerHandle, HexViewerProps>(
         const after = ascii ? event.key.charCodeAt(0) : low ? (byte & 0xf0) | parseInt(event.key, 16) : (parseInt(event.key, 16) << 4) | (byte & 0x0f)
         onByteChange(byteIndex, byte, after)
         setNibble(hex && !low ? byteIndex : null)
+        pendingFocusRef.current = byteIndex
         if (ascii || low) {
           const next = Math.min(source.size - 1, byteIndex + 1)
           selectByte(next, false)

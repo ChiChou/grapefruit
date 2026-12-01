@@ -1,6 +1,6 @@
-import frida from "frida";
 import { describe, it } from "node:test";
-import assert from "node:assert";
+import assert from "node:assert/strict";
+import { live, target } from "./helpers/device.ts";
 import { agent } from "../lib/assets.ts";
 
 describe("load agent", () => {
@@ -12,41 +12,22 @@ describe("load agent", () => {
     });
   });
 
-  it("should spawn app", async () => {
-    const deviceId = process.env.UDID;
-    if (!deviceId) {
-      console.warn("Skipping test: UDID environment variable not set");
-      return;
-    }
-
-    const source = await agent("fruity");
-
+  it("loads the agent into the selected running app", { ...live, timeout: 30_000 }, async () => {
+    const { device, pid } = await target();
+    const session = await device.attach(pid);
     try {
-      const dev = await frida.getUsbDevice();
-      const pid = await dev.spawn("com.apple.mobilesafari", {
-        env: { DISABLE_TWEAKS: "1" },
-      });
-      console.log("pid:", pid);
-      const session = await dev.attach(pid);
-      await dev.resume(pid);
-      console.log("session", session);
-      const script = await session.createScript(source);
-
-      script.logHandler = (level, text) => {
-        console.log(`[agent][${level}] ${text}`);
-      };
-
-      await script.load();
-      console.log("interfaces:", await script.exports.interfaces());
-      console.log("ok");
-
-      await script.unload();
+      const script = await session.createScript(await agent("fruity"));
+      try {
+        await script.load();
+        const interfaces = await script.exports.interfaces() as string[];
+        for (const method of ["fs.roots", "fs.ls", "resources.list", "script.evaluate"]) {
+          assert(interfaces.includes(method), `Missing RPC: ${method}`);
+        }
+      } finally {
+        await script.unload();
+      }
+    } finally {
       await session.detach();
-
-      await dev.kill(pid);
-    } catch (ex) {
-      console.error(ex);
-      throw ex;
     }
   });
 });
