@@ -73,7 +73,9 @@ import { ModuleRuntimeTab } from "../tabs/ModuleRuntimeTab";
 import { ObjCProtocolTab } from "../tabs/ObjCProtocolTab";
 import { ObjCRuntimeTab } from "../tabs/ObjCRuntimeTab";
 import { ReflectionBrowser } from "../shared/ReflectionBrowser";
+import { AppResourcesTab } from "../tabs/AppResourcesTab";
 export const views = {
+    appResources: AppResourcesTab,
     traceSummary: () => null,
     dyldCache: DyldCacheTab,
     moduleGraph: ModuleGraphTab,

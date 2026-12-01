@@ -24,8 +24,8 @@ import { Il2CppPanel } from "../panels/Il2CppPanel";
 import { PanelActionTarget } from "../shared/PanelActions";
 
 const runtime = new Set(["objcRuntime", "swiftBrowser", "classes", "modules", "uiDump", "dyldCache", "il2cpp", "jsc", "webview", "droidWebview", "reactNative", "flutterChannels", "handles", "droidHandles", "memoryRegions", "memory"]);
-const storage = new Set(["files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
-const monitors = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "timeline", "droidUIEvents"]);
+const storage = new Set(["appResources", "files", "assetCatalog", "apkBrowser", "binaryCookie", "userdefaults", "keychain", "keystore", "droidResources", "droidProviders"]);
+const monitors = new Set(["nsurl", "droidHttp", "xpc", "crypto", "privacy", "jni", "droidUIEvents"]);
 const foundation = new Set(["expression"]);
 export const groupFor = (tool: string) => foundation.has(tool) ? "foundation" : runtime.has(tool) ? "runtime" : storage.has(tool) ? "storage" : monitors.has(tool) ? "monitor" : "target";
 

@@ -14,6 +14,7 @@ import {
   FolderOpen,
   Copy,
   Check,
+  ChartNoAxesGantt,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -247,6 +248,7 @@ const mapSocket = (id: number, ...args: unknown[]): HookEntry | null => {
 
 export function HookResultsView() {
   const { t } = useTranslation();
+  const { openSingletonPanel } = useDock();
   const scrollRef = useRef<HTMLDivElement>(null);
   const [autoScroll, setAutoScroll] = useState(true);
 
@@ -322,9 +324,14 @@ export function HookResultsView() {
             </Button>
           )}
         </div>
-        <Button variant="ghost" size="sm" onClick={clear} className="h-7 px-2">
+        <div className="flex items-center gap-1">
+        <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label="Open Timeline" onClick={() => openSingletonPanel({ id: "timeline_tab", component: "timeline", title: "Timeline" })}>
+          <ChartNoAxesGantt className="size-3.5" />Timeline
+        </Button>
+        <Button variant="ghost" size="sm" onClick={clear} className="h-7 px-2" aria-label="Clear hook logs">
           <Trash2 className="h-3.5 w-3.5 " />
         </Button>
+        </div>
       </div>
 
       {/* Content */}

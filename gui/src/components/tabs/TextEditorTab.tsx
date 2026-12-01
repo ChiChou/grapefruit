@@ -44,7 +44,7 @@ const LANGUAGES = [
   { value: "css", label: "CSS", ext: ["css"] },
   { value: "html", label: "HTML", ext: ["html", "htm", "xhtml"] },
   { value: "xml", label: "XML", ext: ["xml", "intentdefinition"] },
-  { value: "json", label: "JSON", ext: ["json", "jsonc", "jsonl"] },
+  { value: "json", label: "JSON", ext: ["json", "jsonc", "jsonl", "actionsdata"] },
   { value: "wasm", label: "WebAssembly", ext: ["wasm"] },
   { value: "kotlin", label: "Kotlin", ext: ["kt", "kts"] },
   { value: "java", label: "Java", ext: ["java"] },

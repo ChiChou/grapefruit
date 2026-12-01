@@ -30,7 +30,6 @@ import {
   Archive,
   Lock,
   Map,
-  ChartNoAxesGantt,
   GitBranch,
 } from "lucide-react";
 import { SiFlutter, SiReact, SiSwift, SiUnity } from "@icons-pack/react-simple-icons";
@@ -130,6 +129,7 @@ const routeFeatures: Record<FeatureKey, RouteFeature[]> = {
 
 const panelFeatures: Record<FeatureKey, PanelFeature[]> = {
   "fruity:app": [
+    pf("app_resources_tab", "appResources", Archive, "App Resources", "Discover intents, privacy manifests, snapshots, and bundle resources"),
     pf("objc-runtime", "objcRuntime", Braces, "Objective-C", "Browse classes, protocols, and runtime relationships"),
     pf("swift-browser", "swiftBrowser", SiSwift, "Swift", "Browse Swift types and reflection metadata"),
     pf("dyld_cache_tab", "dyldCache", Layers, "dyld Shared Cache", "Cache mappings and loaded image ranges"),
@@ -295,5 +295,5 @@ export function getPanelFeatures(
   _runtimes?: Runtimes,
 ): PanelFeature[] {
   if (!platform || !mode) return [];
-  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", ""), pf("timeline_tab", "timeline", ChartNoAxesGantt, "Timeline", "")];
+  return [...(panelFeatures[`${platform}:${mode}`] ?? []), pf("memory_regions_tab", "memoryRegions", Map, "Memory Map", "")];
 }

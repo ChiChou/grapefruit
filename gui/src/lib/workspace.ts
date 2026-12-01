@@ -12,6 +12,7 @@ export function control(name: "hooks" | "location" | "device") {
 }
 
 export const routes: Record<string, string> = {
+  appResources: "app-resources",
   traceSummary: "traces",
   dyldCache: "modules/cache", moduleGraph: "modules/dependencies", binaryLayout: "modules/layout", classHierarchy: "classes/hierarchy", home: "home", componentMap: "components/map", timeline: "timeline",
   handles: "handles", droidHandles: "handles/android",

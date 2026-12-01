@@ -1,3 +1,4 @@
+import type { Discovery } from "../../agent/src/common/resources.ts";
 import { globalNames } from "../src/lib/javascript.ts";
 import { inspector } from "../../agent/src/common/console.ts";
 import { createContext, runInContext } from "node:vm";
@@ -36,6 +37,7 @@ const archiveFixture = readFileSync(
 );
 let archiveXml = archiveFixture;
 let rnArch = "bridgeless";
+let resources: Discovery | undefined;
 test.setTimeout(45_000);
 
 const base = "/workspace/fruity/fixture/app/test.fixture";
@@ -55,6 +57,7 @@ async function text(editor: Locator, value: string) {
 }
 
 test.beforeEach(async ({ page }) => {
+  resources = undefined;
   rnArch = "bridgeless";
   assetError = false;
   nibBytes = nibFixture;
@@ -197,6 +200,10 @@ test.beforeEach(async ({ page }) => {
       const key = `${ns}.${method}`;
       calls.push(key);
       requests.push({ key, args });
+      if (key === "fs.preview" && String(args[0]).endsWith(".actionsdata")) {
+        ack(null, Buffer.from('{"actions":[{"name":"SearchIntent"}]}'));
+        return;
+      }
       if (key === "assetcatalog.variants" && assetError) {
         ack("CoreUI variant lookup failed");
         return;
@@ -944,7 +951,7 @@ test.beforeEach(async ({ page }) => {
           },
         }
         : key === "resources.list"
-        ? { string: [{ name: "app_name", id: "0x1" }], empty: [] }
+        ? resources ?? { string: [{ name: "app_name", id: "0x1" }], empty: [] }
         : key === "resources.get"
         ? "Fixture resource"
         : key === "assetcatalog.open"
@@ -1558,6 +1565,54 @@ test("virtual tool panels retain filters and keyboard position without a route c
     .toHaveValue("Fixture");
   await expect(page).toHaveURL(base);
   expect(calls.filter((key) => key === "symbol.modules")).toHaveLength(1);
+});
+
+test("app resources discover, filter and open supported viewers without scanning on search", async ({ page }, info) => {
+  resources = { items: [
+    { path: "/app/Metadata.appintents/extract.actionsdata", relative: "Metadata.appintents/extract.actionsdata", kind: "intents", viewer: "text", origin: "Bundle", size: 1024, modified: 1796000000000 },
+    { path: "/app/Frameworks/SDK.framework/PrivacyInfo.xcprivacy", relative: "Frameworks/SDK.framework/PrivacyInfo.xcprivacy", kind: "privacy", viewer: "xcprivacy", origin: "Bundle", size: 500, modified: 1796000000000 },
+    { path: "/home/Library/SplashBoard/Snapshots/sceneID:fixture/downscaled/scene@3x.ktx", relative: "Library/SplashBoard/Snapshots/sceneID:fixture/downscaled/scene@3x.ktx", kind: "snapshots", viewer: "ktx", origin: "Data", size: 800, modified: 1796000000000 },
+    { path: "/app/Settings.bundle/Root.plist", relative: "Settings.bundle/Root.plist", kind: "settings", viewer: "plist", origin: "Bundle", size: 200, modified: 1796000000000 },
+  ], issues: [], truncated: false };
+  const le = (value: number) => { const data = Buffer.alloc(4); data.writeUInt32LE(value); return data; };
+  const head = Buffer.concat([0, 0, 0, 0, 0x93b0, 0, 4, 4, 0, 0, 1, 0, 0].map(le));
+  const block = Buffer.from([0xfc, 0x0d, 0, 0, 0, 0, 0, 0, 0, 10, 0, 20, 0, 30, 0, 255]);
+  const texture = Buffer.concat([Buffer.from([0x41, 0x41, 0x50, 0x4c, 0x0d, 0x0a, 0x1a, 0x0a]), le(head.length), Buffer.from("HEAD"), head, le(block.length + 4), Buffer.from("astc"), le(block.length), block]);
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: texture }));
+  await tool(page, "App Resources");
+  const list = page.getByRole("table", { name: "Discovered app resources" });
+  await expect(list.getByRole("row")).toHaveCount(5);
+  await page.screenshot({ path: info.outputPath("app-resources.png") });
+  await page.getByLabel("Resource category").selectOption("privacy");
+  await expect(list.getByRole("row")).toHaveCount(2);
+  await list.getByRole("button", { name: "PrivacyInfo.xcprivacy", exact: true }).click();
+  await expect(tab(page, "PrivacyInfo.xcprivacy")).toBeVisible();
+  expect(requests.some((request) => request.key === "fs.plist" && request.args[0] === resources!.items[1].path)).toBe(true);
+  await tab(page, "App Resources").click();
+  await page.getByLabel("Resource category").selectOption("all");
+  await page.getByLabel("Search app resources").fill("metadata.appintents");
+  await expect(list.getByRole("row")).toHaveCount(2);
+  await list.getByRole("button", { name: "extract.actionsdata", exact: true }).click();
+  await expect(tab(page, "extract.actionsdata")).toBeVisible();
+  await expect(page.getByTestId("documents").locator(".view-lines")).toContainText("SearchIntent");
+  await tab(page, "App Resources").click();
+  await page.getByLabel("Search app resources").fill("");
+  await page.getByLabel("Resource category").selectOption("snapshots");
+  await list.getByRole("button", { name: "scene@3x.ktx", exact: true }).click();
+  await expect(page.getByRole("img", { name: "scene@3x.ktx, decoded AAPL texture" })).toBeVisible();
+  await tab(page, "App Resources").click();
+  await list.getByRole("button", { name: /^Show .* in Files$/ }).click();
+  await expect(tab(page, "Browser")).toBeVisible();
+  await expect.poll(() => requests.some((request) => request.key === "fs.ls" && request.args[0] === "/home/Library/SplashBoard/Snapshots/sceneID:fixture/downscaled")).toBe(true);
+  await tab(page, "App Resources").click();
+  expect(calls.filter((key) => key === "resources.list")).toHaveLength(1);
+  resources = { items: [], truncated: true, issues: [{ path: "/app/Secret.bundle", message: "Permission denied" }] };
+  await page.getByRole("button", { name: "Refresh app resources" }).click();
+  await expect(page.getByText("Discovery limit reached.", { exact: false })).toBeVisible();
+  await page.getByText("Some locations could not be read", { exact: true }).click();
+  await expect(page.getByText("/app/Secret.bundle: Permission denied", { exact: true })).toBeVisible();
+  await expect(list.getByRole("row")).toHaveCount(1);
+  expect(calls.filter((key) => key === "resources.list")).toHaveLength(2);
 });
 
 test("file tree opens a pinned Browser and previews share the document stage", async ({ page }) => {
@@ -3813,7 +3868,8 @@ test(
           },
         }),
     );
-    await tool(page, "Timeline");
+    await page.getByRole("tab", { name: "Hook Logs", exact: true }).click();
+  await page.getByRole("button", { name: "Open Timeline", exact: true }).click();
     const documents = page.getByTestId("documents");
     await expect(documents.getByText("3 events", { exact: true }))
       .toBeVisible();
@@ -4820,7 +4876,8 @@ test(
 
 test("closing a group removes documents and keeps its pinned home", async ({ page }) => {
   await tool(page, "Mitigations");
-  await tool(page, "Timeline");
+  await page.getByRole("tab", { name: "Hook Logs", exact: true }).click();
+  await page.getByRole("button", { name: "Open Timeline", exact: true }).click();
   await expect(tab(page, "Mitigations")).toBeVisible();
   const header = page.getByLabel("Tab group controls", { exact: true });
   await expect(header.getByRole("button", { name: "Split right", exact: true }))
