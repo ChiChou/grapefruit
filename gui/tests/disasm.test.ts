@@ -57,3 +57,31 @@ it("validates absolute and relative hex jumps without losing address precision",
   for (const value of ["-404", "+c00", "0xffff000000001000"]) assert.throws(() => jump(value, "0xffff000000000400", start, end), /within this module/);
   assert.throws(() => jump("+1", "0xffff000000000400", start, end), /aligned/);
 });
+
+
+it("renders multiline notes independently of source comments and maps display rows to source", async () => {
+  const { render } = await import("../src/lib/disasm/comments.ts");
+  const code = "  call(); // original\n  // generated comment\n  return;";
+  const result = render(code, [
+    { line: 1, source: "  call(); // original", text: "first\nsecond" },
+    { line: 2, source: "  // generated comment", text: "separate note" },
+  ]);
+  assert.equal(result.text, "  // first\n  // second\n  call(); // original\n  // separate note\n  // generated comment\n  return;");
+  assert.deepEqual(result.source, [1, 1, 1, 2, 2, 3]);
+  assert.deepEqual(result.annotated, [true, true, false, true, false, false]);
+  assert.equal(render(code, [{ line: 1, source: "changed", text: "stale" }]).text, code);
+});
+
+it("opens existing comments for replacement, including inline and consecutive lines", async () => {
+  const { existing, render } = await import("../src/lib/disasm/comments.ts");
+  const code = '  call("https://example"); // original\n  // first\n  // second\n  return;';
+  const inline = existing(code, 1);
+  assert.equal(inline.text, "original");
+  const block = existing(code, 3);
+  assert.deepEqual(block, { line: 2, end: 3, source: "  // first\n  // second", text: "first\nsecond", replace: true });
+  const result = render(code, [{ ...inline, text: "edited\nmore" }, { ...block, text: "replacement" }]);
+  assert.equal(result.text, '  // edited\n  // more\n  call("https://example");\n  // replacement\n  return;');
+  assert.deepEqual(result.source, [1, 1, 1, 2, 4]);
+  assert.equal(render(code, [{ ...inline, text: "" }]).text.split("\n")[0], '  call("https://example");');
+  assert.equal(existing('  call("// string"); /* // block */', 1).replace, false);
+});

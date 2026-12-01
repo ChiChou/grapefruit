@@ -20,4 +20,4 @@ export interface Bounds { start: string; end: string; name: string }
 
 export interface SymbolEntry { offset: string; name: string; size: number; kind: string }
 
-export interface LineComment { line: number; source: string; text: string }
+export interface LineComment { line: number; source: string; text: string; end?: number; replace?: boolean }

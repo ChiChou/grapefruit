@@ -76,7 +76,10 @@ the selected instruction's function graph; D opens its decompiler. Function tabs
 have back/forward history and clickable callees. Space in the graph returns to
 the selected instruction in Linear View. Graphs include every block inside a
 known function boundary, including those behind unresolved indirect branches.
-Press / in the live decompiler to add or edit a line comment. Comments persist
+Press / in the live decompiler to open the centered multiline comment editor.
+Enter inserts a newline; Ctrl/Cmd+Enter saves. Notes appear as separate // lines
+above the source line. Existing inline or consecutive // comments open for
+editing and are replaced on save. Comments persist
 locally per module and function; saving an empty comment removes it. Comments
 are only restored when the original source line still matches.
 Function boundaries use Mach-O
