@@ -8,7 +8,7 @@ import {
   Play,
   Save,
 } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useFridaTypes } from "@/lib/use-frida-types";
 import type { OnMount } from "@monaco-editor/react";
 import Editor from "@/components/shared/CodeEditor";
 
@@ -17,22 +17,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { useRepl } from "@/context/useRepl";
 
-async function loadFridaTypes(): Promise<Record<string, string>> {
-  const res = await fetch("/api/d.ts/pack");
-  if (!res.ok) throw new Error("Failed to load TypeScript definitions");
-  return res.json();
-}
-
 export function CodeScratchPadTab() {
   const { t } = useTranslation();
   const { theme } = useTheme();
   const { content, setContent, run, save, dirty, focusRequest } = useRepl();
   const [copied, setCopied] = useState(false);
-  const { data: dts, isPending } = useQuery({
-    queryKey: ["typescript"],
-    queryFn: loadFridaTypes,
-    retry: false,
-  });
+  const { data: dts, isPending } = useFridaTypes();
 
   const handleRun = useCallback(() => {
     if (!content.trim()) return;

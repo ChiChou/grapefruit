@@ -125,6 +125,7 @@ export function inspector() {
         return JSON.stringify({ value: value(Reflect.apply(descriptor.get, object, [])) });
       }
       if (op === "bytes") return JSON.stringify(bytes(String(input), Number(extra)));
+      if (op === "globals") return JSON.stringify(names(globalThis).sort());
       if (op === "complete") return JSON.stringify(complete(String(input)));
       if (op === "clear") { refs.clear(); ids = new WeakMap(); return "{}"; }
       throw new Error("Unknown inspector operation");

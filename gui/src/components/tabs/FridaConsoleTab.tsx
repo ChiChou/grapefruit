@@ -4,11 +4,11 @@ import { Filter, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { JSConsoleInput, JSSyntax } from "@/components/shared/JSCConsoleInput";
+import { JSConsoleInput, JSSyntax } from "@/components/shared/JSConsoleInput";
 import { JSCValue, type ValueReader } from "@/components/shared/JSCValue";
 import { useRepl } from "@/context/useRepl";
 import { Platform, useSession } from "@/context/SessionContext";
-import { fridaComplete } from "@/lib/frida-complete";
+import { useFridaTypes } from "@/lib/use-frida-types";
 import type { Value } from "@agent/common/console";
 
 interface Entry {
@@ -47,7 +47,7 @@ export function FridaConsoleTab() {
     valueText: (id) => api.script.valueText(id),
     bytes: (id, start = 0) => api.script.bytes(id, start),
   } : undefined, [api]);
-  const complete = useMemo(() => fridaComplete(api ? (source) => api.script.complete(source) : undefined), [api]);
+  const { data: libs } = useFridaTypes();
 
   const visible = useMemo(() => {
     const value = filter.trim().toLowerCase();
@@ -85,15 +85,17 @@ export function FridaConsoleTab() {
     run(runRequest.code);
   }, [consumeRun, run, runRequest]);
 
-  const recall = (direction: -1 | 1) => {
-    if (position.current === history.current.length) draft.current = code;
+  const clear = () => { setEntries([]); void api?.script.clearValues(); };
+
+  const recall = (direction: -1 | 1, source: string) => {
+    if (position.current === history.current.length) draft.current = source;
     position.current = Math.max(0, Math.min(history.current.length, position.current + direction));
     setCode(position.current === history.current.length ? draft.current : history.current[position.current]);
   };
 
   return <div className="flex h-full min-h-0 flex-col">
     <div role="toolbar" aria-label="Frida console controls" className="flex min-h-9 shrink-0 items-center gap-1 border-b px-2 py-1">
-      <Button size="icon-sm" variant="ghost" aria-label="Clear console" title="Clear console and release values" onClick={() => { setEntries([]); void api?.script.clearValues(); }}><Trash2 /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label="Clear console" title="Clear console and release values (⌘/Ctrl+K)" onClick={clear}><Trash2 /></Button>
       <span aria-hidden="true" className="mx-1 h-5 border-l" />
       <div className="relative min-w-28 max-w-xl flex-1">
         <Filter className="absolute left-2 top-1.5 size-3.5 text-muted-foreground" />
@@ -107,6 +109,6 @@ export function FridaConsoleTab() {
         <div className="pl-7 pr-2 font-mono text-xs leading-5">{entry.status === "loading" ? <Spinner className="size-3" /> : entry.status === "error" ? <p role="alert" className="text-destructive">{entry.error}</p> : entry.value && reader ? <><span className={entry.exception ? "text-destructive" : "sr-only"}>{entry.exception ? "Uncaught exception" : "Result"}</span><JSCValue reader={reader} name={`Result ${entry.id}`} value={entry.value} showName={false} /></> : null}</div>
       </section>)}
     </div>
-    <JSConsoleInput ariaLabel="Frida REPL input" complete={complete} disabled={!api} history={recall} placeholder={api ? "Evaluate in Frida agent" : "Target disconnected"} run={() => run(code)} setValue={(value) => { setCode(value); draft.current = value; position.current = history.current.length; }} value={code} />
+    <JSConsoleInput libs={libs} ariaLabel="Frida REPL input" disabled={!api} clear={clear} history={recall} placeholder={api ? "Evaluate in Frida agent" : "Target disconnected"} run={run} setValue={(value) => { setCode(value); draft.current = value; position.current = history.current.length; }} value={code} />
   </div>;
 }

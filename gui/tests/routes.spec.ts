@@ -1,3 +1,4 @@
+import { globalNames } from "../src/lib/javascript.ts";
 import { inspector } from "../../agent/src/common/console.ts";
 import { createContext, runInContext } from "node:vm";
 import { expect, type Locator, type Page, test } from "@playwright/test";
@@ -235,6 +236,7 @@ test.beforeEach(async ({ page }) => {
         }
         const runtime = consoleFor(args[0]);
         let response;
+        if (method === "globals") { ack(null, args[0] === "0x111" ? ["FixtureContextOne"] : ["FixtureContextTwo"]); return; }
         if (method === "evaluate") {
           let result, exception = false;
           try {
@@ -1052,7 +1054,7 @@ test.beforeEach(async ({ page }) => {
           issues: [],
         }
         : key === "rn.inject"
-        ? "2"
+        ? args[2] === globalNames ? JSON.stringify(["FixtureNativeBridge"]) : "2"
         : key === "il2cpp.assemblies"
         ? [{ name: "Assembly-CSharp", classCount: 1 }, {
           name: "mscorlib",
@@ -1250,6 +1252,7 @@ test.beforeEach(async ({ page }) => {
     "**/api/version",
     (route) => route.fulfill({ json: { frida: "17.0" } }),
   );
+  await page.route("**/api/d.ts/pack", (route) => route.fulfill({ json: { "gum.d.ts": "declare namespace Process { function enumerateModules(): { name: string }[]; }" } }));
   await page.route("**/api/logs/**", (route) => route.fulfill({ body: "" }));
   await page.route(
     "**/api/history/**",
@@ -2732,11 +2735,11 @@ test("runtime tools and their documents remain separate across reload", async ({
     .click();
   await expect(tab(page, "FixtureStorage")).toBeVisible();
   await expect(tab(page, "Console / 0x1234")).toBeVisible();
-  expect(calls).not.toContain("rn.inject");
-  const input = page.getByPlaceholder("JavaScript expression");
-  await input.fill("1 + 1");
+  await expect.poll(() => requests.filter((request) => request.key === "rn.inject" && request.args[2] === globalNames).length).toBe(1);
+  const input = page.getByRole("textbox", { name: "React Native REPL input", exact: true });
+  await edit(page, input, "1 + 1");
   await input.press("Enter");
-  await expect.poll(() => calls.filter((key) => key === "rn.inject").length)
+  await expect.poll(() => requests.filter((request) => request.key === "rn.inject" && request.args[2] !== globalNames).length)
     .toBe(1);
   await page.reload();
   await expect(tab(page, "FixtureStorage")).toBeVisible();
@@ -3154,6 +3157,83 @@ test("generated code reveals the scratch pad and focuses the inserted code", asy
   await expect(editor).toBeFocused();
 });
 
+for (const platform of ["fruity", "droid"]) {
+  test(`${platform} Monaco REPLs complete without evaluation and retain single-line history`, async ({ page }, info) => {
+    await page.route("**/api/d.ts/pack", (route) => route.fulfill({ json: {
+      "gum.d.ts": "declare namespace Process { function enumerateModules(): { name: string }[]; }",
+    } }));
+    if (platform === "droid") await page.goto(base.replace("fruity", "droid"));
+    await page.getByRole("banner").getByRole("button", { name: "Frida Console", exact: true }).click();
+    const input = page.getByRole("textbox", { name: "Frida REPL input", exact: true });
+    await edit(page, input, "Process.enumerateModu");
+    await input.press("Control+Space");
+    await expect(page.getByRole("option", { name: /^enumerateModules,/ })).toBeVisible();
+    await input.press("Tab");
+    await text(input, "Process.enumerateModules");
+    await edit(page, input, "JSON.str");
+    await input.press("Control+Space");
+    await expect(page.getByRole("option", { name: /^stringify,/ })).toBeVisible();
+    await input.press("Tab");
+    await text(input, "JSON.stringify");
+    expect(calls).not.toContain("script.complete");
+    expect(calls).not.toContain("script.evaluate");
+    await edit(page, input, "(1 +\n 2)");
+    await text(input, "(1 +  2)");
+    await input.press("Shift+Enter");
+    await text(input, "(1 +  2)");
+    expect(calls).not.toContain("script.evaluate");
+    await input.press("Enter");
+    await expect(page.getByRole("region", { name: /Evaluation/ }).last()).toContainText("3");
+    expect(requests.filter((request) => request.key === "script.evaluate")).toHaveLength(1);
+    expect(requests.filter((request) => request.key === "script.evaluate")[0].args[0]).toBe("(1 +  2)");
+    await edit(page, input, "40 + 2");
+    await input.press("ArrowUp");
+    await text(input, "(1 +  2)");
+    await input.press("ArrowDown");
+    await text(input, "40 + 2");
+    expect(await input.evaluate((element) => element.closest(".monaco-editor")!.getBoundingClientRect().height)).toBeLessThanOrEqual(32);
+    await page.screenshot({ path: info.outputPath("frida-repl.png") });
+    await input.press("ControlOrMeta+k");
+    await expect(page.getByRole("region", { name: /Evaluation/ })).toHaveCount(0);
+    expect(calls.filter((key) => key === "script.clearValues")).toHaveLength(1);
+    await text(input, "40 + 2");
+    await expect(input).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await tool(page, "React Native Runtime");
+    const panel = page.getByRole("complementary", { name: "React Native Runtime", exact: true });
+    await panel.getByRole("button", { name: "Console 0x1234", exact: true }).click();
+    const rn = page.getByRole("textbox", { name: "React Native REPL input", exact: true });
+    await edit(page, rn, "JSON.str");
+    await rn.press("Control+Space");
+    await expect(page.getByRole("option", { name: /^stringify,/ })).toBeVisible();
+    await rn.press("Tab");
+    await text(rn, "JSON.stringify");
+    await expect.poll(() => requests.filter((request) => request.key === "rn.inject" && request.args[2] === globalNames).length).toBe(1);
+    await edit(page, rn, "FixtureNative");
+    await rn.press("Control+Space");
+    await expect(page.getByRole("option", { name: /^FixtureNativeBridge,/ })).toBeVisible();
+    await rn.press("Tab");
+    await text(rn, "FixtureNativeBridge");
+    expect(requests.filter((request) => request.key === "rn.inject" && request.args[2] !== globalNames)).toHaveLength(0);
+    await edit(page, rn, "1 + 1");
+    await rn.press("Enter");
+    await expect.poll(() => requests.filter((request) => request.key === "rn.inject" && request.args[2] !== globalNames).length).toBe(1);
+    await edit(page, rn, "2 + 2");
+    await rn.press("ArrowUp");
+    await text(rn, "1 + 1");
+    await rn.press("ArrowDown");
+    await text(rn, "2 + 2");
+    await page.screenshot({ path: info.outputPath("react-native-repl.png") });
+    await rn.press("ControlOrMeta+k");
+    await expect(page.getByLabel("React Native console output", { exact: true })).toBeEmpty();
+    await text(rn, "2 + 2");
+    expect(requests.filter((request) => request.key === "rn.inject" && request.args[2] === globalNames)).toHaveLength(1);
+    await expect(rn).toBeFocused();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+}
+
 test("scratch pad runs the active script in the Frida console", async ({ page }) => {
   await page.route("**/api/d.ts/pack", (route) => route.fulfill({ json: { "gum.d.ts": "declare namespace Process {}" } }));
   await page.getByRole("tab", { name: "Scratch Pad", exact: true }).click();
@@ -3175,7 +3255,7 @@ test("scratch pad runs the active script in the Frida console", async ({ page })
   await expect(page.getByRole("option", { name: /^Process,/ }).first())
     .toBeVisible();
   await input.press("Tab");
-  await expect(input).toHaveValue("Process");
+  await text(input, "Process");
   await expect(input).toBeFocused();
   await edit(page, input, "globalThis");
   await input.press("Enter");
@@ -4898,7 +4978,7 @@ test(
       exact: true,
     });
     async function run(code: string) {
-      await input.fill(code);
+      await edit(page, input, code);
       await input.press("Enter");
       await expect(
         page.getByRole("button", { name: "Clear console", exact: true }),
@@ -4983,17 +5063,23 @@ test("JSContext console supports full strings, source, keyboard navigation and h
   await expect(
     page.getByRole("button", { name: "Disable Web Inspector", exact: true }),
   ).toBeVisible();
+  await expect.poll(() => requests.filter((request) => request.key === "jsc.globals" && request.args[0] === "0x111").length).toBe(1);
+  await edit(page, input, "FixtureContext");
+  await input.press("Control+Space");
+  await expect(page.getByRole("option", { name: /^FixtureContextOne,/ })).toBeVisible();
+  await input.press("Escape");
+  await edit(page, input, "");
   const source =
     '({ long: "α😀 long string ".repeat(500), nested: { value: 42 }, fn: function example() { return 1; } })';
   await input.pressSequentially("glob");
-  await expect(page.getByRole("option", { name: /^global,/ }).first())
+  await expect(page.getByRole("option", { name: /^globalThis,/ }).first())
     .toBeVisible();
   await input.press("Tab");
-  await expect(input).toHaveValue("global");
+  await text(input, "globalThis");
   await expect(input).toBeFocused();
   await input.press("ControlOrMeta+KeyA");
   await input.press("Backspace");
-  await input.fill(source);
+  await edit(page, input, source);
   await input.press("Enter");
   const root = page.getByRole("button", {
     name: "Inspect Result 1",
@@ -5044,10 +5130,10 @@ test("JSContext console supports full strings, source, keyboard navigation and h
     .toHaveCount(0);
   await input.focus();
   await input.press("ArrowUp");
-  await expect(input).toHaveValue(source);
+  await text(input, source);
   await input.press("ArrowDown");
-  await expect(input).toHaveValue("");
-  await input.fill("new Uint8Array([0, 1, 2, 65, 66]).buffer");
+  await text(input, "");
+  await edit(page, input, "new Uint8Array([0, 1, 2, 65, 66]).buffer");
   await input.press("Enter");
   const buffer = page.getByRole("button", {
     name: "Inspect Result 2",
@@ -5059,11 +5145,30 @@ test("JSContext console supports full strings, source, keyboard navigation and h
     .toContainText("00 01 02 41 42");
   await contexts.selectOption("0x222");
   await expect(root).toHaveCount(0);
-  await input.fill("typeof item");
+  await expect.poll(() => requests.filter((request) => request.key === "jsc.globals" && request.args[0] === "0x222").length).toBe(1);
+  await edit(page, input, "FixtureContext");
+  await input.press("Control+Space");
+  await expect(page.getByRole("option", { name: /^FixtureContextTwo,/ })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^FixtureContextOne,/ })).toHaveCount(0);
+  await input.press("Escape");
+  await edit(page, input, "typeof item");
   await input.press("Enter");
   await expect(
     page.getByRole("button", { name: "Inspect Result 1", exact: true }),
   ).toContainText('"undefined"');
+  await input.press("ControlOrMeta+k");
+  await expect(page.getByRole("region", { name: /Evaluation/ })).toHaveCount(0);
+  expect(requests.filter((request) => request.key === "jsc.clearValues").at(-1)?.args).toEqual(["0x222"]);
+  expect(calls).not.toContain("jsc.complete");
+  await expect(input).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await input.press("ArrowUp");
+  await text(input, "typeof item");
+  await contexts.selectOption("0x111");
+  await edit(page, input, "FixtureContext");
+  await input.press("Control+Space");
+  await expect(page.getByRole("option", { name: /^FixtureContextOne,/ })).toBeVisible();
+  expect(requests.filter((request) => request.key === "jsc.globals")).toHaveLength(2);
 });
 
 for (const platform of ["fruity", "droid"]) {

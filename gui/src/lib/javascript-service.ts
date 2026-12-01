@@ -51,10 +51,40 @@ export function javascript(config: JavaScriptConfig = {}) {
       return model;
     },
   };
+  const suggest = new adapters.SuggestAdapter(worker);
+  const globals = new Set((config.globals ?? []).filter((name) => /^[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u.test(name)));
+  const snapshots = new WeakSet<languages.CompletionItem>();
+  const completion: languages.CompletionItemProvider = {
+    triggerCharacters: suggest.triggerCharacters,
+    async provideCompletionItems(model, position, context, token) {
+      const version = model.getVersionId();
+      const result = await suggest.provideCompletionItems(model, position, context, token);
+      if (disposed || model.isDisposed() || token.isCancellationRequested || version !== model.getVersionId()) return { suggestions: [] };
+      const suggestions = result?.suggestions ?? [];
+      const word = model.getWordUntilPosition(position);
+      const before = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1).trimEnd();
+      if (!before.endsWith(".")) {
+        const labels = new Set(suggestions.map((item) => typeof item.label === "string" ? item.label : item.label.label));
+        for (const label of globals) {
+          if (labels.has(label) || !label.startsWith(word.word)) continue;
+          const item: languages.CompletionItem = {
+            label, insertText: label, kind: languages.CompletionItemKind.Variable, detail: "Global (initial snapshot)",
+            range: { startLineNumber: position.lineNumber, endLineNumber: position.lineNumber, startColumn: word.startColumn, endColumn: position.column },
+          };
+          snapshots.add(item);
+          suggestions.push(item);
+        }
+      }
+      return { ...result, suggestions };
+    },
+    resolveCompletionItem(item, token) {
+      return snapshots.has(item) ? item : suggest.resolveCompletionItem?.(item, token) ?? item;
+    },
+  };
   const disposables: IDisposable[] = [
     languages.setLanguageConfiguration(id, conf),
     languages.setMonarchTokensProvider(id, language),
-    languages.registerCompletionItemProvider(id, new adapters.SuggestAdapter(worker)),
+    languages.registerCompletionItemProvider(id, completion),
     languages.registerSignatureHelpProvider(id, new adapters.SignatureHelpAdapter(worker)),
     languages.registerHoverProvider(id, new adapters.QuickInfoAdapter(worker)),
     languages.registerDocumentHighlightProvider(id, new adapters.DocumentHighlightAdapter(worker)),

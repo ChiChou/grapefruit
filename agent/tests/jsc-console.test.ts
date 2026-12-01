@@ -90,3 +90,17 @@ test("ArrayBuffer values expose lazy byte pages", () => {
   assert.equal(second.items.length, 44);
   assert.equal(second.next, undefined);
 });
+
+test("global name snapshots include every name without reading global getters", () => {
+  const call = inspector();
+  const names = Array.from({ length: 250 }, (_, index) => `fixtureGlobal${index}`);
+  let reads = 0;
+  for (const name of names) Object.defineProperty(globalThis, name, { configurable: true, get() { reads++; return {}; } });
+  try {
+    const snapshot: string[] = JSON.parse(call("globals", ""));
+    for (const name of names) assert.ok(snapshot.includes(name));
+    assert.equal(reads, 0);
+  } finally {
+    for (const name of names) delete (globalThis as Record<string, unknown>)[name];
+  }
+});

@@ -9,6 +9,7 @@ import {
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { JSConsoleInput, JSSyntax } from "./JSConsoleInput";
 import JsonTreeView from "./JsonTreeView";
 
 export interface ConsoleReplHandle {
@@ -18,6 +19,7 @@ export interface ConsoleReplHandle {
 interface ConsoleReplProps {
   onEvaluate: (input: string) => Promise<unknown>;
   placeholder?: string;
+  globals?: string[];
 }
 
 interface ReplEntry {
@@ -31,13 +33,13 @@ interface ReplEntry {
 let nextId = 0;
 
 const ConsoleRepl = forwardRef<ConsoleReplHandle, ConsoleReplProps>(
-  function ConsoleRepl({ onEvaluate, placeholder = "Expression..." }, ref) {
+  function ConsoleRepl({ onEvaluate, globals, placeholder = "Expression..." }, ref) {
     const [entries, setEntries] = useState<ReplEntry[]>([]);
     const [input, setInput] = useState("");
     const [historyIndex, setHistoryIndex] = useState(-1);
     const historyRef = useRef<string[]>([]);
     const scrollRef = useRef<HTMLDivElement>(null);
-    const inputRef = useRef<HTMLInputElement>(null);
+    const draft = useRef("");
 
     useImperativeHandle(ref, () => ({
       clear() {
@@ -88,33 +90,13 @@ const ConsoleRepl = forwardRef<ConsoleReplHandle, ConsoleReplProps>(
       [onEvaluate],
     );
 
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        submit(input);
-        return;
-      }
-
+    const recall = (direction: -1 | 1, source: string) => {
       const history = historyRef.current;
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        if (history.length === 0) return;
-        const next =
-          historyIndex === -1 ? history.length - 1 : Math.max(0, historyIndex - 1);
-        setHistoryIndex(next);
-        setInput(history[next]);
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        if (historyIndex === -1) return;
-        const next = historyIndex + 1;
-        if (next >= history.length) {
-          setHistoryIndex(-1);
-          setInput("");
-        } else {
-          setHistoryIndex(next);
-          setInput(history[next]);
-        }
-      }
+      if (historyIndex === -1) draft.current = source;
+      const index = historyIndex === -1 ? history.length : historyIndex;
+      const next = Math.max(0, Math.min(history.length, index + direction));
+      setHistoryIndex(next === history.length ? -1 : next);
+      setInput(next === history.length ? draft.current : history[next]);
     };
 
     return (
@@ -126,21 +108,21 @@ const ConsoleRepl = forwardRef<ConsoleReplHandle, ConsoleReplProps>(
             size="icon"
             className="h-6 w-6"
             onClick={() => setEntries([])}
-            title="Clear console"
+            title="Clear console (⌘/Ctrl+K)"
           >
             <Trash2 className="h-3 w-3" />
           </Button>
         </div>
 
         {/* History */}
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-2">
+        <div ref={scrollRef} aria-label="React Native console output" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
           {entries.map((entry) => (
             <div key={entry.id} className="mb-2">
               <div className="font-mono text-[11px] text-muted-foreground">
                 <span className="text-blue-500 dark:text-blue-400 mr-1">
                   &gt;
                 </span>
-                {entry.input}
+                <JSSyntax code={entry.input} />
               </div>
               <div className="pl-4 mt-0.5">
                 {entry.status === "loading" && (
@@ -159,24 +141,7 @@ const ConsoleRepl = forwardRef<ConsoleReplHandle, ConsoleReplProps>(
           ))}
         </div>
 
-        {/* Input */}
-        <div className="flex items-center border-t px-3 py-1.5 gap-2">
-          <span className="font-mono text-[11px] text-blue-500 dark:text-blue-400 shrink-0">
-            &gt;
-          </span>
-          <input
-            ref={inputRef}
-            value={input}
-            onChange={(e) => {
-              setInput(e.target.value);
-              setHistoryIndex(-1);
-            }}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            className="flex-1 bg-transparent font-mono text-[11px] outline-none placeholder:text-muted-foreground"
-            autoFocus
-          />
-        </div>
+        <JSConsoleInput globals={globals} ariaLabel="React Native REPL input" autoFocus disabled={false} clear={() => setEntries([])} history={recall} placeholder={placeholder} run={(source) => void submit(source)} value={input} setValue={(value) => { setInput(value); setHistoryIndex(-1); }} />
       </div>
     );
   },

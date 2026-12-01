@@ -269,6 +269,9 @@ export function bytes(handle: string, id: string, start = 0): Bytes {
 export function getter(handle: string, id: string, key: string, symbol = false): { value: ConsoleValue } {
   return invoke(consoleFor(handle).helper, "getter", id, JSON.stringify({ key, symbol }));
 }
+export function globals(handle: string): string[] {
+  return invoke(consoleFor(handle).helper, "globals", "");
+}
 export function complete(handle: string, code: string): Completion {
   if (typeof code !== "string" || code.length > 100000) throw new Error("Expression exceeds 100,000 characters");
   return invoke(consoleFor(handle).helper, "complete", code);
