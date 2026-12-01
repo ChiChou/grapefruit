@@ -68,7 +68,7 @@ interface R2WasiConfig {
   pageSize?: number;
 }
 
-class R2Wasi {
+export class R2Wasi {
   #config: R2WasiConfig;
   #wasm!: WebAssembly.Instance;
   #memory!: WebAssembly.Memory;
@@ -268,7 +268,7 @@ class R2Wasi {
   ): Promise<FunctionBlock[] | null> {
     const pageSize = this.#config.pageSize ?? 4096;
     const maxRounds = opts.maxRounds ?? 10;
-    const mapAhead = opts.mapAhead ?? pageSize * 4;
+    const mapAhead = opts.mapAhead ?? 1;
     const addrHex = `0x${address.toString(16)}`;
 
     if (!(await this.mapMemory(address, mapAhead))) return null;
