@@ -4,7 +4,7 @@ import { client } from "./worker.ts";
 import { address } from "./model.ts";
 import type { Analysis, File, Item, Kind } from "./types.ts";
 import type { AnalysisData, HBCXrefs } from "./hermes";
-import { parseIc } from "../r2/hooks";
+import { parseIc } from "./classes";
 import * as flutter from "../flutter-aot";
 import * as decompiler from "../decompiler";
 import { parse, buildCfg } from "../hermes-asm";

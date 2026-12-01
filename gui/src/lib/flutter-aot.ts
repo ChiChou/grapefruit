@@ -1,4 +1,8 @@
-import * as r2 from "./r2/client";
+interface Runtime {
+  init(): Promise<void>;
+  loadFile(name: string, data: ArrayBuffer, options?: { analyze?: boolean }): Promise<void>;
+  cmd(command: string): Promise<string>;
+}
 
 export interface FlutterHeader {
   error?: string;
@@ -153,7 +157,7 @@ function suffix(opts: FlutterOptions) {
   return ` -l ${limit}`;
 }
 
-async function json<T>(action: string, fallback: T, opts: FlutterOptions, cmd: typeof r2.cmd) {
+async function json<T>(action: string, fallback: T, opts: FlutterOptions, cmd: Runtime["cmd"]) {
   const out = await cmd(`r2flutter -q -j${action}${suffix(opts)}`);
   return parse(out, fallback);
 }
@@ -161,8 +165,8 @@ async function json<T>(action: string, fallback: T, opts: FlutterOptions, cmd: t
 export async function analyze(
   name: string,
   data: ArrayBuffer,
-  opts: FlutterOptions = {},
-  runtime: Pick<typeof r2, "init" | "loadFile" | "cmd"> = r2,
+  opts: FlutterOptions,
+  runtime: Runtime,
 ): Promise<FlutterAnalysis> {
   await runtime.init();
   await runtime.loadFile(name, data.slice(0), { analyze: false });
@@ -176,10 +180,4 @@ export async function analyze(
   const sbom = await json<FlutterSbom>("S", { format: "", complete: false }, opts, runtime.cmd);
 
   return { header, functions, classes, strings, xrefs, sbom };
-}
-
-export async function disassemble(addr: number, count = 48) {
-  if (!Number.isSafeInteger(addr) || addr < 0) throw new Error("Invalid address");
-  const lines = Math.max(1, Math.min(500, Math.trunc(count)));
-  return r2.cmd(`pd ${lines} @ 0x${addr.toString(16)}`);
 }

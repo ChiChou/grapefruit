@@ -19,9 +19,7 @@ interface R2Exports {
   free: (ptr: number) => void;
   r_core_new: () => number;
   r_core_cmd_str: (core: number, cmd: number) => number;
-  r_core_file_open: (core: number, uri: number, mode: number, addr: bigint) => number;
   r_core_task_sync_begin: (core: number) => void;
-  r_core_free: (core: number) => void;
 }
 
 let wasi: WASI;
@@ -56,47 +54,18 @@ function rawCmd(command: string): string {
   return result;
 }
 
-function postStatus(status: string, progress?: number) {
-  self.postMessage({ id: -1, ok: true, result: { status, progress } });
-}
-
 async function loadWasm(): Promise<ArrayBuffer> {
-  // Check IndexedDB cache
   const cached = await cache.get(R2_VERSION);
-  if (cached) {
-    postStatus("cached");
-    return cached;
-  }
-
-  // Download with progress
-  postStatus("downloading");
-  const res = await fetch("/radare2.wasm");
-  const total = Number(res.headers.get("content-length") || 0);
-  let received = 0;
-  const chunks: Uint8Array[] = [];
-  const reader = res.body!.getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    received += value.byteLength;
-    if (total > 0) postStatus("downloading", Math.round((received / total) * 100));
-  }
-
-  const data = new Uint8Array(received);
-  let offset = 0;
-  for (const chunk of chunks) {
-    data.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  // Cache in IndexedDB
-  await cache.put(R2_VERSION, data.buffer as ArrayBuffer);
-  return data.buffer as ArrayBuffer;
+  if (cached) return cached;
+  const response = await fetch("/radare2.wasm");
+  if (!response.ok) throw new Error(`Could not load radare2 (${response.status})`);
+  const data = await response.arrayBuffer();
+  await cache.put(R2_VERSION, data);
+  return data;
 }
 
 type Request =
-  | { id: number; type: "init"; arch?: string; bits?: number; os?: string }
+  | { id: number; type: "init" }
   | {
       id: number;
       type: "loadFile";
@@ -104,9 +73,7 @@ type Request =
       data: ArrayBuffer;
       analyze?: boolean;
     }
-  | { id: number; type: "cmd"; command: string }
-  | { id: number; type: "writeMemory"; address: string; data: ArrayBuffer }
-  | { id: number; type: "close" };
+  | { id: number; type: "cmd"; command: string };
 
 self.onmessage = async (e: MessageEvent<Request>) => {
   const msg = e.data;
@@ -128,7 +95,6 @@ self.onmessage = async (e: MessageEvent<Request>) => {
 
         // Load WASM
         const wasmBytes = await loadWasm();
-        postStatus("compiling");
 
         const module = await WebAssembly.compile(wasmBytes);
 
@@ -147,20 +113,10 @@ self.onmessage = async (e: MessageEvent<Request>) => {
         corePtr = ex.r_core_new();
         if (!corePtr) throw new Error("r_core_new() failed");
 
-        // Configure architecture
-        if (msg.arch) rawCmd(`e asm.arch=${msg.arch}`);
-        if (msg.bits) rawCmd(`e asm.bits=${msg.bits}`);
-        if (msg.os) rawCmd(`e asm.os=${msg.os}`);
         rawCmd("e io.cache=1");
         rawCmd("e scr.color=0");
-
-        // Open virtual address space
-        const uriPtr = allocStr("malloc://268435456");
-        ex.r_core_file_open(corePtr, uriPtr, 7, 0n);
-        ex.free(uriPtr);
         ex.r_core_task_sync_begin(corePtr);
 
-        postStatus("ready");
         self.postMessage({ id: msg.id, ok: true });
         break;
       }
@@ -187,40 +143,6 @@ self.onmessage = async (e: MessageEvent<Request>) => {
         if (!ex || !corePtr) throw new Error("Not initialized");
         const result = rawCmd(msg.command);
         self.postMessage({ id: msg.id, ok: true, result });
-        break;
-      }
-
-      case "writeMemory": {
-        if (!ex || !corePtr) throw new Error("Not initialized");
-        const bytes = new Uint8Array(msg.data);
-        const addr = BigInt(msg.address);
-
-        // Ensure mapping exists
-        const addrHex = `0x${addr.toString(16)}`;
-        const size = bytes.length;
-        rawCmd(`o+ malloc://${size} ${addrHex} rwx`);
-
-        // Write in 4KB chunks
-        const hex = Array.from(bytes)
-          .map((b) => b.toString(16).padStart(2, "0"))
-          .join("");
-        const chunkSize = 4096;
-        for (let off = 0; off < bytes.length; off += chunkSize) {
-          const slice = hex.slice(off * 2, (off + chunkSize) * 2);
-          const a = addr + BigInt(off);
-          rawCmd(`wx ${slice} @ 0x${a.toString(16)}`);
-        }
-
-        self.postMessage({ id: msg.id, ok: true });
-        break;
-      }
-
-      case "close": {
-        if (corePtr && ex) {
-          ex.r_core_free(corePtr);
-          corePtr = 0;
-        }
-        self.postMessage({ id: msg.id, ok: true });
         break;
       }
 

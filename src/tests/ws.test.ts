@@ -48,6 +48,15 @@ function rpc<T>(socket: Socket, ns: string, method: string, args: unknown[] = []
 }
 
 describe("socket.io", () => {
+  it("rejects the removed live radare2 namespace", { timeout: 10_000 }, async (t) => {
+    const socket = ioc(`${await server(t)}/r2`, { reconnection: false });
+    try {
+      await assert.rejects(event(socket, "connect"), /Invalid namespace/);
+    } finally {
+      socket.disconnect();
+    }
+  });
+
   it("notifies clients on device changes", { timeout: 10_000 }, async (t) => {
     const origin = await server(t);
     const socket = ioc(`${origin}/devices`);

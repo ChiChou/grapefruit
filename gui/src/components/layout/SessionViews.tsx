@@ -58,8 +58,6 @@ import { TimelineTab } from "../tabs/TimelineTab";
 import { MemoryRegionsTab } from "../tabs/MemoryRegionsTab";
 import { MemoryMapsTab } from "../tabs/MemoryMapsTab";
 import { BinariesTab } from "../tabs/BinariesTab";
-import { R2SearchTab } from "../tabs/R2SearchTab";
-import { TypeEditorTab } from "../tabs/TypeEditorTab";
 import { BookmarksTab } from "../tabs/BookmarksTab";
 import { R2GraphTab } from "../tabs/R2GraphTab";
 import { R2HexTab } from "../tabs/R2HexTab";
@@ -137,8 +135,6 @@ export const views = {
     memoryMaps: MemoryMapsTab,
     memoryRegions: MemoryRegionsTab,
     binaries: BinariesTab,
-    r2Search: R2SearchTab,
-    typeEditor: TypeEditorTab,
     xrefGraph: DisassemblyTab,
     bookmarks: BookmarksTab,
     r2Graph: R2GraphTab,

@@ -12,6 +12,7 @@ describe("API tests", () => {
       assert.strictEqual(response.status, 404);
     }
     assert.strictEqual((await production.request("/api/assessment")).status, 404);
+    assert.strictEqual((await production.request("/api/r2/sessions")).status, 404);
   });
 
   it("should start http server", async () => {

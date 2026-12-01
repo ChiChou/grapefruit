@@ -67,7 +67,7 @@ function WorkspaceContent() {
   }, [sidebarVisible, tool]);
   const open = useCallback((input: AddPanelOptions) => {
     const launch = (input: AddPanelOptions) => {
-    if (input.component === "traceSummary") return;
+    if (["traceSummary", "r2Search", "typeEditor"].includes(input.component)) return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
     if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
@@ -96,7 +96,7 @@ function WorkspaceContent() {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { api.clear(); }
-    for (const panel of [...api.panels]) if (["assessment", "traceSummary", "xrefGraph"].includes(panel.api.component)) panel.api.close();
+    for (const panel of [...api.panels]) if (["assessment", "traceSummary", "xrefGraph", "r2Search", "typeEditor"].includes(panel.api.component)) panel.api.close();
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);

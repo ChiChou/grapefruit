@@ -49,8 +49,11 @@ npm run build
 
 Live disassembly and control-flow graphs use the Rust engine in
 `externals/disasm`, compiled to WASI and run in a browser worker. The decoder
-is pinned to Exarmo; Intel live targets are unsupported. The remaining r2
-features still require the existing r2 runtime.
+is pinned to Exarmo; Intel live disassembly is unsupported. Live hex, loaded
+modules, memory maps, and binary overview use the agent APIs.
+Overview hashes and entropy cover the explicitly labeled memory sample, not the
+entire on-disk binary. The live radare2 backend and its Search/Type Editor tools have been removed.
+Uploaded-file analysis still uses the browser radare2 worker.
 
 ```sh
 npm run build:disasm

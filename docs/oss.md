@@ -25,7 +25,7 @@ Firebase and Firestore hooking implementation is derived from this blog post.
 ## General
 
 * **[radare2](https://github.com/radareorg/radare2)** (LGPLv3 License)
-The WASM build of radare2 powers file analysis and the remaining specialized binary tooling (`gui/src/lib/r2/`).
+The WASM build of radare2 powers uploaded-file analysis (`gui/src/lib/r2/`).
 * **[Exarmo](https://github.com/Vector35/exarmo)** (Apache-2.0 License)
 ARM64 decoding for the Rust live disassembler, control-flow graph, and register-traced xrefs.
 * **[object](https://github.com/gimli-rs/object)** (MIT or Apache-2.0 License)

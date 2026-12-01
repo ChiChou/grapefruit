@@ -13,8 +13,6 @@ import {
   BarChart3,
   Map,
   Library,
-  Search,
-  Braces,
   Bookmark,
   LayoutGrid,
   Binary,
@@ -36,12 +34,10 @@ import { useDock } from "@/context/DockContext";
 import { getRouteFeatures, getPanelFeatures } from "@/lib/features";
 import { useTheme } from "@/components/providers/ThemeProvider";
 
-const R2_COMMANDS = [
+const BINARY_COMMANDS = [
   { id: "binaryOverview", component: "binaryOverview", titleKey: "r2_dashboard", icon: BarChart3 },
   { id: "memoryMaps", component: "memoryMaps", titleKey: "r2_memory_maps", icon: Map },
   { id: "binaries", component: "binaries", titleKey: "r2_binaries", icon: Library },
-  { id: "r2Search", component: "r2Search", titleKey: "r2_search", icon: Search },
-  { id: "typeEditor", component: "typeEditor", titleKey: "r2_type_editor", icon: Braces },
   { id: "bookmarks", component: "bookmarks", titleKey: "r2_bookmarks", icon: Bookmark },
   { id: "r2SplitView", component: "r2Disasm", titleKey: "r2_disasm_split", icon: Cpu },
   { id: "r2SplitGraph", component: "r2Graph", titleKey: "r2_graph_split", icon: LayoutGrid },
@@ -127,7 +123,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
           <CommandSeparator />
           <CommandGroup heading={t("r2_decompiler")}>
-            {R2_COMMANDS.map((item) => {
+            {BINARY_COMMANDS.map((item) => {
               const Icon = item.icon;
               const label = t(item.titleKey);
               return (

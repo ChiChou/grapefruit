@@ -85,3 +85,13 @@ it("opens existing comments for replacement, including inline and consecutive li
   assert.equal(render(code, [{ ...inline, text: "" }]).text.split("\n")[0], '  call("https://example");');
   assert.equal(existing('  call("// string"); /* // block */', 1).replace, false);
 });
+
+it("computes sampled entropy and identifies headers without radare2", async () => {
+  const { entropy, format } = await import("../src/lib/disasm/overview.ts");
+  assert.deepEqual(entropy(new Uint8Array()), []);
+  assert.deepEqual(entropy(new Uint8Array(64), 1), [0]);
+  assert.deepEqual(entropy(Uint8Array.from({ length: 256 }, (_, i) => i), 1), [8]);
+  assert.equal(format(Uint8Array.of(0x7f, 0x45, 0x4c, 0x46).buffer), "ELF");
+  assert.equal(format(Uint8Array.of(0xcf, 0xfa, 0xed, 0xfe).buffer), "Mach-O");
+  assert.equal(format(Uint8Array.of(0x4d, 0x5a, 0, 0).buffer), "PE");
+});
