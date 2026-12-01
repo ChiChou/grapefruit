@@ -9,6 +9,8 @@ export interface CFGNode {
   label: string;
   lines: string[];
   observed?: boolean;
+  links?: (string | undefined)[];
+  addresses?: (string | undefined)[];
 }
 
 export interface CFGEdge {
@@ -21,6 +23,9 @@ interface CFGViewProps {
   nodes: CFGNode[];
   edges: CFGEdge[];
   fnName?: string;
+  onAddress?: (address: string) => void;
+  selected?: string;
+  onSelect?: (address: string) => void;
 }
 
 const CHAR_W = 7.2;
@@ -103,9 +108,10 @@ function downloadSvg(svgEl: SVGSVGElement, name: string) {
   URL.revokeObjectURL(url);
 }
 
-export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewProps) {
+export const CFGView = memo(function CFGView({ nodes, edges, fnName, onAddress, selected, onSelect }: CFGViewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  useEffect(() => { if (onSelect) containerRef.current?.focus(); }, [onSelect]);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -288,7 +294,7 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
             );
           })}
           {layout.nodes.map((node) => (
-            <g key={node.id} data-observed={node.observed || undefined} transform={`translate(${node.x}, ${node.y})`}>
+            <g key={node.id} data-block={node.id} data-observed={node.observed || undefined} transform={`translate(${node.x}, ${node.y})`}>
               <rect
                 width={node.w}
                 height={node.h}
@@ -311,6 +317,14 @@ export const CFGView = memo(function CFGView({ nodes, edges, fnName }: CFGViewPr
               {node.lines.map((line, i) => (
                 <text
                   key={i}
+                  data-instruction={node.addresses?.[i]}
+                  fontWeight={selected === node.addresses?.[i] ? 700 : undefined}
+                  role={onAddress && node.links?.[i] ? "link" : undefined}
+                  tabIndex={onAddress && node.links?.[i] ? 0 : undefined}
+                  className={onAddress && node.links?.[i] ? "cursor-pointer hover:underline" : undefined}
+                  onMouseDown={(event) => { if (node.links?.[i] || onSelect) { event.stopPropagation(); event.preventDefault(); } }}
+                  onClick={() => { const instruction = node.addresses?.[i]; if (instruction) onSelect?.(instruction); const address = node.links?.[i]; if (address) onAddress?.(address); containerRef.current?.focus(); }}
+                  onKeyDown={(event) => { const address = node.links?.[i]; if (address && event.key === "Enter") onAddress?.(address); }}
                   x={PAD_X}
                   y={LABEL_H + PAD_Y + (i + 1) * LINE_H - 3}
                   fill="var(--r2-cfg-text)"

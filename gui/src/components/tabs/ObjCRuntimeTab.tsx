@@ -52,8 +52,6 @@ export function ObjCRuntimeTab({ params }: ViewProps<Params>) {
   const keys = useList(scroll, { count: items.length, scroll: (index) => virtual.scrollToIndex(index) });
   const pending = modules.pending || (!modules.error && (classes.isPending || protocols.isPending));
   const error = modules.error ?? classes.error ?? protocols.error;
-  const total = (classes.data?.length ?? 0) + (protocols.data?.length ?? 0);
-  const visible = items.filter((item) => item.type !== "header").length;
   const open = (item: Item) => item.type === "class"
     ? openFilePanel({ id: `class_${item.value.name}`, component: "classDetail", title: item.value.displayName, params: { className: item.value.name } })
     : openFilePanel({ id: `protocol_${item.value.name}`, component: "protocolDetail", title: item.value.displayName, params: { name: item.value.name } });
@@ -74,7 +72,6 @@ export function ObjCRuntimeTab({ params }: ViewProps<Params>) {
           </button>;
         })}</div>}
     </div>
-    {!pending && !error && <div className="h-8 shrink-0 border-t px-3 leading-8 text-[11px] tabular-nums text-muted-foreground">{visible.toLocaleString()} of {total.toLocaleString()} runtime types<button type="button" className="float-right hover:text-foreground" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class tree", params: {} })}>Class tree</button></div>}
     </ReflectionResults>
   </div>;
 }

@@ -364,3 +364,18 @@ export function links(path: string): LinkCapture {
   result.capturedAt = Date.now();
   return result;
 }
+
+
+export function functions(path: string) {
+  const mod = getModule(path);
+  return mod.enumerateSymbols().filter((symbol) => symbol.type === "function" && !symbol.address.isNull()).map((symbol) => ({
+    address: symbol.address.strip().toString(), size: symbol.size ?? 0, name: symbol.name === "<redacted>" ? "" : symbol.name,
+  }));
+}
+
+export function index(path: string) {
+  const mod = getModule(path);
+  return mod.enumerateSymbols().filter((symbol) => symbol.name !== "<redacted>" && !symbol.address.isNull()).map((symbol) => ({
+    address: symbol.address.strip().toString(), size: symbol.size ?? 0, name: symbol.name, kind: symbol.type,
+  }));
+}

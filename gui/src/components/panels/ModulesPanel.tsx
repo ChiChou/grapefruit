@@ -1,3 +1,4 @@
+import { panel as nativePanel } from "@/lib/disasm/panels";
 import { LoadingRows } from "@/components/shared/Loading";
 import { PanelActions } from "@/components/shared/PanelActions";
 import { useMemo, useRef, useState } from "react";
@@ -19,13 +20,13 @@ const views = [
   ["moduleGraph", "Dependencies"],
   ["binaryLayout", "Binary layout"],
   ["moduleImports", "imports"], ["moduleExported", "exports"],
-  ["moduleSymbols", "symbols"], ["moduleSections", "sections"], ["moduleRuntime", "Runtime types"],
+  ["moduleSymbols", "symbols"], ["moduleRuntime", "Runtime types"],
 ] as const;
 
 function ModuleActions({ mod }: { mod: ModuleInfo }) {
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
-  const { platform, device, pid } = useSession();
+  const { platform, device, pid, fruity, droid } = useSession();
   const { open, busy } = useFileOpen();
   const [dumping, setDumping] = useState(false);
   async function dump() {
@@ -42,6 +43,14 @@ function ModuleActions({ mod }: { mod: ModuleInfo }) {
   return <>
     <DropdownMenuGroup>
       <DropdownMenuLabel>{t("views")}</DropdownMenuLabel>
+      {(["linear", "hex", "sections"] as const).map((view) => <DropdownMenuItem key={view} onClick={() => {
+        const rpc = platform === Platform.Droid ? droid : fruity;
+        if (view === "linear" && rpc) void rpc.symbol.sections(mod.path).then((sections) => {
+          const first = sections.find((s) => s.name === "__text" || s.name === ".text");
+          openFilePanel(nativePanel(mod, view, first?.addr ?? mod.base));
+        }).catch((error) => toast.error(String(error)));
+        else openFilePanel(nativePanel(mod, view, mod.base));
+      }}>{view === "linear" ? "Linear View" : view === "hex" ? "Hex View" : "Sections"}</DropdownMenuItem>)}
       {views.filter(([view]) => platform !== Platform.Droid || view !== "moduleRuntime").map(([view, label]) => <DropdownMenuItem key={view} onClick={() => openFilePanel({ id: `${view}:${mod.path}`, component: view, title: `${mod.name}: ${t(label)}`, params: { path: mod.path } })}>{t(label)}</DropdownMenuItem>)}
     </DropdownMenuGroup>
     <DropdownMenuSeparator />

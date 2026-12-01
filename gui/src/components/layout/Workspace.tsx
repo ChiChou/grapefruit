@@ -1,3 +1,4 @@
+import { panel as nativePanel, type View as NativeView } from "@/lib/disasm/panels";
 import { TransferProvider } from "@/context/TransferContext";
 import { URLProvider } from "@/context/URLContext";
 import { useRepl } from "@/context/useRepl";
@@ -30,7 +31,7 @@ function WorkspaceContent() {
   const { focusRequest, runRequest } = useRepl();
   const lastFocus = useRef(focusRequest);
   const lastRun = useRef(runRequest?.id);
-  const { bundle, device, mode, pid, platform } = useSession();
+  const { bundle, device, mode, pid, platform, fruity, droid } = useSession();
   const { target, "*": route = "" } = useParams();
   const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target!)}`;
   const { search } = useLocation();
@@ -65,6 +66,7 @@ function WorkspaceContent() {
     else { setTool(name); setSidebarVisible(true); }
   }, [sidebarVisible, tool]);
   const open = useCallback((input: AddPanelOptions) => {
+    const launch = (input: AddPanelOptions) => {
     if (input.component === "traceSummary") return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
@@ -75,13 +77,26 @@ function WorkspaceContent() {
       if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
       else dock.addPanel(options);
     } else pending.current.push(options);
-  }, [dock, selectTool]);
+    };
+    if (input.component === "disassembly" && typeof input.params?.address === "string") {
+      const rpc = platform === "droid" ? droid : fruity;
+      if (rpc) {
+        const process = lastPid.current;
+        void rpc.memory.addressInfo(input.params.address).then((info) => {
+          if (lastPid.current !== process) return;
+          launch(info.module ? { ...input, ...nativePanel(info.module, (input.params?.view ?? "linear") as NativeView, input.params!.address, input.params?.name), params: { ...input.params, ...nativePanel(info.module, (input.params?.view ?? "linear") as NativeView, input.params!.address, input.params?.name).params } } : input);
+        }).catch(() => { if (lastPid.current === process) launch(input); });
+        return;
+      }
+    }
+    launch(input);
+  }, [dock, selectTool, platform, fruity, droid]);
   const onReady = useCallback(({ api }: DockviewReadyEvent) => {
     try {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { api.clear(); }
-    for (const panel of [...api.panels]) if (["assessment", "traceSummary"].includes(panel.api.component)) panel.api.close();
+    for (const panel of [...api.panels]) if (["assessment", "traceSummary", "xrefGraph"].includes(panel.api.component)) panel.api.close();
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);

@@ -143,3 +143,26 @@ export function codeInfo(address: string) {
   const all = mod?.enumerateSections().filter((s) => s.address.compare(range.base.add(range.size)) < 0 && s.address.add(s.size).compare(range.base) > 0) ?? [];
   return { capturedAt: Date.now(), base: range.base.toString(), size: range.size, protection: range.protection, module: mod ? { name: mod.name, path: mod.path, base: mod.base.toString() } : null, sections: all.slice(0, 1024).map((s) => ({ name: s.name, address: s.address.toString(), size: s.size })), partial: all.length > 1024 };
 }
+
+export function references(items: { address: string; size?: number; data?: boolean }[]) {
+  if (items.length > 256) throw new Error("Resolve at most 256 references at a time");
+  return items.map(({ address, size, data }) => {
+    const p = ptr(address);
+    const range = Process.findRangeByAddress(p);
+    let name: string | null = null;
+    let value: string | undefined;
+    try { name = DebugSymbol.fromAddress(p).name; } catch { /* Unnamed address. */ }
+    if ((size === 4 || size === 8) && range?.protection.includes("r") && !range.protection.includes("w") && p.add(size).compare(range.base.add(range.size)) <= 0) {
+      try { value = size === 8 ? `0x${p.readU64().toString(16)}` : `0x${p.readU32().toString(16)}`; } catch { /* Mapping changed. */ }
+    }
+    let text: string | undefined;
+    if (data && range?.protection.includes("r")) {
+      try {
+        const bytes = new Uint8Array(p.readByteArray(Math.min(96, Number(range.base.add(range.size).sub(p).toString())))!);
+        const end = bytes.indexOf(0);
+        if (end >= 3 && bytes.subarray(0, end).every((b) => b >= 32 && b <= 126)) text = String.fromCharCode(...bytes.subarray(0, end));
+      } catch { /* Mapping changed. */ }
+    }
+    return { address, name, value, text };
+  });
+}

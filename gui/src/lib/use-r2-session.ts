@@ -29,9 +29,6 @@ function socketCmd(
 
 interface R2SessionHandle {
   cmd: (command: string, options?: CmdOptions) => Promise<string>;
-  analyze: (address: string) => Promise<any>;
-  disassemble: (address: string, options?: CmdOptions) => Promise<string | null>;
-  graph: (address: string) => Promise<any>;
   isReady: boolean;
   error: string | null;
 }
@@ -88,29 +85,5 @@ export function useR2Session(): R2SessionHandle {
     [],
   );
 
-  const analyze = useCallback(
-    async (address: string) => {
-      const raw = await cmd(`s ${address}; af; afbj`);
-      return JSON.parse(raw);
-    },
-    [cmd],
-  );
-
-  const disassemble = useCallback(
-    async (address: string, options?: CmdOptions): Promise<string | null> => {
-      if (!socketRef.current) throw new Error("R2 session not ready");
-      return socketCmd(socketRef.current, "disassemble", address, options?.output ?? null);
-    },
-    [],
-  );
-
-  const graph = useCallback(
-    async (address: string) => {
-      if (!socketRef.current) throw new Error("R2 session not ready");
-      return socketCmd(socketRef.current, "graph", address) ?? null;
-    },
-    [],
-  );
-
-  return { cmd, analyze, disassemble, graph, isReady, error };
+  return { cmd, isReady, error };
 }

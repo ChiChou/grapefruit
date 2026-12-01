@@ -1,5 +1,5 @@
 export * from "./client";
-export { useR2File, useR2Live } from "./hooks";
+export { useR2File } from "./hooks";
 export type {
   DexClass,
   DexMethod,

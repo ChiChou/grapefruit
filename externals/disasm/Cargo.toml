@@ -1,0 +1,11 @@
+[package]
+name = "igf-disasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+exarmo-aarch64 = { git = "https://github.com/Vector35/exarmo", rev = "c76dafa0cc3ef7043870f5a16cf037f8982f5796" }
+object = { version = "0.39.1", default-features = false, features = ["read", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

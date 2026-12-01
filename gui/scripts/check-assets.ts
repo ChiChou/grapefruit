@@ -3,6 +3,8 @@ import { resolve } from "node:path";
 
 const root = process.argv[2] ? resolve(process.argv[2]) : resolve(import.meta.dirname, "..", "public");
 for (const file of [
+  "disasm/disasm.wasm",
+  "disasm/LICENSE-exarmo",
   "kuna/kuna.wasm",
   "kuna/specs.json",
   "kuna/LICENSE",

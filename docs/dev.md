@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node.js >= 22.18.0 with npm
-- Rust stable (1.90 or later), managed by rustup, with `rustup target add wasm32-wasip1 --toolchain stable`
+- Rust stable (1.91.1 or later), managed by rustup, with `rustup target add wasm32-wasip1 --toolchain stable`
 - A Unix shell, `make`, `patch`, and `zip` for building the radare2 WASM runtime from source
 - A device running [frida-server](https://frida.re/docs/installation/) connected via USB or network
 - iOS or Android target device/emulator
@@ -45,6 +45,52 @@ npm run setup
 npm run build
 ```
 
+## Live ARM64 analysis
+
+Live disassembly and control-flow graphs use the Rust engine in
+`externals/disasm`, compiled to WASI and run in a browser worker. The decoder
+is pinned to Exarmo; Intel live targets are unsupported. The remaining r2
+features still require the existing r2 runtime.
+
+```sh
+npm run build:disasm
+cargo test --manifest-path externals/disasm/Cargo.toml --locked
+node --test gui/tests/disasm.test.ts
+cd gui && npm exec playwright -- test disasm.spec.ts
+```
+
+Setup builds the engine automatically. Its assets and Exarmo license are copied
+from `gui/public/disasm` into distributions. The in-memory parsers accept ARM64
+Mach-O, ELF, and PE files, plus loaded image headers that do not contain on-disk
+symbol or section tables.
+
+The linear view lazily reads 4 KiB pages within the selected segment, retains a bounded
+instruction window, and scrolls in whole instruction lines. A right-hand minimap
+navigates the segment. Register tracing resolves separated address-building
+instructions and follows readable, read-only pointer slots. Inline references show
+symbols and strings; code links navigate disassembly and data links open Hex View.
+Live processes do not build a whole-image incoming-reference index.
+
+Each binary has independent Linear View, Hex View, and Sections tabs. Space opens
+the selected instruction's function graph; D opens its decompiler. Function tabs
+have back/forward history and clickable callees. Space in the graph returns to
+the selected instruction in Linear View. Graphs include every block inside a
+known function boundary, including those behind unresolved indirect branches.
+Press / in the live decompiler to add or edit a line comment. Comments persist
+locally per module and function; saving an empty comment removes it. Comments
+are only restored when the original source line still matches.
+Function boundaries use Mach-O
+function starts or runtime function symbols. The cached module symbol index also
+replaces synthetic names in decompiler output. Address annotations remain stored
+independently, without an annotation form in the live view.
+
+Analysis caches are keyed by engine version, snapshot bytes, and load address.
+Names and comments are separate IndexedDB records keyed by module identity and
+relative address, so refreshing analysis preserves user edits and module
+annotations survive ASLR. Mach-O uses its UUID when present; other images use
+a header fingerprint. Anonymous memory annotations are session-scoped. Browser
+storage is local to the current origin and profile; clearing site data removes it.
+
 ## Available Scripts
 
 ### Root
@@ -60,6 +106,7 @@ npm run build
 | `npm run test:unity`         | Download, sign, and smoke-test Decantra in iOS Simulator |
 | `npm run test:coverage`      | Run tests with LCOV coverage output           |
 | `npm run test:coverage:text` | Run tests with text coverage summary          |
+| `npm run build:disasm`      | Build the Rust ARM64 WASI analysis engine     |
 | `npm run build:r2-wasm`      | Build pinned radare2 WASM with r2hermes and r2flutter |
 | `npm run check:r2-wasm`      | Smoke-test the embedded radare2 plugins      |
 | `npm run build:cli`          | Build a single executable for the current platform |
