@@ -64,11 +64,9 @@ test("opens ARM64 native files with LIEF metadata and Rust code views", async ({
   await page.keyboard.press("d");
   await expect(page.locator("pre:visible")).toContainText(/return (42|0x2a);/);
   await page.keyboard.press("Space");
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Open decompiler view", exact: true }).click();
   await expect(page.locator("pre:visible")).toContainText(/return (42|0x2a);/);
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
   await expect(page.locator("svg").filter({ hasText: "ret" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Browse segments", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Browse relocations", exact: true })).toHaveCount(0);

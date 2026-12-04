@@ -12,8 +12,7 @@ test("Flutter libraries and methods open shared ARM64 code views without radare2
   await expect(page.getByRole("region", { name: "Object metadata", exact: true })).toContainText("dart_core");
   await page.getByRole("button", { name: "Object.noSuchMethod", exact: true }).click();
   await expect(page.locator('[data-address="0x66768"]')).toContainText("stp");
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
   await page.getByRole("button", { name: "Browse object pool", exact: true }).click();
   await page.getByRole("button", { name: /^pp\+0x10 / }).click();

@@ -32,6 +32,15 @@ test("standalone rail keeps the memory map beside code and defaults to address-b
   await expect(page.getByRole("tabpanel", { name: "Overview", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
   await rail.getByRole("button", { name: "Memory map", exact: true }).click();
+  const back = page.locator("#binary-history").getByRole("button", { name: "Back", exact: true });
+  const fileTabs = page.getByRole("navigation", { name: "Binary workspaces" });
+  expect((await back.boundingBox())!.x).toBeLessThan((await fileTabs.boundingBox())!.x);
+  await expect(page.getByLabel("Binary status")).toContainText("Space Graph");
+  await page.getByRole("button", { name: "Document actions", exact: true }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Opcode bytes", exact: true })).toBeVisible();
+  await expect.poll(async () => (await menu.boundingBox())!.width).toBeGreaterThanOrEqual(200);
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.screenshot({ path: info.outputPath("standalone-desktop.png") });
   await page.setViewportSize({ width: 1024, height: 768 });

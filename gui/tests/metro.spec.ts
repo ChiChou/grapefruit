@@ -13,8 +13,7 @@ test("Metro modules link dependencies and exported functions to code views", asy
   await expect(page.getByRole("region", { name: "Module 1 metadata" })).toContainText("second");
   await page.getByRole("button", { name: "Module 0", exact: true }).click();
   await page.getByRole("button", { name: "Export: answer", exact: true }).click();
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Decompiled", exact: true }).click();
+  await page.getByRole("button", { name: "Open decompiler view", exact: true }).click();
   await expect(page.locator("pre:visible")).toContainText("return 42");
   expect(requests.some((url) => /radare2|\/r2\/worker|\/api\//.test(url))).toBe(false);
 });

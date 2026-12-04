@@ -91,3 +91,28 @@ export function largeElf(): ArrayBuffer {
   view.setUint32(bytes.length - 4, 0xd65f03c0, true);
   return bytes.buffer;
 }
+
+export function symbolElf(): ArrayBuffer {
+  const bytes = new Uint8Array(0x2500);
+  bytes.set(new Uint8Array(linkedElf()));
+  const view = new DataView(bytes.buffer);
+  const names = "\0.text\0.shstrtab\0.data\0.symtab\0.strtab\0";
+  bytes.set(new TextEncoder().encode(names), 0x2180);
+  view.setBigUint64(0x2080 + 32, BigInt(names.length), true);
+  view.setUint16(60, 6, true);
+  for (const [at, name, type, offset, size] of [[0x2100, ".symtab", 2, 0x2300, 96], [0x2140, ".strtab", 3, 0x2400, 31]] as const) {
+    view.setUint32(at, names.indexOf(name), true); view.setUint32(at + 4, type, true);
+    view.setBigUint64(at + 24, BigInt(offset), true); view.setBigUint64(at + 32, BigInt(size), true);
+    view.setBigUint64(at + 48, 1n, true);
+  }
+  view.setUint32(0x2100 + 40, 5, true); view.setUint32(0x2100 + 44, 1, true); view.setBigUint64(0x2100 + 56, 24n, true);
+  const strings = "\0code_target\0data_target\0imported\0";
+  bytes.set(new TextEncoder().encode(strings), 0x2400);
+  view.setBigUint64(0x2140 + 32, BigInt(strings.length), true);
+  for (const [i, name, address, section, type] of [[1, "code_target", 0x1008, 1, 0x12], [2, "data_target", 0x2000, 3, 0x11], [3, "imported", 0, 0, 0x12]] as const) {
+    const at = 0x2300 + i * 24;
+    view.setUint32(at, strings.indexOf(name), true); bytes[at + 4] = type;
+    view.setUint16(at + 6, section, true); view.setBigUint64(at + 8, BigInt(address), true);
+  }
+  return bytes.buffer;
+}

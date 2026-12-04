@@ -5,8 +5,8 @@ import { elf } from "../scripts/fixtures/native";
 const binary = Buffer.from(elf(183, Uint8Array.of(0x40, 0x05, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6), true));
 
 async function openView(page: Page, name: "Disassembly" | "Decompiled" | "Graph") {
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name, exact: true }).click();
+  if (name === "Disassembly") await page.getByRole("tab", { name, exact: true }).click();
+  else await page.getByRole("button", { name: name === "Decompiled" ? "Open decompiler view" : "Open graph view", exact: true }).click();
 }
 
 async function more(page: Page) {
@@ -38,19 +38,27 @@ test("keeps the application frame mounted across target selection and file analy
   await openView(page, "Graph");
   await expect(page.locator("svg").filter({ hasText: "ret" }).first()).toBeVisible();
   await openView(page, "Decompiled");
-  await page.getByRole("button", { name: "Toggle bookmark" }).click();
-  await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
+  await more(page);
+  await page.getByRole("menuitemcheckbox", { name: "Toggle bookmark" }).click();
+  await more(page);
+  await expect(page.getByRole("menuitemcheckbox", { name: "Toggle bookmark" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   const url = page.url();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
+  await more(page);
+  await expect(page.getByRole("menuitemcheckbox", { name: "Toggle bookmark" })).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
   await expect(page.locator("pre:visible")).toContainText(/return (42|0x2a);/);
   const second = await page.context().newPage();
   await second.goto(url);
-  await expect(second.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "true");
-  await second.getByRole("button", { name: "Toggle bookmark" }).click();
-  await expect(page.getByRole("button", { name: "Toggle bookmark" })).toHaveAttribute("aria-pressed", "false");
+  await more(second);
+  await expect(second.getByRole("menuitemcheckbox", { name: "Toggle bookmark" })).toHaveAttribute("aria-checked", "true");
+  await second.getByRole("menuitemcheckbox", { name: "Toggle bookmark" }).click();
+  await more(page);
+  await expect(page.getByRole("menuitemcheckbox", { name: "Toggle bookmark" })).toHaveAttribute("aria-checked", "false");
+  await page.keyboard.press("Escape");
   await second.close();
-  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
+  await page.getByRole("tab", { name: "Hex", exact: true }).click();
   await expect(page.getByRole("region", { name: "Hex viewer", exact: true })).toBeVisible();
 });
 
@@ -245,7 +253,7 @@ test("native files retain renaming, opcode bytes, minimap rail and dockable grap
   await page.getByRole("dialog").getByRole("textbox").fill("answer");
   await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Disassembly options", exact: true }).click();
+  await page.getByRole("button", { name: "Document actions", exact: true }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Opcode bytes", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-instruction-bytes]").first()).toBeVisible();
@@ -257,8 +265,7 @@ test("native files retain renaming, opcode bytes, minimap rail and dockable grap
   expect(rail).not.toBeNull();
   expect(rail!.height).toBeGreaterThan(rail!.width * 5);
   await page.getByRole("button", { name: /0x.* answer$/ }).click();
-  await page.getByRole("button", { name: "Open function view", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Graph", exact: true }).click();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "answer · Graph", exact: true })).toBeVisible();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();

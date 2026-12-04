@@ -75,7 +75,9 @@ export function Shell() {
               <FileCode className="h-3.5 w-3.5" />{t("file_workspaces")}
             </Link>
           </nav>
+          {pathname.startsWith("/files") && <div id="binary-history" className="flex shrink-0 items-center gap-0.5 empty:hidden" />}
           <BinaryWorkspaces visible={pathname.startsWith("/files")} />
+          {pathname.startsWith("/files") && <div id="binary-actions" className="flex shrink-0 items-center gap-1 empty:hidden" />}
           <div className="ml-auto flex shrink-0 items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>
         </header>
         <div className={`native-chrome flex h-9 shrink-0 items-center gap-3 border-b bg-sidebar/40 px-3 ${(pathname.startsWith("/files") || pathname === "/" || pathname.startsWith("/list/")) ? "hidden" : ""}`}>

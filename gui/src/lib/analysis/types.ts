@@ -55,6 +55,7 @@ export interface Location {
 }
 
 export interface State {
+  pane?: "catalog" | "map" | "overview" | null;
   offset?: number;
   bytes?: boolean;
   minimap?: boolean;

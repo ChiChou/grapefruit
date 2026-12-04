@@ -5,6 +5,7 @@ import type { Location } from "@/lib/analysis/types";
 
 interface Params { tab: Location }
 interface Context {
+  controls?: ReactNode;
   pinHex: boolean;
   close(tab: Location): void;
   render(tab: Location, toolbar: HTMLElement | null): ReactNode;
@@ -48,16 +49,18 @@ function Tab(props: IDockviewPanelHeaderProps<Params>) {
 }
 
 function Actions({ activePanel, group }: IDockviewHeaderActionsProps) {
-  const { bind } = useAnalysis();
+  const { bind, controls } = useAnalysis();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     bind(group.id, activePanel?.id, ref.current);
     return () => bind(group.id, undefined, null);
   }, [activePanel?.id, bind, group.id]);
-  return <div key={activePanel?.id} ref={ref} className="flex h-full items-center gap-1 px-1" />;
+  return <div className="flex h-full min-w-0 items-center">{group.api.isActive && controls}<div key={activePanel?.id} ref={ref} className="flex h-full items-center gap-1 px-1" /></div>;
 }
 
-export function AnalysisTabs({ pinHex = false, tabs, active, label, select, close, children }: {
+export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, label, select, close, children }: {
+  scope: string;
+  controls?: ReactNode;
   pinHex?: boolean;
   tabs: Location[];
   active: Location;
@@ -94,9 +97,25 @@ export function AnalysisTabs({ pinHex = false, tabs, active, label, select, clos
       return next;
     });
   }, []);
-  const context = useMemo<Context>(() => ({ pinHex, close, render: children, toolbars, visited, bind }), [pinHex, bind, children, close, toolbars, visited]);
+  const context = useMemo<Context>(() => ({ controls, pinHex, close, render: children, toolbars, visited, bind }), [controls, pinHex, bind, children, close, toolbars, visited]);
   const components = useMemo(() => ({ analysis: Panel }), []);
-  const ready = useCallback((event: DockviewReadyEvent) => setApi(event.api), []);
+  const ready = useCallback(({ api }: DockviewReadyEvent) => {
+    syncing.current = true;
+    try {
+      const saved = localStorage.getItem(`binary-dock-v1:${scope}`);
+      if (saved) api.fromJSON(JSON.parse(saved));
+    } catch { api.clear(); }
+    setVisited((previous) => new Set([...previous, ...api.panels.filter((panel) => panel.api.isVisible).map((panel) => panel.id)]));
+    setApi(api);
+  }, [scope]);
+
+  useEffect(() => {
+    if (!api) return;
+    const save = () => { try { localStorage.setItem(`binary-dock-v1:${scope}`, JSON.stringify(api.toJSON())); } catch { /* Layout persistence is optional. */ } };
+    const listener = api.onDidLayoutChange(save);
+    const active = api.onDidActivePanelChange(save);
+    return () => { listener.dispose(); active.dispose(); };
+  }, [api, scope]);
 
   useEffect(() => {
     if (!api) return;
