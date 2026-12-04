@@ -3,6 +3,13 @@ import { resolve } from "node:path";
 
 const root = process.argv[2] ? resolve(process.argv[2]) : resolve(import.meta.dirname, "..", "public");
 for (const file of [
+  "flutter/flutter.wasm",
+  "flutter/LICENSE",
+  "hermes/hermes.wasm",
+  "hermes/LICENSE",
+  "lief/lief.wasm",
+  "lief/LICENSE-LIEF",
+  "lief/NOTICE",
   "disasm/disasm.wasm",
   "disasm/LICENSE-exarmo",
   "kuna/kuna.wasm",

@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { execute } from "../src/lib/hermes/runtime.ts";
+import { hermes, metro } from "./fixtures/hermes.ts";
+
+const module = await WebAssembly.compile(await readFile(new URL("../public/hermes/hermes.wasm", import.meta.url)));
+const bytes = new Uint8Array(hermes());
+const metadata = await execute<{ functions: { name: string }[]; info: { version: number } }>(module, bytes, "inspect");
+assert.equal(metadata.info.version, 96);
+assert.equal(metadata.functions[0].name, "main");
+const assembly = await execute<string>(module, bytes, "disassemble", 0);
+assert.match(assembly, /Ret/);
+const code = await execute<string>(module, bytes, "decompile", 0);
+assert.match(code, /return 42/);
+console.log(assembly, code);
+await assert.rejects(execute(module, bytes, "decompile", 999), /outside the bundle/);
+await assert.rejects(execute(module, new Uint8Array([0, 1, 2]), "inspect"));
+console.log("Hermes WASI parsing, disassembly and decompilation passed");
+const modules = await execute<{ module_id: number; function_id: number; dependencies: number[]; exports: Record<string, number> }[]>(module, new Uint8Array(metro()), "modules");
+assert.equal(modules.length, 2);
+assert.equal(modules[0].function_id, 1);
+assert.deepEqual(modules[0].dependencies, [1]);
+assert.deepEqual(modules[0].exports, { answer: 3 });
+assert.deepEqual(await execute(module, bytes, "modules"), []);
+console.log("Metro factories, dependencies and function exports passed");

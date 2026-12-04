@@ -56,3 +56,38 @@ export function macho(code: Uint8Array): ArrayBuffer {
   bytes.set(code, 0x1000);
   return bytes.buffer;
 }
+
+export function linkedElf(): ArrayBuffer {
+  const bytes = new Uint8Array(0x2200);
+  bytes.set(new Uint8Array(elf(183, new Uint8Array([0x00, 0x80, 0x00, 0x10, 0x01, 0x00, 0x00, 0x14, 0xc0, 0x03, 0x5f, 0xd6]), true)));
+  const view = new DataView(bytes.buffer);
+  const names = "\0.text\0.shstrtab\0.data\0";
+  view.setUint16(60, 4, true);
+  view.setBigUint64(0x2080 + 24, 0x2180n, true);
+  view.setBigUint64(0x2080 + 32, BigInt(names.length), true);
+  bytes.fill(0, 0x20c0, 0x2100);
+  view.setUint32(0x20c0, names.indexOf(".data"), true);
+  view.setUint32(0x20c4, 1, true);
+  view.setBigUint64(0x20c8, 3n, true);
+  view.setBigUint64(0x20d0, 0x2000n, true);
+  view.setBigUint64(0x20d8, 0x1800n, true);
+  view.setBigUint64(0x20e0, 8n, true);
+  view.setBigUint64(0x20f0, 1n, true);
+  bytes.set(new TextEncoder().encode(names), 0x2180);
+  bytes.set(new TextEncoder().encode("context\0"), 0x1800);
+  return bytes.buffer;
+}
+
+export function largeElf(): ArrayBuffer {
+  const bytes = new Uint8Array(0xb000);
+  bytes.set(new Uint8Array(elf(183, new Uint8Array([0x1f, 0x20, 0x03, 0xd5]), true)));
+  const view = new DataView(bytes.buffer);
+  view.setBigUint64(64 + 8, 0x3000n, true);
+  view.setBigUint64(64 + 32, 0x8000n, true);
+  view.setBigUint64(64 + 40, 0x8000n, true);
+  view.setBigUint64(0x2040 + 24, 0x3000n, true);
+  view.setBigUint64(0x2040 + 32, 0x8000n, true);
+  for (let at = 0x3000; at < bytes.length; at += 4) view.setUint32(at, 0xd503201f, true);
+  view.setUint32(bytes.length - 4, 0xd65f03c0, true);
+  return bytes.buffer;
+}

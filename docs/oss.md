@@ -25,7 +25,7 @@ Firebase and Firestore hooking implementation is derived from this blog post.
 ## General
 
 * **[radare2](https://github.com/radareorg/radare2)** (LGPLv3 License)
-The WASM build of radare2 powers uploaded-file analysis (`gui/src/lib/r2/`).
+The WASM build of radare2 is retained for DEX analysis (`gui/src/lib/r2/`).
 * **[Exarmo](https://github.com/Vector35/exarmo)** (Apache-2.0 License)
 ARM64 decoding for the Rust live disassembler, control-flow graph, and register-traced xrefs.
 * **[object](https://github.com/gimli-rs/object)** (MIT or Apache-2.0 License)
@@ -34,10 +34,16 @@ In-memory executable file parsing in the Rust analysis engine.
 Native decompilation runs in a browser WASI worker, with processor specifications restricted to x86, x64, ARM, Thumb, ARM64, and ARM64e.
 * **[DDC](https://github.com/ejfkdev/ddc)** (MIT License)
 DEX class decompilation to Java runs in a browser WASI worker.
+* **[LIEF](https://github.com/lief-project/LIEF)** (Apache-2.0 License)
+Standard LIEF parses ELF and Mach-O metadata in a browser WASI worker; LIEF Extended is not used.
+* **[hermes-decomp](https://github.com/SymbioticSec/hermes-decomp)** (MIT License)
+Hermes bytecode parsing, disassembly, JavaScript decompilation, and Metro module recovery run in browser WASM.
+* **[dae](https://github.com/ejfkdev/dae)** (MIT License)
+Flutter AOT snapshot parsing recovers classes, libraries, functions, fields, and object-pool context in browser WASM.
 * **[r2hermes](https://github.com/radareorg/r2hermes)** (BSD-3-Clause License)
-Hermes bytecode disassembly and decompilation uses r2hermes both as a standalone WASM module and as a plugin in the shared radare2 runtime.
+Historical source of the generated Hermes syntax table; no runtime plugin is used.
 * **[r2flutter](https://github.com/radareorg/r2flutter)** (MIT License)
-Flutter and Dart AOT snapshot exploration uses r2flutter as a plugin in the shared radare2 WASM runtime.
+Retained only as a source of Flutter binary regression fixtures; no runtime plugin is used.
 * **[frida-tools](https://github.com/frida/frida-tools)** (wxWindows Library Licence v3.1)
 The Java, Objective-C, and Swift bridge scripts bundled in the agent build are extracted from frida-tools.
 

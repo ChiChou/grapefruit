@@ -25,7 +25,7 @@ export interface HBCString {
   index: number;
   value: string;
   kind: string;
-  offset: number;
+  offset?: number;
 }
 
 export interface HBCXrefs {

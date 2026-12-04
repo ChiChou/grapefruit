@@ -1,0 +1,13 @@
+[package]
+name = "igf-hermes"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+hbc-decomp = { git = "https://github.com/SymbioticSec/hermes-decomp", rev = "ad4c924720848a26136a56688b70339fe9ea7aba" }
+serde_json = "1"
+
+[profile.release]
+lto = true
+opt-level = "s"

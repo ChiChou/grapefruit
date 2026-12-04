@@ -55,7 +55,7 @@ api.route("/", mcpRoutes);
 app.route("/api", api);
 app.all("/api/*", (c) => c.notFound());
 
-// Serve the version-pinned radare2 WASM build with bundled XPS plugins.
+// Serve the version-pinned radare2 WASM build retained for DEX analysis.
 app.get("/radare2.wasm", async (c) => {
   const wasmPath = await asset("radare2.wasm");
   const data = await readFile(wasmPath);
@@ -63,7 +63,7 @@ app.get("/radare2.wasm", async (c) => {
     "Content-Type": "application/wasm",
     "Cache-Control": "public, max-age=31536000, immutable",
     "Content-Length": String(data.byteLength),
-    "X-R2-Version": "6.1.2.fe5b097.r1-r2hermes.5faf591-r2flutter.6793505",
+    "X-R2-Version": "6.1.2.fe5b097.r3-dex",
   });
 });
 

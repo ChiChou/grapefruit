@@ -1,7 +1,8 @@
-import type { FlutterAnalysis } from "../flutter-aot";
+import type { Image } from "../lief/types";
+import type { Op } from "../disasm/types";
 import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
-export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components";
+export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components" | "symbols" | "segments" | "relocations" | "libraries" | "commands" | "pool" | "modules";
 export type Mode = "disassembly" | "decompiled" | "graph";
 
 export interface Session {
@@ -35,11 +36,16 @@ export interface File {
 export type Metadata = Omit<File, "data"> & { size: number };
 
 export interface Item {
+  directory?: boolean;
   id: string;
   name: string;
   address?: number;
+  size?: number;
   detail?: string;
   members?: Item[];
+  properties?: Record<string, string | number>;
+  fields?: { name: string; offset: number; source: string }[];
+  links?: { label: string; location: Location }[];
 }
 
 export interface Location {
@@ -49,6 +55,7 @@ export interface Location {
 }
 
 export interface State {
+  offset?: number;
   bytes?: boolean;
   minimap?: boolean;
   names?: Record<string, string>;
@@ -67,7 +74,7 @@ export interface Graph {
 }
 
 export interface Analysis {
-  flutter?: FlutterAnalysis;
+  image?: Image;
   native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };
   hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
@@ -75,9 +82,16 @@ export interface Analysis {
   lists: Partial<Record<Section, Item[]>>;
   hydrate?: () => Promise<Partial<Record<Section, Item[]>>>;
   disassemble(item: Item, options?: { bytes?: boolean }): Promise<string>;
+  instructions?: (item: Item) => Promise<Op[]>;
+  linear?: {
+    read(address: string, size: number, signal: AbortSignal): Promise<ArrayBuffer>;
+    decode(address: string, data: ArrayBuffer, signal: AbortSignal): Promise<Op[]>;
+    symbol(address: string): string | undefined;
+  };
   decompile?: (item: Item, signal: AbortSignal) => Promise<string>;
   graph?: (item: Item) => Promise<Graph | null>;
-  references(item: Item, section: Section): Promise<Item[]>;
+  referenceKey?: string;
+  references?(item: Item, section: Section): Promise<Item[]>;
   uses?: (item: Item) => { section: Section; item: Item }[];
   export?: (mode: "disassembly" | "decompiled") => Promise<string>;
   extract?: (item: Item) => Promise<ArrayBuffer>;

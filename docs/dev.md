@@ -19,7 +19,7 @@ cd grapefruit
 npm run setup
 ```
 
-Each workspace has its own `package.json`. The root `setup` script installs dependencies for the root, `agent/`, and `gui/`, builds the pinned radare2 WASM runtime with the r2hermes and r2flutter XPS plugins, and builds the standalone `r2hermes.wasm` module when wasi-sdk is available. The radare2 build downloads and caches its pinned wasi-sdk when necessary. Setup also builds the pinned Kuna and DDC WASI adapters and downloads the checksum-pinned native signature SQLite database before building the GUI.
+Each workspace has its own `package.json`. The root `setup` script installs dependencies for the root, `agent/`, and `gui/`, builds the pinned radare2 WASM runtime for the remaining DEX workflow. Native executable, Hermes, and Flutter inspectors use separate browser WASM engines. The radare2 build downloads and caches its pinned wasi-sdk when necessary. Setup also builds the pinned Kuna and DDC WASI adapters and downloads the checksum-pinned native signature SQLite database before building the GUI.
 
 To rebuild the offline decompilers separately:
 
@@ -37,12 +37,26 @@ its build-time Frida dependency to 17.9.10: the compiler bundled with Frida
 compiler patch until a newer compiler passes all three agent builds. This
 build-time pin does not affect the server's device discovery or sessions.
 
-If the `r2hermes.wasm` step is skipped because wasi-sdk is missing, the Hermes bytecode decompiler will be unavailable until you run:
+Uploaded native binaries use standard LIEF for container metadata and the shared
+ARM64 disassembler/Kuna for code views. Hermes uses the pinned Rust
+`hermes-decomp` engine. Metro bundles expose module factories, dependency links,
+and recovered function exports. Flutter uses `dae-rs` snapshot parsing, LIEF address
+mapping, and shared native code views. Flutter class and library catalogs link
+to recovered methods; snapshot profile confidence is exposed in the overview.
+Native and Flutter linear views share the live inspector renderer: bounded
+instruction pages, line scrolling, branch connectors, and a section minimap.
+Class metadata includes recovered field offsets, and the object-pool catalog
+shows decoded values. Space toggles graph/linear views and D opens decompilation.
+Uploaded ARM64/ARM64e binaries build incoming references in a background worker, with a content-hashed compact IndexedDB cache. Hermes and DEX retain their own reference indexes.
+The server stores/downloads captured Hermes bundles; analysis runs in the browser.
+The former server Hermes analysis/decompilation endpoints have been removed.
 
-```bash
-cd externals/radare/r2hermes.wasm
-npm run setup
-npm run build
+```sh
+npm run build:lief
+npm run build:hermes
+npm run build:flutter
+npm run check:hermes
+npm run check:flutter -- path/to/libapp.so path/to/App.framework/App
 ```
 
 ## Live ARM64 analysis
@@ -53,7 +67,7 @@ is pinned to Exarmo; Intel live disassembly is unsupported. Live hex, loaded
 modules, memory maps, and binary overview use the agent APIs.
 Overview hashes and entropy cover the explicitly labeled memory sample, not the
 entire on-disk binary. The live radare2 backend and its Search/Type Editor tools have been removed.
-Uploaded-file analysis still uses the browser radare2 worker.
+Only the remaining DEX workflow uses the browser radare2 worker.
 
 ```sh
 npm run build:disasm
@@ -113,8 +127,8 @@ storage is local to the current origin and profile; clearing site data removes i
 | `npm run test:coverage`      | Run tests with LCOV coverage output           |
 | `npm run test:coverage:text` | Run tests with text coverage summary          |
 | `npm run build:disasm`      | Build the Rust ARM64 WASI analysis engine     |
-| `npm run build:r2-wasm`      | Build pinned radare2 WASM with r2hermes and r2flutter |
-| `npm run check:r2-wasm`      | Smoke-test the embedded radare2 plugins      |
+| `npm run build:r2-wasm`      | Build pinned radare2 WASM for DEX |
+| `npm run check:r2-wasm`      | Smoke-test the retained DEX decoder      |
 | `npm run build:cli`          | Build a single executable for the current platform |
 | `npm run build:npm`          | Build npm distribution package                |
 
@@ -176,9 +190,9 @@ Outputs to `build/Release/`:
 
 Release CI runs this command with Node.js 26 on native Linux, Windows, and Apple Silicon macOS runners. The local build process:
 
-1. Builds or reuses the pinned radare2 WASM asset with bundled XPS plugins
+1. Builds or reuses the pinned radare2 WASM asset retained for DEX
 2. Bundles the server and JavaScript dependencies into a single CommonJS entry with `tsdown`
-3. Embeds the GUI, agent, Drizzle migrations, skills, radare2 WASM, and native addons as SEA assets
+3. Embeds the GUI (including LIEF, Hermes, Flutter, and code-analysis WASM assets), agent, Drizzle migrations, skills, radare2 WASM, and native addons as SEA assets
 4. Builds the executable directly with `node --build-sea`
 5. Signs the result on macOS
 
@@ -259,3 +273,17 @@ Frida server or Apple signing identity.
     -e 'rpc.exports.invoke("info", "processInfo", [])' -q
   ```
 - Data (logs, database, cache) is stored in `.igf/` under the current working directory by default. Use `--project <path>` or the `PROJECT_DIR` environment variable to override.
+
+## Executable metadata in WASM
+
+`npm run build:lief` builds standard Apache-2.0 LIEF 1.0.0, pinned to
+`d05b3499b6934137e917c009a4df0a9dc8cb11c5`, with WASI SDK 29, CMake, and Ninja.
+Set `WASI_SDK` to an SDK directory or use the SDK cached under `wasi/` by setup.
+The resulting `gui/public/lief/lief.wasm` executes in a browser worker; users
+need no native executable, C++ library, or package installation at runtime.
+The build disables unused mbedTLS networking/timers and platform entropy code.
+Mach-O and ELF metadata use standard LIEF only, without Extended features.
+
+`npm run check:lief` checks address mapping and executable permissions for
+ARM64 Mach-O and ELF fixtures with the same WASI shim used in the browser.
+Additional executable paths may be supplied for real-file checks.

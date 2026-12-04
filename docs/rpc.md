@@ -206,10 +206,6 @@ All endpoints are prefixed with `/api`.
 | `DELETE` | `/history/privacy/:device/:identifier` | Clear privacy API access logs |
 | `GET` | `/hermes/:device/:identifier` | Query captured Hermes bytecode blobs |
 | `GET` | `/hermes/:device/:identifier/download/:id` | Download captured Hermes bytecode |
-| `GET` | `/hermes/:device/:identifier/analyze/:id` | Analyze Hermes bytecode metadata |
-| `GET` | `/hermes/:device/:identifier/decompile/:id` | Decompile Hermes bytecode |
-| `GET` | `/hermes/:device/:identifier/disassemble/:id` | Disassemble Hermes bytecode |
-| `GET` | `/hermes/:device/:identifier/xrefs/:id` | Query Hermes xrefs |
 | `DELETE` | `/hermes/:device/:identifier/:id` | Delete one Hermes capture |
 | `DELETE` | `/hermes/:device/:identifier` | Clear Hermes captures |
 | `GET` | `/pins/:device/:identifier` | Load pin snapshot |

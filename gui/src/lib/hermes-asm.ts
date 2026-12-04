@@ -84,7 +84,7 @@ export function parse(raw: string): Line[] {
 function buildOffsetMap(strings: HBCString[]): Map<string, HBCString> {
   const map = new Map<string, HBCString>();
   for (const s of strings) {
-    map.set("0x" + s.offset.toString(16), s);
+    if (s.offset !== undefined) map.set("0x" + s.offset.toString(16), s);
   }
   return map;
 }

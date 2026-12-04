@@ -4,7 +4,7 @@
 
 ![分屏视图与控制流图](/radare2.webp)
 
-Grapefruit 内置完全基于浏览器的反编译器，通过 WebAssembly 运行：radare2 提供反汇编，Kuna 反编译原生代码，DDC 生成 Java，r2hermes 处理 Hermes 字节码。拖入任意二进制文件——ELF、Mach-O、DEX 或 Hermes 字节码——即刻开始逆向。无需连接设备、无需服务端处理、无需配置。
+Grapefruit 内置完全基于浏览器的反编译器，通过 WebAssembly 运行：LIEF 解析 ELF/Mach-O 元数据，Rust 提供 ARM64 反汇编，Kuna 反编译原生代码，DDC 生成 Java，hermes-decomp 处理 Hermes 字节码。拖入任意二进制文件——ELF、Mach-O、DEX 或 Hermes 字节码——即刻开始逆向。无需连接设备、无需服务端处理、无需配置。
 
 分屏视图同时展示反汇编和控制流图。可在线性、图形和离线反编译模式之间切换。在集成工作区中浏览函数、类、字符串和交叉引用。
 
@@ -42,6 +42,6 @@ Grapefruit 内置完全基于浏览器的反编译器，通过 WebAssembly 运�
 
 ## 离线引擎
 
-Kuna 支持 x86、x64、ARM、Thumb、ARM64 和 ARM64e；其他架构保留 radare2 反汇编和控制流图。DEX 使用 DDC，Hermes 使用 r2hermes。反编译不需要 LLM 或 API Key。
+原生代码视图目前支持 ARM64 移动平台可执行文件；其他架构可查看容器元数据和字节。radare2 仅保留用于 DEX 分析，DEX 反编译使用 DDC，Hermes 使用独立的 Rust WASM 引擎。反编译不需要 LLM 或 API Key。
 
 实时反编译使用函数内存快照（最大 1 MiB），快照外的数据、常量池及调用目标类型可能不可用。文件反编译可读取完整二进制文件。切换函数或离开视图会取消当前任务，每次请求限时 60 秒。
