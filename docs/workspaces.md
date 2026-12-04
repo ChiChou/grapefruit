@@ -146,6 +146,26 @@ path, and fetch time. Analysis remains available after the target disconnects.
 Archive members open as snapshots with a link to their parent container. Download
 exports the original bytes, while function export saves the displayed code.
 
+Uploaded ARM64/ARM64e executables build cross-references in a background WASM
+worker without delaying the initial code view. The scanner walks executable
+sections, records calls, branches and mapped data addresses, and propagates
+register constants through local basic blocks. Conflicting predecessor values,
+unknown writes and caller-clobbered registers invalidate constants. Separated
+ADRP/ADD/LDR sequences are supported; indirect targets requiring runtime memory,
+dynamic rebasing or authenticated pointer values can remain unresolved.
+
+Indexes use a versioned SHA-256 content key in the browser's `igf-xrefs` IndexedDB.
+Each sorted reference occupies 20 bytes (64-bit target and source plus kind),
+with an 8-byte header. The cache keeps at most 16 indexes and 128 MiB; storage
+failure leaves the current in-memory results usable. Byte changes produce a new
+key. Closing the workspace cancels an unfinished scan; partial indexes are not
+saved. This scan applies to saved binaries, not attached live processes.
+
+Native Disassembly and Hex are pinned views sharing a file position. Inactive
+views suspend their effects and defer reads until shown. Memory Map sections and
+segments open Hex at their file offset; regions without file-backed bytes cannot
+be opened. Sidebar entries without implemented content do not open JSON tabs.
+
 Navigation history, selected views, and bookmarks survive reloads and synchronize
 between windows. Files saved by the former standalone tools are imported without
 deleting their original stores. Clearing browser site data removes these local
@@ -185,10 +205,10 @@ little-endian SLEIGH languages for these families, with mobile compiler ABIs.
 Its generic decompiler is shared across architectures; processor tables are
 selected by `scripts/build-kuna.ts`.
 
-Radare2's static CPU/assembly plugins are selected in `scripts/r2-plugins.cfg`.
-Capstone is compiled only for ARM, AArch64, and x86. DEX/Dalvik and Hermes bytecode
-plugins remain enabled, along with Flutter snapshot analysis. Native pseudo-C
-comes from Kuna; DEX uses DDC and Hermes uses r2hermes.
+The retained radare2 build serves the DEX/Dalvik workflow; its static plugins
+are selected in `scripts/r2-plugins.cfg`. Native pseudo-C comes from Kuna, DEX
+uses DDC, and Hermes uses hermes-decomp. LIEF supplies native container metadata
+and dae supplies Flutter snapshot context, all in browser WASM.
 
 When changing the radare2 profile, bump the build revision in
 `scripts/build-r2-wasm.ts` and the browser cache version in

@@ -1,3 +1,5 @@
+import { index } from "../disasm/index-client";
+import { lookup } from "../disasm/index-cache";
 import { inspect } from "../lief/client";
 import type { Image, Region, Symbol } from "../lief/types";
 import { run } from "../disasm/client";
@@ -44,6 +46,8 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
   const symbols = new Map([...image.symbols, ...image.imports, ...image.exports].filter((s) => s.name).map((s) => [number(s.address), s.name]));
   for (const fn of fns) symbols.set(fn.address!, names[fn.id] ?? fn.name);
   const arm64 = /^(ARM64|AARCH64)$/.test(image.info.arch);
+  const references = arm64 ? index(file.data, image, combined) : undefined;
+  void references?.catch(() => {});
   const cache = new Map<string, Promise<Op[]>>();
   const ops = (item: Item) => {
     const key = item.id;
@@ -69,6 +73,11 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
   const items = (values: Symbol[], prefix: string): Item[] => values.map((s, i) => ({ id: `${prefix}:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) }));
   return {
     image,
+    referenceKey: crypto.randomUUID(),
+    references: references ? async (item) => lookup(await references, item.address ?? number(item.id)).map((ref) => {
+      const fn = scope({ id: address(ref.from), name: address(ref.from), address: ref.from });
+      return { id: address(ref.from), address: ref.from, name: symbols.get(ref.from) ?? fn.name, detail: `${ref.kind} · ${address(ref.from)}` };
+    }) : undefined,
     instructions: ops,
     linear: arm64 ? {
       read: async (target, size, signal) => {

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub mod headers;
 pub mod image;
+pub mod scan;
 
 pub fn hex(value: u64) -> String {
     format!("0x{value:x}")
