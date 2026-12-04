@@ -42,9 +42,9 @@ function row(item: Item, kind: Kind): Row {
     name: finding?.value ?? item.name,
     address,
     end: kind === "sections" && address !== undefined && size !== undefined ? address + size : undefined,
-    offset: num(meta.paddr),
+    offset: num(meta.offset) ?? num(meta.paddr),
     size,
-    perm: str(meta.perm),
+    perm: str(meta.permissions) ?? str(meta.perm),
     type: str(meta.type),
     bind: str(meta.bind),
     library: str(meta.libname) ?? str(meta.library),
@@ -81,8 +81,8 @@ function Headers({ kind }: { kind: Kind }) {
 
 function Xrefs({ selected, scope, kind, references, navigate }: { selected?: Row; scope: string; kind: Kind; references(item: Item): Promise<Item[]>; navigate(item: Item): void }) {
   const [open, setOpen] = useState(false);
-  const query = useQuery({ queryKey: ["file-table-xrefs", scope, kind, selected?.item.id], queryFn: () => references(selected!.item), enabled: open && selected?.address !== undefined, staleTime: Infinity });
-  const trigger = <Button size="xs" variant="ghost" disabled={selected?.address === undefined} title={selected ? `Cross-references to ${selected.name}` : "Select a row"}><Network className="size-3.5" />Xrefs</Button>;
+  const query = useQuery({ queryKey: ["file-table-xrefs", scope, kind, selected?.item.id], queryFn: () => references(selected!.item), enabled: open && !!selected, staleTime: Infinity });
+  const trigger = <Button size="xs" variant="ghost" disabled={!selected} title={selected ? `Cross-references to ${selected.name}` : "Select a row"}><Network className="size-3.5" />Xrefs</Button>;
   return <Popover open={open} onOpenChange={setOpen}>
     <PopoverTrigger render={trigger} />
     <PopoverContent align="end" className="max-h-80 w-96 overflow-auto p-1">
@@ -92,7 +92,7 @@ function Xrefs({ selected, scope, kind, references, navigate }: { selected?: Row
   </Popover>;
 }
 
-export function BinaryTable({ kind, items, scope, references, navigate }: { kind: Kind; items: Item[]; scope: string; references(item: Item): Promise<Item[]>; navigate(item: Item): void }) {
+export function BinaryTable({ kind, items, scope, references, navigate }: { kind: Kind; items: Item[]; scope: string; references?(item: Item): Promise<Item[]>; navigate(item: Item): void }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Row>();
   const query = useDeferredValue(search.trim().toLowerCase());
@@ -103,7 +103,7 @@ export function BinaryTable({ kind, items, scope, references, navigate }: { kind
     <div className="flex min-h-10 shrink-0 items-center gap-3 border-b px-3 py-1.5">
       <div className="relative min-w-0 max-w-md flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={`Search ${kind}`} placeholder={`Search ${kind}`} value={search} onChange={(event) => setSearch(event.target.value)} className="h-7 pl-7 text-xs" /></div>
       <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{shown.length.toLocaleString()} / {data.length.toLocaleString()}</span>
-      {selectable && <Xrefs key={selected?.item.id} selected={selected} scope={scope} kind={kind} references={references} navigate={navigate} />}
+      {selectable && references && <Xrefs key={selected?.item.id} selected={selected} scope={scope} kind={kind} references={references} navigate={navigate} />}
     </div>
     <div className="min-h-0 flex-1 overflow-auto">
       <table className="w-full min-w-[760px] border-collapse text-xs">

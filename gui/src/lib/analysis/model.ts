@@ -15,6 +15,7 @@ export function initial(): State {
 }
 
 export function key(location: Location) {
+  if (location.section === "bytes") return "bytes";
   if (location.section !== "functions") return `${location.section}:${location.item ?? ""}`;
   const mode = location.mode === "decompiled" || location.mode === "graph" ? location.mode : "disassembly";
   return mode === "disassembly" ? "functions:disassembly" : `functions:${location.item ?? ""}:${mode}`;
@@ -27,7 +28,7 @@ function normalize(location: Location): Location {
 }
 
 export function documents(state: State): Location[] {
-  const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview").map(normalize).map((item) => [key(item), item]));
+  const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview" || tab.item !== undefined).map(normalize).map((item) => [key(item), item]));
   const current = state.history[state.cursor] ? normalize(state.history[state.cursor]) : undefined;
   if (current && (current.item !== undefined || ["bytes", "components", "sections", "strings", "imports", "exports", "findings"].includes(current.section))) tabs.set(key(current), current);
   return [...tabs.values()];
@@ -54,7 +55,7 @@ export function reuse(state: State, location: Location): State {
 }
 
 export function dismiss(state: State, location: Location): State {
-  if (location.section === "overview") return state;
+  if (location.section === "overview" && !location.item) return state;
   const opened = documents(state);
   const index = opened.findIndex((tab) => key(tab) === key(location));
   const tabs = opened.filter((tab) => key(tab) !== key(location));

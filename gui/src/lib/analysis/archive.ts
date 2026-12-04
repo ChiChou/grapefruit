@@ -41,7 +41,8 @@ export function archive(data: ArrayBuffer): Analysis {
     const commentSize = view.getUint16(offset + 32, true);
     within(offset + 46, nameSize + extraSize + commentSize);
     const name = new TextDecoder().decode(new Uint8Array(data, offset + 46, nameSize));
-    if (!name.endsWith("/")) entries.push({
+    entries.push({
+      directory: name.endsWith("/"),
       id: String(i), name,
       offset: view.getUint32(offset + 42, true),
       compressed: view.getUint32(offset + 20, true),
@@ -54,13 +55,13 @@ export function archive(data: ArrayBuffer): Analysis {
     offset += 46 + nameSize + extraSize + commentSize;
   }
   return {
-    info: { format: "APK / ZIP", entries: entries.length },
+    info: { format: "ZIP archive", files: entries.filter((entry) => !entry.directory).length, folders: entries.filter((entry) => entry.directory).length },
     lists: { contents: entries },
     disassemble: async () => "",
-    references: async () => [],
     extract: async (item) => {
       const entry = entries.find((entry) => entry.id === item.id);
       if (!entry) throw new Error("Missing archive entry");
+      if (entry.directory) throw new Error("Select a file to open");
       if (entry.flags & 1) throw new Error("Encrypted entries are not supported");
       if (entry.size > 256 * 1024 * 1024) throw new Error("Archive entry exceeds 256 MiB");
       within(entry.offset, 30);

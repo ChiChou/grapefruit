@@ -1,5 +1,5 @@
 import { detect, initial } from "./model.ts";
-import type { File, Metadata, Source, State } from "./types.ts";
+import type { File, Kind, Metadata, Source, State } from "./types.ts";
 import { apply, type Patch } from "../../../../agent/src/common/patch.ts";
 
 let database: Promise<IDBDatabase> | undefined;
@@ -52,8 +52,8 @@ async function write(name: string, value: unknown, key?: string) {
   changed(name, key);
 }
 
-export async function save(name: string, data: ArrayBuffer, source: Source): Promise<File> {
-  const file: File = { id: crypto.randomUUID(), name, data, kind: detect(name, data), source, addedAt: Date.now() };
+export async function save(name: string, data: ArrayBuffer, source: Source, kind: Kind = detect(name, data)): Promise<File> {
+  const file: File = { id: crypto.randomUUID(), name, data, kind, source, addedAt: Date.now() };
   await write("files", file);
   return file;
 }
@@ -137,4 +137,14 @@ function migrate() {
     }
     await write("state", true, "migrated");
   })().catch((error) => { migration = undefined; throw error; });
+}
+
+export async function entry(parent: string, entry: string, path: string, data: ArrayBuffer): Promise<File> {
+  const id = `archive:${parent}:${entry}`;
+  const existing = await file(id);
+  if (existing) return existing;
+  const name = path.split("/").pop() || path;
+  const next: File = { id, name, data: data.slice(0), kind: detect(name, data), source: { type: "archive", parent, entry, path }, addedAt: Date.now() };
+  await write("files", next);
+  return next;
 }

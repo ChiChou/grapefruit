@@ -11,6 +11,15 @@ import type { Source } from "../src/lib/analysis/types.ts";
 import { apply, validate } from "../../agent/src/common/patch.ts";
 import { parse, patches } from "../src/lib/hex-edit.ts";
 
+it("keeps one hex document while retaining address history", () => {
+  let state = visit(initial(), { section: "bytes", item: "0x1800" });
+  state = visit(state, { section: "bytes", item: "0x1900" });
+  assert.equal(documents(state).filter((tab) => tab.section === "bytes").length, 1);
+  assert.equal(documents(state).find((tab) => tab.section === "bytes")?.item, "0x1900");
+  const back = { ...state, cursor: state.cursor - 1 };
+  assert.equal(documents(back).find((tab) => tab.section === "bytes")?.item, "0x1800");
+});
+
 it("validates bounded byte replacements and preserves the original on conflicts", () => {
   assert.deepEqual([...parse("aa 00\nFF")], [170, 0, 255]);
   for (const value of ["f", "0g", "", "0x42"]) assert.throws(() => parse(value));
@@ -211,4 +220,17 @@ it("file-wide views preserve the catalog selection", () => {
   assert(documents(state).some((tab) => key(tab) === "findings:"));
   state = visit(state, { section: "overview" });
   assert.equal(state.section, "strings");
+});
+
+it("archive entries become independent saved files and reopen without duplication", async () => {
+  const archive = await store.save("container.zip", Uint8Array.of(0x50, 0x4b, 3, 4).buffer, { type: "local" });
+  const bytes = Uint8Array.of(0x7f, 69, 76, 70).buffer;
+  const child = await store.entry(archive.id, "4", "lib/arm64/libtest.so", bytes);
+  new Uint8Array(bytes)[0] = 0;
+  assert.equal(child.name, "libtest.so");
+  assert.equal(new Uint8Array(child.data)[0], 0x7f);
+  assert.equal((await store.entry(archive.id, "4", "lib/arm64/libtest.so", bytes)).id, child.id);
+  await store.remove(archive.id);
+  assert.equal(new Uint8Array((await store.file(child.id))!.data)[0], 0x7f);
+  await store.remove(child.id);
 });

@@ -2,7 +2,9 @@ import { useMemo, useRef } from "react";
 import type { Bounds, Op } from "@/lib/disasm/types";
 import { hex } from "@/lib/disasm/range";
 
-export function LiveMinimap({ bounds, ops, top, count, onSeek }: { bounds: Bounds; ops: Op[]; top: bigint; count: number; onSeek(address: string): void }) {
+export interface MinimapState { bounds: Bounds; ops: Op[]; top: bigint; count: number }
+
+export function LiveMinimap({ bounds, ops, top, count, onSeek }: MinimapState & { onSeek(address: string): void }) {
   const ref = useRef<HTMLDivElement>(null);
   const start = BigInt(bounds.start), end = BigInt(bounds.end), size = end - start;
   const ratio = (value: bigint) => Number((value - start) * 100000n / size) / 1000;

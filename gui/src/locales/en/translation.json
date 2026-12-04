@@ -1,4 +1,11 @@
 {
+  "file_section_modules": "Modules",
+  "file_section_pool": "Object pool",
+  "file_section_symbols": "Symbols",
+  "file_section_segments": "Segments",
+  "file_section_relocations": "Relocations",
+  "file_section_libraries": "Libraries",
+  "file_section_commands": "Load commands",
   "zoom_in": "Zoom in",
   "zoom_out": "Zoom out",
   "hex_changes": "Byte changes",

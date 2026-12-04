@@ -6,20 +6,30 @@ import { connectors } from "@/lib/disasm/connectors";
 import { hex } from "@/lib/disasm/range";
 import type { Annotation, Bounds, Op, Xref } from "@/lib/disasm/types";
 import { highlight } from "@/lib/syntax/highlight";
-import { LiveMinimap } from "./LiveMinimap";
+import { LiveMinimap, type MinimapState } from "./LiveMinimap";
 
 const height = 22;
 const page = 4096n;
 const limit = 8192;
 
-export function LiveLinear({ address, bounds, selected, origin, notes, bytes, symbol, onSelect, onFollow, onFunction, onView, onViewport }: {
+type Props = {
   address: string; bounds: Bounds; selected: string; origin: bigint; notes: Record<string, Annotation>; bytes: boolean;
   symbol(address: string): string | undefined;
+  onMinimap?(state: MinimapState): void;
   onViewport(first: string, last: string): void;
   onSelect(address: string): void; onFollow(ref: Xref): void; onFunction(mode: "graph" | "decompiler", address: string): void; onView(mode: "linear" | "hex" | "sections", address: string): void;
-}) {
+};
+
+export function LiveLinear(props: Props) {
   const read = useReader();
   const decoder = useDecoder();
+  return <Linear {...props} read={read} decoder={decoder} />;
+}
+
+export function Linear({ address, bounds, selected, origin, notes, bytes, symbol, onSelect, onFollow, onFunction, onView, onViewport, onMinimap, read, decoder }: Props & {
+  read: ReturnType<typeof useReader>;
+  decoder: ReturnType<typeof useDecoder>;
+}) {
   const marker = useId();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => { if (root.current?.clientHeight) root.current.focus(); }, []);
@@ -105,7 +115,7 @@ export function LiveLinear({ address, bounds, selected, origin, notes, bytes, sy
   const first = Math.max(0, Math.floor(viewport.top / height) - 12);
   const last = Math.min(window.ops.length, Math.ceil((viewport.top + viewport.size) / height) + 12);
   const links = useMemo(() => connectors(window.ops, first, last), [window.ops, first, last]);
-  const rows = useMemo(() => window.ops.slice(first, last).map((op) => ({ op, html: highlight(op.text, "assembly") })), [first, last, window.ops]);
+  const rows = useMemo(() => window.ops.slice(first, last).map((op) => ({ op, html: highlight(op.text.replace(/^(\S+)\s*/, (_, mnemonic: string) => mnemonic.padEnd(9)), "assembly") })), [first, last, window.ops]);
   const top = window.start + BigInt(Math.min(Math.floor(viewport.top / height), Math.max(0, window.ops.length - 1)) * 4);
   useEffect(() => {
     const element = root.current;
@@ -115,6 +125,11 @@ export function LiveLinear({ address, bounds, selected, origin, notes, bytes, sy
     const bottom = top + BigInt(Math.max(1, Math.ceil(viewport.size / height)) * 4);
     onViewport(hex(top), hex(bottom < end ? bottom : end));
   }, [top, viewport.top, viewport.size, window.ops.length, end, onViewport]);
+  const { start: mapStart, end: mapEnd, name: mapName } = bounds;
+  const visibleCount = Math.max(1, Math.ceil(viewport.size / height));
+  useEffect(() => {
+    if (viewport.size > 0) onMinimap?.({ bounds: { start: mapStart, end: mapEnd, name: mapName }, ops: window.ops, top, count: visibleCount });
+  }, [mapStart, mapEnd, mapName, window.ops, top, visibleCount, viewport.size, onMinimap]);
   return <ContextMenu.Root><div className="flex h-full min-h-0 min-w-0">
     <div className="flex min-w-0 flex-1 flex-col">
       <ContextMenu.Trigger ref={root} onContextMenu={(event) => { const row = (event.target as Element).closest("[data-address]"); if (row) onSelect(row.getAttribute("data-address")!); }} role="region" aria-label="Linear disassembly" aria-busy={busy} tabIndex={0} className="syntax min-h-0 min-w-0 flex-1 overflow-auto font-mono text-[13px] outline-none" style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
@@ -144,7 +159,7 @@ export function LiveLinear({ address, bounds, selected, origin, notes, bytes, sy
             const note = notes[(BigInt(op.address) - origin).toString(16)];
             return <div key={op.address} data-address={op.address} data-selected={selected === op.address || undefined} className={`absolute left-0 flex min-w-full w-max items-center whitespace-pre px-3 hover:bg-muted/50 ${selected === op.address ? "bg-muted" : ""}`} style={{ top: (first + index) * height, height, paddingLeft: 84 }}>
               <button type="button" className="text-left" onClick={() => { onSelect(op.address); root.current?.focus(); }}>
-                <span className="text-muted-foreground">{op.address.padEnd(18)} </span>{bytes && <span className="text-muted-foreground">{op.bytes}  </span>}<span dangerouslySetInnerHTML={{ __html: html }} />
+                <span className="inline-block w-[18ch] text-muted-foreground">{op.address}{" "}</span>{bytes && <span data-instruction-bytes className="inline-block w-[12ch] text-muted-foreground/70">{op.bytes}{"  "}</span>}<span dangerouslySetInnerHTML={{ __html: html }} />
               </button>
               {(op.refs ?? []).map((ref) => <span key={`${ref.to}:${ref.kind}`} className="text-muted-foreground">{"  ; "}<button className="text-primary hover:underline" title={ref.kind === "data" ? "Open address" : "Jump to instruction"} onClick={() => onFollow(ref)}>{ref.to}{(symbol(ref.to) ?? ref.name) ? ` <${symbol(ref.to) ?? ref.name}>` : ""}</button>{ref.text ? ` ${JSON.stringify(ref.text)}` : ""}</span>)}
               {!note?.name && symbol(op.address) && !symbol(op.address)?.includes("+0x") && <span className="hljs-symbol">{`  <${symbol(op.address)}>`}</span>}
@@ -155,7 +170,7 @@ export function LiveLinear({ address, bounds, selected, origin, notes, bytes, sy
       </ContextMenu.Trigger>
       {error && <div role="alert" className="p-2 text-xs text-destructive">{error} <button className="underline" onClick={() => { setError(""); if (!window.ops.length) void seek(address); }}>Retry</button></div>}
     </div>
-    <LiveMinimap bounds={bounds} ops={window.ops} top={top} count={Math.max(1, Math.ceil(viewport.size / height))} onSeek={(target) => { onSelect(target); void seek(target); }} />
+    {!onMinimap && <LiveMinimap bounds={bounds} ops={window.ops} top={top} count={Math.max(1, Math.ceil(viewport.size / height))} onSeek={(target) => { onSelect(target); void seek(target); }} />}
   </div><ContextMenu.Portal><ContextMenu.Positioner className="z-50"><ContextMenu.Popup className="min-w-52 rounded-md border bg-popover text-popover-foreground p-1 shadow-md text-xs">
     {([
       ["Function graph", "Space", () => onFunction("graph", selected)],

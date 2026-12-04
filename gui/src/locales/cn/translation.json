@@ -1,4 +1,11 @@
 {
+  "file_section_modules": "模块",
+  "file_section_pool": "对象池",
+  "file_section_symbols": "符号",
+  "file_section_segments": "段",
+  "file_section_relocations": "重定位",
+  "file_section_libraries": "依赖库",
+  "file_section_commands": "加载命令",
   "zoom_in": "放大",
   "zoom_out": "缩小",
   "hex_changes": "字节更改",

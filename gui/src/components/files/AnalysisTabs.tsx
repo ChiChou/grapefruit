@@ -1,10 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DockviewDefaultTab, DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from "dockview";
 import { key, same } from "@/lib/analysis/model";
 import type { Location } from "@/lib/analysis/types";
 
 interface Params { tab: Location }
 interface Context {
+  pinHex: boolean;
   close(tab: Location): void;
   render(tab: Location, toolbar: HTMLElement | null): ReactNode;
   toolbars: Map<string, HTMLElement>;
@@ -30,12 +31,14 @@ function Panel({ params, api }: IDockviewPanelProps<Params>) {
     setVisible(api.isVisible);
     return () => { titleDisposable.dispose(); visibilityDisposable.dispose(); };
   }, [api]);
-  return <div role="tabpanel" aria-label={title} hidden={!visible} className="h-full min-h-0 overflow-hidden">{context.visited.has(api.id) ? context.render(params.tab, visible ? context.toolbars.get(api.id) ?? null : null) : null}</div>;
+  const content = context.visited.has(api.id) ? context.render(params.tab, visible ? context.toolbars.get(api.id) ?? null : null) : null;
+  const suspend = context.pinHex && ["functions:disassembly", "bytes"].includes(key(params.tab));
+  return <div role="tabpanel" aria-label={title} hidden={!visible} className="h-full min-h-0 overflow-hidden">{suspend ? <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity> : content}</div>;
 }
 
 function Tab(props: IDockviewPanelHeaderProps<Params>) {
   const context = useAnalysis();
-  const fixed = key(props.params.tab) === "functions:disassembly";
+  const fixed = key(props.params.tab) === "functions:disassembly" || (context.pinHex && key(props.params.tab) === "bytes");
   const [selected, setSelected] = useState(props.api.isActive);
   useEffect(() => {
     const disposable = props.containerApi.onDidActivePanelChange((panel) => setSelected(panel?.api.id === props.api.id));
@@ -51,10 +54,11 @@ function Actions({ activePanel, group }: IDockviewHeaderActionsProps) {
     bind(group.id, activePanel?.id, ref.current);
     return () => bind(group.id, undefined, null);
   }, [activePanel?.id, bind, group.id]);
-  return <div ref={ref} className="flex h-full items-center gap-1 px-1" />;
+  return <div key={activePanel?.id} ref={ref} className="flex h-full items-center gap-1 px-1" />;
 }
 
-export function AnalysisTabs({ tabs, active, label, select, close, children }: {
+export function AnalysisTabs({ pinHex = false, tabs, active, label, select, close, children }: {
+  pinHex?: boolean;
   tabs: Location[];
   active: Location;
   label(tab: Location): string;
@@ -90,7 +94,7 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
       return next;
     });
   }, []);
-  const context = useMemo<Context>(() => ({ close, render: children, toolbars, visited, bind }), [bind, children, close, toolbars, visited]);
+  const context = useMemo<Context>(() => ({ pinHex, close, render: children, toolbars, visited, bind }), [pinHex, bind, children, close, toolbars, visited]);
   const components = useMemo(() => ({ analysis: Panel }), []);
   const ready = useCallback((event: DockviewReadyEvent) => setApi(event.api), []);
 
@@ -110,14 +114,14 @@ export function AnalysisTabs({ tabs, active, label, select, close, children }: {
   useEffect(() => {
     const closeActive = (event: KeyboardEvent) => {
       const w = event.code === "KeyW" || event.key.toLowerCase() === "w" || event.key.toLowerCase() === "keyw";
-      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !w || key(activeRef.current) === "functions:disassembly") return;
+      if (event.defaultPrevented || !event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || !w || (key(activeRef.current) === "functions:disassembly" || (pinHex && key(activeRef.current) === "bytes"))) return;
       event.preventDefault();
       event.stopPropagation();
       close(activeRef.current);
     };
     window.addEventListener("keydown", closeActive, true);
     return () => window.removeEventListener("keydown", closeActive, true);
-  }, [close]);
+  }, [close, pinHex]);
 
   useEffect(() => {
     if (!api) return;

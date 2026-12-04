@@ -1,0 +1,42 @@
+import { test, expect } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+test("archive selections preview in place with archive-specific navigation", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles(fileURLToPath(new URL("./fixtures/preview.zip", import.meta.url)));
+  await expect(page.getByRole("tree", { name: "Archive entries" })).toBeVisible();
+  const url = page.url();
+  await expect(page.getByRole("navigation", { name: "Binary workspaces" })).toContainText("preview.zip");
+  const filter = page.getByRole("textbox", { name: "Search...", exact: true });
+  await filter.fill("Info.plist");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(filter).toHaveValue("");
+
+  for (const name of ["Go to address", "Browse functions", "Hide sidebar"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+  if (await page.getByRole("treeitem", { name: "folder", exact: true }).getAttribute("aria-expanded") !== "true") await page.getByRole("treeitem", { name: "folder", exact: true }).click();
+  await page.getByRole("treeitem", { name: "Info.plist", exact: true }).click();
+  await expect(page.getByRole("tree", { name: "Tree", exact: true })).toContainText("Archive test");
+  await expect(page.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+  await page.getByRole("treeitem", { name: "readme.txt", exact: true }).click();
+  await expect(page.locator(".view-lines")).toContainText("Preview text from the archive");
+  await page.getByRole("treeitem", { name: "icon.svg", exact: true }).click();
+  await expect(page.getByRole("img", { name: "icon.svg" })).toBeVisible();
+  await page.getByRole("button", { name: "Source", exact: true }).click();
+  await expect(page.locator(".view-lines")).toContainText("<svg");
+  await page.getByRole("treeitem", { name: "data.bin", exact: true }).click();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000001: FF", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Binary overview" }).click();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000001: FF", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Binary overview" }).click();
+  await expect(page.getByRole("heading", { name: "Overview" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Browse contents" }).click();
+  await expect(page.getByRole("tree", { name: "Archive entries" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Hex", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Bytes", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(url);
+  await page.getByRole("link", { name: "Binaries", exact: true }).click();
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+});
