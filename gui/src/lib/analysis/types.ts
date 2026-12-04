@@ -75,6 +75,7 @@ export interface Graph {
 
 export interface Analysis {
   image?: Image;
+  strings?: Promise<ArrayBuffer>;
   native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };
   hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
