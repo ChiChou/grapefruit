@@ -23,9 +23,9 @@ test("target picker keeps the workspace until selection and supports keyboard sw
   const route = page.getByTestId("fixture-route");
   const original = "/workspace/fruity/fixture/app/test.fixture/general";
   await page.evaluate(() => { (window as any).workspaceHeader = Array.from(document.querySelectorAll("header")).find((header) => header.getBoundingClientRect().height > 0); });
-  const trigger = page.getByRole("button", { name: "Targets", exact: true });
+  const trigger = page.getByRole("button", { name: "Switch session", exact: true });
   await trigger.click();
-  const picker = page.getByRole("dialog", { name: "Targets" });
+  const picker = page.getByRole("dialog", { name: "Switch session" });
   await expect(picker.getByRole("combobox", { name: "Device" })).toContainText("iPhone");
   const search = picker.getByRole("searchbox");
   await expect(search).toBeFocused();
@@ -54,8 +54,8 @@ test("target picker keeps the workspace until selection and supports keyboard sw
 
 test("device and process selection switch the current workspace without a new-window action", async ({ page }) => {
   await mount(page);
-  await page.getByRole("button", { name: "Targets", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Targets" });
+  await page.getByRole("button", { name: "Switch session", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Switch session" });
   await picker.getByRole("combobox", { name: "Device" }).click();
   await page.getByRole("option", { name: "Pixel", exact: true }).click();
   await expect(picker.getByRole("link", { name: "Camera com.android.camera 52", exact: true })).toHaveAttribute("href", "/workspace/droid/android/app/com.android.camera");
@@ -76,8 +76,8 @@ test("empty and failed device discovery retain access to device management and r
   await mount(page);
   let failed = false;
   await page.route("**/api/devices", (route) => failed ? route.fulfill({ status: 503 }) : route.fulfill({ json: [] }));
-  await page.getByRole("button", { name: "Targets", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Targets" });
+  await page.getByRole("button", { name: "Switch session", exact: true }).click();
+  const picker = page.getByRole("dialog", { name: "Switch session" });
   await expect(picker.getByRole("status")).toHaveText("No devices found");
   await expect(picker.getByRole("link", { name: "Manage devices" })).toBeVisible();
   failed = true;

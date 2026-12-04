@@ -1,6 +1,7 @@
+import { BinaryWorkspaces } from "./BinaryWorkspaces";
 import { AppIcon } from "@/components/shared/AppIcon";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
+import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FileCode, MonitorSmartphone } from "lucide-react";
 import { TargetPicker } from "./TargetPicker";
@@ -18,6 +19,14 @@ export function useTitle(title: string | undefined) {
 export function Shell() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const [last, setLast] = useState(() => {
+    try { return { session: sessionStorage.getItem("last-session-route") ?? "/", binaries: sessionStorage.getItem("last-binary-route") ?? "/files" }; } catch { return { session: "/", binaries: "/files" }; }
+  });
+  useEffect(() => {
+    const group = pathname.startsWith("/files") ? "binaries" : "session";
+    setLast((old) => old[group] === pathname ? old : { ...old, [group]: pathname });
+    try { sessionStorage.setItem(group === "binaries" ? "last-binary-route" : "last-session-route", pathname); } catch { /* Storage is optional. */ }
+  }, [pathname]);
   const session = useMatch("/workspace/:platform/:device/:mode/:target/*")?.params;
   const [title, setTitle] = useState("");
   const [small, setSmall] = useState(() => window.innerWidth < 768);
@@ -54,20 +63,23 @@ export function Shell() {
   return (
     <Title.Provider value={setTitle}>
       <div inert={small} className="flex h-dvh min-w-[768px] flex-col overflow-hidden bg-background text-foreground">
-        <header className="native-chrome flex h-10 shrink-0 items-center gap-3 border-b bg-sidebar px-3">
+        <header className="native-chrome relative flex h-10 shrink-0 items-center gap-3 border-b bg-sidebar px-3">
           <Link to="/" aria-label="Grapefruit" title={t("home")} className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><img src={logo} alt="" className="h-5 w-5" /></Link>
           <span className="text-xs font-medium">Grapefruit</span>
-          <nav aria-label={t("workspace_navigation")} className="flex items-center gap-1 border-x px-2">
-            {target ? <TargetPicker /> : <>
-            <NavLink to="/" className={`flex h-7 items-center gap-1.5 rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${!pathname.startsWith("/files") ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+          <nav aria-label={t("workspace_navigation")} className="flex h-full shrink-0 items-center gap-1 border-l pl-3">
+            <Link aria-current={!pathname.startsWith("/files") ? "page" : undefined} to={pathname.startsWith("/files") ? last.session : "/"} className={`flex h-full items-center gap-2 border-b-2 px-4 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${!pathname.startsWith("/files") ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
               <MonitorSmartphone className="size-3.5" />{t("file_targets")}
-            </NavLink>
-            <NavLink to="/files" aria-label={t("file_workspaces")} title={t("file_workspaces")}
-              className={`flex h-7 items-center gap-1.5 rounded px-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname.startsWith("/files") ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+            </Link>
+            <Link aria-current={pathname.startsWith("/files") ? "page" : undefined} to={pathname.startsWith("/files") ? "/files" : last.binaries} aria-label={t("file_workspaces")} title={t("file_workspaces")}
+              className={`flex h-full items-center gap-2 border-b-2 px-4 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${pathname.startsWith("/files") ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
               <FileCode className="h-3.5 w-3.5" />{t("file_workspaces")}
-            </NavLink>
-            </>}
+            </Link>
           </nav>
+          <BinaryWorkspaces visible={pathname.startsWith("/files")} />
+          <div className="ml-auto flex shrink-0 items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>
+        </header>
+        <div className={`native-chrome flex h-9 shrink-0 items-center gap-3 border-b bg-sidebar/40 px-3 ${(pathname.startsWith("/files") || pathname === "/" || pathname.startsWith("/list/")) ? "hidden" : ""}`}>
+          {target && <TargetPicker />}
           {session?.mode === "app" && session.device && session.target && <AppIcon device={session.device} identifier={session.target} className="size-5 rounded" />}
           <div className="page-chrome flex min-w-0 flex-1 items-center gap-3">
             <div id="page-chrome-context" className="min-w-0 shrink-0 empty:hidden" />
@@ -76,11 +88,9 @@ export function Shell() {
           </div>
           <div id="page-chrome-actions" className="flex shrink-0 items-center gap-1 empty:hidden" />
           {target && <div id="workspace-controls" className="flex items-center gap-1" />}
-          <div className="flex items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>
-        </header>
+        </div>
         <main className="min-h-0 min-w-0 flex-1"><Outlet /></main>
         <div className="native-chrome flex h-6 shrink-0 items-center border-t bg-sidebar text-[11px] text-muted-foreground">
-          {!target && pathname.startsWith("/files/") && <span className="px-3">{t("file_snapshot")}</span>}
           <div id="workspace-status" className="min-w-0 flex-1" />
         </div>
       </div>

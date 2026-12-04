@@ -64,12 +64,13 @@ test("Home exposes findings and runtime tools only after detection", async ({ pa
   await expect(page.getByText("Flutter mounted", { exact: true })).toBeVisible();
 });
 
-test("session chrome keeps only target switching and returns Home in place", async ({ page }) => {
+test("session chrome retains both workspaces and keeps session switching in its context bar", async ({ page }) => {
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("home"); });
   const banner = page.getByRole("banner");
-  await expect(banner.getByRole("button", { name: "Targets", exact: true })).toBeVisible();
-  await expect(banner.getByRole("link", { name: "Files", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Switch session", exact: true })).toBeVisible();
+  await expect(banner.getByRole("link", { name: "Binaries", exact: true })).toBeVisible();
+  await expect(banner.getByRole("link", { name: "Session", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(banner.getByRole("link", { name: "Grapefruit", exact: true })).not.toHaveAttribute("target", "_blank");
   await expect(page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Files", exact: true })).toBeVisible();
 });

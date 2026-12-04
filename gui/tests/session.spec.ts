@@ -36,8 +36,8 @@ test("StrictMode session serves RPC, switches target, and detaches on the logo",
   await expect(page.getByTestId("session-reply")).toHaveText("first");
   expect(sessions).toHaveLength(1);
   const nav = page.getByRole("navigation", { name: "Workspace navigation" });
-  await expect(nav.getByRole("button", { name: "Targets" })).toBeVisible();
-  await expect(nav.getByRole("link", { name: "Files" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Switch session" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Binaries" })).toBeVisible();
   await page.getByRole("link", { name: "Second target" }).click();
   await expect(page.getByTestId("session-reply")).toHaveText("second");
   expect(sessions).toHaveLength(2);
@@ -46,8 +46,8 @@ test("StrictMode session serves RPC, switches target, and detaches on the logo",
   await page.getByRole("link", { name: "Grapefruit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Home" })).toBeVisible();
   await expect.poll(() => sessions.some((s) => s.connected)).toBe(false);
-  await expect(nav.getByRole("button", { name: "Targets" })).toHaveCount(0);
-  await expect(nav.getByRole("link", { name: "Files" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch session" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Binaries" })).toBeVisible();
 });
 
 test("leaving a target before ready also closes its connection", async ({ page }) => {

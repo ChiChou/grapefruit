@@ -69,7 +69,7 @@ test("IL2CPP reads static values, explicitly captures instances and opens native
   );
   await page.getByRole("tab", { name: "Methods (1)", exact: true }).click();
   await page.getByRole("button", { name: "0x00001000", exact: true }).click();
-  await expect(page.getByRole("tab", { name: "Linear", exact: true }))
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true }))
     .toBeVisible();
 });
 

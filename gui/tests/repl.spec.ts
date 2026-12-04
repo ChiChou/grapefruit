@@ -38,7 +38,7 @@ for (const platform of ["fruity", "droid"]) {
       "gum.d.ts": "declare namespace Process { function enumerateModules(): { name: string }[]; }",
     } }));
     if (platform === "droid") await page.goto(base.replace("fruity", "droid"));
-    await page.getByRole("banner").getByRole("button", { name: "Frida Console", exact: true }).click();
+    await page.locator("#workspace-controls").getByRole("button", { name: "Frida Console", exact: true }).click();
     const input = page.getByRole("textbox", { name: "Frida REPL input", exact: true });
     await edit(page, input, "Process.enumerateModu");
     await input.press("Control+Space");
@@ -132,7 +132,7 @@ test("scratch pad runs the active script in the Frida console", async ({ page, b
   await expect(global.getByRole("button", { name: "Inspect [[Prototype]]", exact: true })).toBeVisible();
   const evaluations = backend.requests.filter((request) => request.key === "script.evaluate").length;
   await page.getByRole("button", { name: "Collapse bottom panel", exact: true }).click();
-  await page.getByRole("banner").getByRole("button", { name: "Frida Console", exact: true }).click();
+  await page.locator("#workspace-controls").getByRole("button", { name: "Frida Console", exact: true }).click();
   await expect(tab(page, "Console")).toHaveCount(1);
   await expect(page.getByRole("region", { name: /Evaluation/ }).last()).toBeVisible();
   expect(backend.requests.filter((request) => request.key === "script.evaluate")).toHaveLength(evaluations);

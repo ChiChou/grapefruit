@@ -96,7 +96,7 @@ test("UI events navigate from a selected view to handler code without invoking a
   expect(backend.calls).not.toContain("objc.swizzle");
   await properties.getByRole("button", { name: "Disassembly", exact: true })
     .click();
-  await expect(documents.getByRole("tab", { name: "Linear", exact: true }))
+  await expect(documents.getByRole("region", { name: "Linear disassembly", exact: true }))
     .toBeVisible();
 });
 

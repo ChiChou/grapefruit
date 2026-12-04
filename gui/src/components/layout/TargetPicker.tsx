@@ -35,10 +35,10 @@ export function TargetPicker() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className={`flex h-7 items-center gap-1.5 rounded px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground data-popup-open:bg-accent data-popup-open:text-foreground ${focus}`}>
-        <MonitorSmartphone className="size-3.5" />{t("file_targets")}<ChevronDown className="size-3" />
+        <MonitorSmartphone className="size-3.5" />{t("file_switch_session")}<ChevronDown className="size-3" />
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={8} initialFocus={search} className="w-[440px] max-w-[calc(100vw-2rem)] gap-0 overflow-hidden p-0">
-        <PopoverTitle className="sr-only">{t("file_targets")}</PopoverTitle>
+        <PopoverTitle className="sr-only">{t("file_switch_session")}</PopoverTitle>
         {open && <Picker search={search} close={() => setOpen(false)} />}
       </PopoverContent>
     </Popover>
@@ -107,7 +107,7 @@ function Picker({ search, close }: { search: React.RefObject<HTMLInputElement | 
             {devices.data?.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
           </SelectContent>
         </Select>
-        <div role="group" aria-label={t("file_targets")} className="flex shrink-0 rounded bg-muted/50 p-0.5">
+        <div role="group" aria-label={t("file_switch_session")} className="flex shrink-0 rounded bg-muted/50 p-0.5">
           {(["apps", "processes"] as const).map((item) => <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)} className={`rounded px-2 py-1 text-xs ${focus} ${view === item ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{t(item)}</button>)}
         </div>
       </div>

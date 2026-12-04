@@ -16,7 +16,7 @@ test(
     await expect(tab(page, "Fixture: Exports")).toBeVisible();
     await expect(page).toHaveURL(base);
     await page.getByRole("button", { name: "0x1000", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "Linear", exact: true }))
+    await expect(page.getByRole("region", { name: "Linear disassembly", exact: true }))
       .toBeVisible();
     await expect(tab(page, "Fixture: Exports")).toBeVisible();
     await page.getByRole("button", { name: "Split right", exact: true })

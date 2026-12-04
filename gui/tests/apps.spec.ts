@@ -7,6 +7,10 @@ test("Apps switches label position and persists icon size at 2K", async ({ page 
   await page.route("**/api/device/fixture/apps", (route) => route.fulfill({ json: Array.from({ length: 100 }, (_, i) => ({ name: i ? `App ${i}` : "Long app name with several words", identifier: `test.app.${i}`, pid: i === 3 ? 42 : 0 })) }));
   await page.route("**/api/device/fixture/icon/*", (route) => route.fulfill({ status: 404 }));
   await page.goto("/list/fixture/apps");
+  const toolbar = page.getByRole("toolbar", { name: "Device toolbar" });
+  await expect(toolbar).toBeVisible();
+  expect((await toolbar.boundingBox())!.x).toBeGreaterThanOrEqual(240);
+  await expect(page.getByLabel("Device details")).toHaveCSS("font-size", "12px");
   const row = page.getByRole("link", { name: "Long app name with several words test.app.0" });
   await expect(row).toBeVisible();
   const icon = await row.locator("img").boundingBox();

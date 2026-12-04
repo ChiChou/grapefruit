@@ -1,0 +1,40 @@
+import { test, expect } from "@playwright/test";
+import { elf } from "../scripts/fixtures/native";
+import { hermes } from "../scripts/fixtures/hermes";
+
+const native = Buffer.from(elf(183, Uint8Array.of(0x40, 0x05, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6), true));
+
+test("Binaries has independent tool launchers and a persistent recent-file layout", async ({ page }, info) => {
+  await page.goto("/files");
+  const chrome = page.getByRole("navigation", { name: "Workspace navigation" });
+  await expect(chrome.getByRole("link", { name: "Session", exact: true })).toBeVisible();
+  await expect(chrome.getByRole("link", { name: "Binaries", exact: true })).toHaveAttribute("aria-current", "page");
+  const tools = page.getByRole("complementary", { name: "Open with" });
+  for (const name of ["Binary inspector", "React Native", "Flutter AOT", "Archive browser"]) await expect(tools.getByRole("button", { name: new RegExp(name) })).toBeVisible();
+  await expect(page.getByText("No saved binaries yet", { exact: true })).toBeVisible();
+  const picker = page.waitForEvent("filechooser");
+  await tools.getByRole("button", { name: /React Native/ }).click();
+  await (await picker).setFiles({ name: "captured-bytecode.bin", mimeType: "application/octet-stream", buffer: Buffer.from(hermes()) });
+  await expect(page.getByLabel("Hermes disassembly")).toContainText("ret");
+  await chrome.getByRole("link", { name: "Binaries", exact: true }).click();
+  await expect(page.getByRole("table")).toContainText("captured-bytecode.bin");
+  await page.locator('input[type="file"]').setInputFiles({ name: "Calculator", mimeType: "application/octet-stream", buffer: native });
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+  await chrome.getByRole("link", { name: "Binaries", exact: true }).click();
+  await page.getByRole("button", { name: "Grid view", exact: true }).click();
+  await expect(page.locator("article")).toHaveCount(2);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Grid view", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("searchbox", { name: "Search recent binaries…" }).fill("Calculator");
+  await expect(page.locator("article")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Search recent binaries…" }).clear();
+  await page.screenshot({ path: info.outputPath("binary-library-grid.png") });
+  await page.getByRole("button", { name: "Table view", exact: true }).click();
+  await expect(page.getByRole("table")).toContainText("Calculator");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.screenshot({ path: info.outputPath("binary-library-table.png") });
+  await page.getByRole("button", { name: "Delete captured-bytecode.bin", exact: true }).click();
+  await expect(page.getByRole("link", { name: "captured-bytecode.bin", exact: true })).toHaveCount(0);
+  await page.getByRole("table").getByRole("link", { name: "Calculator", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+});
