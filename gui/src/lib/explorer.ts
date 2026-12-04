@@ -84,6 +84,8 @@ export function typeFor(filename: string): string {
     case "gif":
     case "tiff":
     case "tif":
+    case "svg":
+    case "avif":
     case "webp":
       return "image";
 

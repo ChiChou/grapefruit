@@ -1,37 +1,13 @@
-import { Loading } from "@/components/shared/Loading";
-import { useMemo, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import { useSession } from "@/context/SessionContext";
 import { usePlatformQuery } from "@/lib/queries";
-import { PageCache } from "@/lib/hex-cache";
-import type { ByteSource } from "@/lib/hex";
-import HexView from "@/components/shared/HexView";
-
+import { useFile } from "../preview/source";
+import { HexPreview } from "../preview/HexPreview";
 export interface HexPreviewTabParams { path: string }
 export function HexPreviewTab({ params }: IDockviewPanelProps<HexPreviewTabParams>) {
-  const { fruity, droid, platform, device, pid } = useSession();
-  const api = platform === "droid" ? droid : fruity;
-  const fs = useMemo(() => api?.fs ?? null, [api]);
-  const path = params.path;
-  const query = usePlatformQuery(["hexSize", path], () => fs!.size(path));
-  const size = query.data;
-  const writable = usePlatformQuery(["hexWritable", path], () => fs!.access(path));
-  const [revision, setRevision] = useState(0);
-  const source = useMemo<ByteSource | null>(() => {
-    if (size === undefined || !fs) return null;
-    const cache = new PageCache(size, async (offset, length) => {
-      const response = await fetch(`/api/download/${encodeURIComponent(device!)}/${pid}?path=${encodeURIComponent(path)}&revision=${revision}`, { headers: { Range: `bytes=${offset}-${offset + length - 1}` } });
-      if (response.status !== 206 || response.headers.get("Content-Range") !== `bytes ${offset}-${offset + length - 1}/${size}`) {
-        await response.body?.cancel();
-        throw new Error(`Invalid file range: HTTP ${response.status}`);
-      }
-      const bytes = await response.arrayBuffer();
-      if (bytes.byteLength !== length) throw new Error("Incomplete file range");
-      return bytes;
-    });
-    return { name: path.split("/").pop() ?? path, size, read: (offset, length) => cache.read(offset, length) };
-  }, [fs, path, size, device, pid, revision]);
-  if (query.error) return <p role="alert" className="p-4 text-xs text-destructive">{query.error.message}</p>;
-  if (!source) return <Loading />;
-  return <HexView key={path} source={source} onCommit={writable.data ? async (patches) => { await fs!.patch(path, source.size, patches); setRevision((value) => value + 1); } : undefined} />;
+  const { platform, fruity, droid } = useSession();
+  const fs = platform === "droid" ? droid?.fs : fruity?.fs;
+  const access = usePlatformQuery(["hexWritable", params.path], () => fs!.access(params.path));
+  const source = useFile(params.path, !!access.data);
+  return <HexPreview key={source.id} source={source} />;
 }

@@ -15,7 +15,7 @@ test("app resources discover, filter and open supported viewers without scanning
   const head = Buffer.concat([0, 0, 0, 0, 0x93b0, 0, 4, 4, 0, 0, 1, 0, 0].map(le));
   const block = Buffer.from([0xfc, 0x0d, 0, 0, 0, 0, 0, 0, 0, 10, 0, 20, 0, 30, 0, 255]);
   const texture = Buffer.concat([Buffer.from([0x41, 0x41, 0x50, 0x4c, 0x0d, 0x0a, 0x1a, 0x0a]), le(head.length), Buffer.from("HEAD"), head, le(block.length + 4), Buffer.from("astc"), le(block.length), block]);
-  await page.route("**/api/download/**", (route) => route.fulfill({ body: texture }));
+  await page.route("**/api/download/**", (route) => new URL(route.request().url()).searchParams.get("path")?.endsWith(".ktx") ? route.fulfill({ body: texture }) : route.fallback());
   await tool(page, "App Resources");
   const list = page.getByRole("table", { name: "Discovered app resources" });
   await expect(list.getByRole("row")).toHaveCount(5);

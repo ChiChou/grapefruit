@@ -1252,6 +1252,12 @@ export const test = baseTest.extend<{ backend: Backend }>({
         "**/api/hermes/**",
         (route) => route.fulfill({ json: { logs: [], total: 0 } }),
       );
+      await page.route("**/api/download/**", async (route) => {
+        const path = new URL(route.request().url()).searchParams.get("path") ?? "";
+        if (path.endsWith(".actionsdata")) return route.fulfill({ body: '{"actions":[{"name":"SearchIntent"}]}' });
+        if (path.endsWith(".plist") || path.endsWith(".archive") || path.endsWith(".mom")) return route.fulfill({ body: backend.archiveXml, contentType: "application/xml" });
+        return route.fallback();
+      });
       await page.route("**/api/devices", (route) => route.fulfill({ json: [] }));
       await page.goto(`${base}/home`);
       await expect(page.getByRole("heading", { name: "Fixture" })).toBeVisible();

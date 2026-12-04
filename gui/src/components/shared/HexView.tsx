@@ -10,9 +10,9 @@ import { HexDiff } from "./HexDiff";
 import "./HexView.css";
 
 export type Stride = 8 | 16 | 32 | 64;
-type Props = { stride?: Stride; base?: string; toolbar?: ReactNode; onCommit?: (patches: Patch[]) => Promise<void> } & ({ data: Uint8Array; source?: never } | { source: ByteSource; data?: never });
+type Props = { onOffset?(offset: number): void; stride?: Stride; base?: string; initialOffset?: number; toolbar?: ReactNode; onCommit?: (patches: Patch[]) => Promise<void> } & ({ data: Uint8Array; source?: never } | { source: ByteSource; data?: never });
 
-export default function HexView({ data, source: supplied, stride = 16, base = "0", toolbar, onCommit }: Props) {
+export default function HexView({ data, source: supplied, stride = 16, base = "0", initialOffset, toolbar, onCommit, onOffset }: Props) {
   const { t } = useTranslation();
   const field = useId();
   const buffer = data?.buffer;
@@ -22,6 +22,9 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
   const [snapshot, setSnapshot] = useState<ByteSource | null>(null);
   const [draft, setDraft] = useState<Draft>(() => new Map());
   const [pending, setPending] = useState(false);
+  useEffect(() => {
+    if (!onCommit) { setSnapshot(null); setDraft(new Map()); }
+  }, [onCommit]);
   const origin = snapshot ?? original;
   const source = useMemo<ByteSource>(() => !draft.size ? origin : { ...origin, read: async (offset, length) => {
     const bytes = (await origin.read(offset, length)).slice();
@@ -55,6 +58,9 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
   const size = range ? Math.min(64, range.length) : 0;
   useEffect(() => { setSelection(null); setError(""); setInput(""); }, [origin]);
   useEffect(() => {
+    if (initialOffset !== undefined && Number.isSafeInteger(initialOffset) && initialOffset >= 0 && initialOffset < origin.size) grid.current?.jumpToOffset(initialOffset);
+  }, [origin, initialOffset]);
+  useEffect(() => {
     if (!size) return;
     let cancelled = false;
     source.read(start, size).then((bytes) => { if (!cancelled) { setLoaded({ source, start, length: size, bytes }); setError(""); } }).catch((reason: unknown) => { if (!cancelled) setError(String(reason)); });
@@ -77,7 +83,7 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
   };
   const discard = () => { setDraft(new Map()); setSnapshot(null); setError(""); };
   const replace = async (start: number, after: Uint8Array) => {
-    if (!snapshot || pending) return;
+    if (!onCommit || !snapshot || pending) return;
     setPending(true);
     try {
       if (after.length > 65536) throw new Error(t("hex_edit_limit"));
@@ -97,7 +103,7 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
     finally { setPending(false); }
   };
   const editByte = (offset: number, before: number, after: number) => {
-    if (pending || !snapshot) return;
+    if (!onCommit || pending || !snapshot) return;
     if (!draft.has(offset) && draft.size >= 1048576) { setError(t("hex_draft_limit")); return; }
     setDraft((current) => {
       const next = new Map(current);
@@ -134,13 +140,13 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
       <select aria-label={t("hex_columns")} title={t("hex_columns")} className="h-7 bg-transparent text-xs text-muted-foreground" value={columns} onChange={(event) => setColumns(Number(event.target.value) as Stride)}>{[8, 16, 32, 64].map((value) => <option key={value} value={value}>{value} B</option>)}</select>
       <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted-foreground">{range ? `${address(range.start)}${range.length > 1 ? `–${address(range.end)}` : ""} / ${range.length} B` : ""}</span>
       {onCommit && !snapshot && <Button type="button" size="sm" variant="ghost" disabled={!origin.size} onClick={() => { setSnapshot(original); grid.current?.jumpToOffset(selection?.focus ?? 0); }}>{t("edit")}</Button>}
-      {snapshot && <><span className="font-mono text-[11px] text-muted-foreground" role="status">{t("hex_modified", { count: draft.size })}</span><Button type="button" size="xs" disabled={pending || !draft.size} onClick={() => void commit()}>{t("commit")}</Button><Button type="button" size="xs" variant="ghost" disabled={pending} onClick={discard}>{t("cancel")}</Button></>}
+      {onCommit && snapshot && <><span className="font-mono text-[11px] text-muted-foreground" role="status">{t("hex_modified", { count: draft.size })}</span><Button type="button" size="xs" disabled={pending || !draft.size} onClick={() => void commit()}>{t("commit")}</Button><Button type="button" size="xs" variant="ghost" disabled={pending} onClick={discard}>{t("cancel")}</Button></>}
       <Button type="button" variant="ghost" size="icon-sm" aria-label={t("copy")} title={range && range.length > 1048576 ? t("hex_copy_limit") : t("copy")} disabled={!range || range.length > 1048576} onClick={() => void copy()}><Copy className="size-3.5" /></Button>
       <Button type="button" variant="ghost" size="icon-sm" aria-label={t("data_inspector")} title={t("data_inspector")} aria-pressed={showInspector} onClick={() => setInspect(!showInspector)}><PanelRight className="size-3.5" /></Button>
     </div>
     {error && <p role="alert" className="border-b px-3 py-1 text-xs text-destructive">{error}</p>}
     <div className="flex min-h-0 flex-1">
-      <HexViewer key={`${source.name}:${source.size}:${base}`} ref={grid} source={origin} modified={draft} onByteChange={snapshot && !pending ? editByte : undefined} onPasteBytes={snapshot && !pending ? (offset, bytes) => void replace(offset, bytes) : undefined} onEditError={setError} stride={columns} base={base} selection={selection} onSelectionChange={setSelection} />
+      <HexViewer key={`${source.name}:${source.size}:${base}`} ref={grid} source={origin} modified={draft} onByteChange={onCommit && snapshot && !pending ? editByte : undefined} onPasteBytes={onCommit && snapshot && !pending ? (offset, bytes) => void replace(offset, bytes) : undefined} onEditError={setError} stride={columns} base={base} selection={selection} onSelectionChange={(next) => { setSelection(next); if (next) onOffset?.(next.focus); }} />
       {showInspector && <aside aria-label={t("data_inspector")} className="w-60 max-w-[35%] shrink-0 overflow-auto border-l">
         <div className="flex h-9 items-center justify-between gap-2 border-b px-3 text-xs"><span>{t("data_inspector")}</span><select aria-label={t("byte_order")} className="bg-transparent text-xs text-muted-foreground" value={little ? "LE" : "BE"} onChange={(event) => setLittle(event.target.value === "LE")}><option>LE</option><option>BE</option></select></div>
         {range ? <dl className="text-xs">{interpretBytes(bytes, little).map((item) => <div key={item.label} className="border-b border-border/40 px-3 py-2"><dt className="text-[11px] text-muted-foreground">{item.label}</dt><dd className="mt-0.5 break-all font-mono select-text">{item.value}</dd></div>)}</dl> : <p className="px-3 py-4 text-xs text-muted-foreground">{t("hex_select_bytes")}</p>}
