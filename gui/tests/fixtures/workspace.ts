@@ -1175,6 +1175,7 @@ export const test = baseTest.extend<{ backend: Backend }>({
                 { name: ".cache", dir: true, size: 0, mtime: Date.now() },
                 { name: ".secret", dir: false, size: 1, mtime: Date.now() },
                 { name: "Fixture", dir: false, size: 4096, mtime: Date.now() },
+                { name: "libfixture.so", dir: false, size: 8192, mtime: Date.now() },
                 { name: "Documents", dir: true, size: 0, mtime: Date.now() },
                 { name: "Music.plist", dir: false, size: 64, mtime: Date.now() },
                 {

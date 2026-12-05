@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { ArtifactPanels } from "./ArtifactPanels";
+import { RemoteFileTab } from "../files/RemoteFileTab";
 import { WorkspaceActions } from "./WorkspaceActions";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "../ui/dropdown-menu";
 import { Ellipsis, X } from "lucide-react";
@@ -29,6 +32,7 @@ const components = {
     ...Object.fromEntries(Object.keys(views).map((component) => [component, function Document({ params }: IDockviewPanelProps) { return <SessionDocument component={component} params={params} />; }])),
     urlScheme: URLDocument,
     file: FileTab,
+    nativeFile: RemoteFileTab,
     apkBrowser: ApkBrowserTab,
     files: FilesTab,
     imagePreview: ImagePreviewTab,
@@ -48,6 +52,9 @@ const components = {
 };
 function Tab(props: IDockviewPanelHeaderProps) {
   const { t } = useTranslation();
+  const artifacts = useContext(ArtifactPanels);
+  const component = props.api.component;
+  if (["nativeFile", "hermesFile", "hermesAnalysis"].includes(component) || artifacts?.panels.some((panel) => panel.id === props.api.id)) return <span data-analysis-tab />;
   const browser = props.api.id === "files_tab";
   if (browser || props.api.id === "home") {
     const title = t(browser ? "file_browser" : "home");
@@ -56,14 +63,16 @@ function Tab(props: IDockviewPanelHeaderProps) {
   return <DockviewDefaultTab {...props} closeActionOverride={() => { const panel = props.containerApi.getPanel(props.api.id); if (panel) close(panel); }} />;
 }
 function Actions({ activePanel, panels }: IDockviewHeaderActionsProps) {
-  const closable = panels.filter((panel) => !["home", "files_tab"].includes(panel.id));
+  const artifacts = useContext(ArtifactPanels);
+  const documents = panels.filter((panel) => !["nativeFile", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifacts?.panels.some((entry) => entry.id === panel.id));
+  const closable = documents.filter((panel) => !["home", "files_tab"].includes(panel.id));
   function closeGroup() {
     const blocked = closable.find((panel) => !canLeave(panel.view.content.element));
     if (blocked) { blocked.api.setActive(); return; }
     for (const panel of closable) panel.api.close();
   }
   return <div className="flex items-center" aria-label="Tab group controls">
-    <WorkspaceActions panel={activePanel} panelCount={panels.length} />
+    <WorkspaceActions panel={activePanel} panelCount={documents.length} />
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" title="Tab group actions" aria-label="Tab group actions" />}><Ellipsis className="size-3.5" /></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">

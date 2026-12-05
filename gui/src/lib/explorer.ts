@@ -57,6 +57,7 @@ export function formatDate(date: Date): string {
 }
 
 export function typeFor(filename: string): string {
+  if (/\.(?:elf|so(?:\.\d+)*)$/i.test(filename)) return "native";
   const ext = filename.split(".").pop()?.toLowerCase();
   if (!ext) return "hex";
   switch (ext) {

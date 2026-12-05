@@ -38,8 +38,8 @@ test("pins lazy code and hex views, synchronizes addresses and jumps from memory
   await page.getByLabel(/^Hex byte 0*1004:/).click();
   await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
   await expect(linear.locator('[data-address="0x1004"]')).toHaveAttribute("data-selected", "true");
-  await page.getByRole("button", { name: "Memory map", exact: true }).click();
-  await page.getByRole("table", { name: "Sections", exact: true }).getByRole("button", { name: ".data", exact: true }).click();
+  await page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Memory map", exact: true }).click();
+  await page.getByRole("table", { name: "Sections", exact: true }).getByRole("row").filter({ has: page.getByRole("button", { name: ".data", exact: true }) }).getByRole("cell").nth(1).click();
   await expect(page.getByRole("tab", { name: "Hex", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel(/^Hex byte 0*1800: 63$/)).toBeVisible();
   await expect(refs).toContainText("data · 0x1000");
@@ -50,10 +50,10 @@ test("links segment membership, section xrefs and the strings table", async ({ p
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "strings.elf", mimeType: "application/octet-stream", buffer: Buffer.from(linkedElf()) });
   await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
-  await page.getByRole("button", { name: "Memory map", exact: true }).click();
-  await page.getByRole("table", { name: "Segments", exact: true }).getByRole("button").first().click();
+  await page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Memory map", exact: true }).click();
+  await page.getByRole("table", { name: "Segments", exact: true }).locator("tbody tr").first().getByRole("cell").nth(2).click();
   await expect(page.getByRole("table", { name: "Sections", exact: true }).locator('tr[data-related="true"]')).toContainText([".text"]);
-  await page.getByRole("table", { name: "Sections", exact: true }).getByRole("button", { name: ".data", exact: true }).click();
+  await page.getByRole("table", { name: "Sections", exact: true }).getByRole("row").filter({ has: page.getByRole("button", { name: ".data", exact: true }) }).getByRole("cell").nth(1).click();
   const refs = page.getByLabel("Cross references", { exact: true });
   await expect(refs).toContainText(".data");
   await expect(refs).toContainText("data · 0x1000");
@@ -72,7 +72,7 @@ test("restores sidebar selection, sizes and split document layout", async ({ pag
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "layout.elf", mimeType: "application/octet-stream", buffer: Buffer.from(linkedElf()) });
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Memory map", exact: true }).click();
+  await page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Memory map", exact: true }).click();
   const handle = page.locator('[data-slot="resizable-handle"][aria-orientation="vertical"]').first();
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x, box.y + box.height / 2);
@@ -89,7 +89,7 @@ test("restores sidebar selection, sizes and split document layout", async ({ pag
   await page.mouse.up();
   await expect(page.locator(".dv-groupview")).toHaveCount(2);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".dv-groupview")).toHaveCount(2);
   await expect.poll(async () => Math.abs((await page.getByRole("region", { name: "Memory map", exact: true }).boundingBox())!.width - before)).toBeLessThan(3);
   await expect(page.getByRole("region", { name: "Hex viewer", exact: true })).toBeVisible();
@@ -100,16 +100,16 @@ test("restores sidebar selection, sizes and split document layout", async ({ pag
 test("symbols navigate without switching the left panel and imports remain inactive", async ({ page }) => {
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "symbols.elf", mimeType: "application/octet-stream", buffer: Buffer.from(symbolElf()) });
-  const symbols = page.getByRole("button", { name: "Browse symbols", exact: true });
-  await symbols.click();
+  const symbols = page.getByRole("toolbar", { name: "Navigation category" });
+  await symbols.getByRole("button", { name: "Symbols", exact: true }).click();
   await page.getByRole("button", { name: /code_target$/ }).click();
   await expect(page.locator('[data-address="0x1008"]')).toHaveAttribute("data-selected", "true");
-  await expect(symbols).toHaveAttribute("aria-pressed", "true");
+  await expect(symbols.getByRole("button", { name: "Symbols", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /data_target$/ }).click();
   await expect(page.getByRole("tab", { name: "Hex", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(symbols).toHaveAttribute("aria-pressed", "true");
+  await expect(symbols.getByRole("button", { name: "Symbols", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: /imported$/ })).toHaveCount(0);
   await page.locator("#binary-history").getByRole("button", { name: "Back", exact: true }).click();
-  await expect(symbols).toHaveAttribute("aria-pressed", "true");
+  await expect(symbols.getByRole("button", { name: "Symbols", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
 });

@@ -1,12 +1,14 @@
+import { viewKey } from "@/lib/analysis/follow";
 import { Activity, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DockviewDefaultTab, DockviewReact, type DockviewApi, type DockviewReadyEvent, type IDockviewHeaderActionsProps, type IDockviewPanelHeaderProps, type IDockviewPanelProps } from "dockview";
-import { key, same } from "@/lib/analysis/model";
+import { key as defaultKey, same } from "@/lib/analysis/model";
 import type { Location } from "@/lib/analysis/types";
 
 interface Params { tab: Location }
 interface Context {
   controls?: ReactNode;
   pinHex: boolean;
+  linked: boolean;
   close(tab: Location): void;
   render(tab: Location, toolbar: HTMLElement | null): ReactNode;
   toolbars: Map<string, HTMLElement>;
@@ -20,7 +22,7 @@ const useAnalysis = () => {
   if (!value) throw new Error("Analysis dock is unavailable");
   return value;
 };
-const panelId = (tab: Location) => `analysis:${key(tab)}`;
+
 
 function Panel({ params, api }: IDockviewPanelProps<Params>) {
   const context = useAnalysis();
@@ -33,13 +35,13 @@ function Panel({ params, api }: IDockviewPanelProps<Params>) {
     return () => { titleDisposable.dispose(); visibilityDisposable.dispose(); };
   }, [api]);
   const content = context.visited.has(api.id) ? context.render(params.tab, visible ? context.toolbars.get(api.id) ?? null : null) : null;
-  const suspend = context.pinHex && ["functions:disassembly", "bytes"].includes(key(params.tab));
+  const suspend = context.linked || context.pinHex && ["functions:disassembly", "bytes"].includes(defaultKey(params.tab));
   return <div role="tabpanel" aria-label={title} hidden={!visible} className="h-full min-h-0 overflow-hidden">{suspend ? <Activity mode={visible ? "visible" : "hidden"}>{content}</Activity> : content}</div>;
 }
 
 function Tab(props: IDockviewPanelHeaderProps<Params>) {
   const context = useAnalysis();
-  const fixed = key(props.params.tab) === "functions:disassembly" || (context.pinHex && key(props.params.tab) === "bytes");
+  const fixed = defaultKey(props.params.tab) === "functions:disassembly" || (context.pinHex && defaultKey(props.params.tab) === "bytes");
   const [selected, setSelected] = useState(props.api.isActive);
   useEffect(() => {
     const disposable = props.containerApi.onDidActivePanelChange((panel) => setSelected(panel?.api.id === props.api.id));
@@ -58,10 +60,11 @@ function Actions({ activePanel, group }: IDockviewHeaderActionsProps) {
   return <div className="flex h-full min-w-0 items-center">{group.api.isActive && controls}<div key={activePanel?.id} ref={ref} className="flex h-full items-center gap-1 px-1" /></div>;
 }
 
-export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, label, select, close, children }: {
+export function AnalysisTabs({ scope, controls, pinHex = false, linked = false, tabs, active, label, select, close, children }: {
   scope: string;
   controls?: ReactNode;
   pinHex?: boolean;
+  linked?: boolean;
   tabs: Location[];
   active: Location;
   label(tab: Location): string;
@@ -69,6 +72,8 @@ export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, la
   close(tab: Location): void;
   children(tab: Location, toolbar: HTMLElement | null): ReactNode;
 }) {
+  const key = useCallback((tab: Location) => linked ? viewKey(tab) : defaultKey(tab), [linked]);
+  const panelId = useCallback((tab: Location) => `analysis:${key(tab)}`, [key]);
   const [api, setApi] = useState<DockviewApi | null>(null);
   const [toolbars, setToolbars] = useState(new Map<string, HTMLElement>());
   const [visited, setVisited] = useState(() => new Set([panelId(active)]));
@@ -97,7 +102,7 @@ export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, la
       return next;
     });
   }, []);
-  const context = useMemo<Context>(() => ({ controls, pinHex, close, render: children, toolbars, visited, bind }), [controls, pinHex, bind, children, close, toolbars, visited]);
+  const context = useMemo<Context>(() => ({ controls, pinHex, linked, close, render: children, toolbars, visited, bind }), [controls, pinHex, linked, bind, children, close, toolbars, visited]);
   const components = useMemo(() => ({ analysis: Panel }), []);
   const ready = useCallback(({ api }: DockviewReadyEvent) => {
     syncing.current = true;
@@ -126,9 +131,9 @@ export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, la
       if (tab && key(tab) !== key(activeRef.current)) selectRef.current(tab);
     });
     return () => disposable.dispose();
-  }, [api]);
+  }, [api, key]);
 
-  useEffect(() => { setVisited((previous) => previous.has(panelId(active)) ? previous : new Set([...previous, panelId(active)])); }, [active]);
+  useEffect(() => { setVisited((previous) => previous.has(panelId(active)) ? previous : new Set([...previous, panelId(active)])); }, [active, panelId]);
 
   useEffect(() => {
     const closeActive = (event: KeyboardEvent) => {
@@ -140,7 +145,7 @@ export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, la
     };
     window.addEventListener("keydown", closeActive, true);
     return () => window.removeEventListener("keydown", closeActive, true);
-  }, [close, pinHex]);
+  }, [close, pinHex, key]);
 
   useEffect(() => {
     if (!api) return;
@@ -162,7 +167,7 @@ export function AnalysisTabs({ scope, controls, pinHex = false, tabs, active, la
     const target = api.getPanel(panelId(activeRef.current)) ?? api.getPanel("analysis:functions:disassembly") ?? api.panels[0];
     if (target && api.activePanel?.id !== target.id) target.api.setActive();
     queueMicrotask(() => { syncing.current = false; });
-  }, [activeKey, api, tabKeys, tabLocations, tabTitles]);
+  }, [activeKey, api, tabKeys, tabLocations, tabTitles, panelId]);
 
   return <AnalysisContext.Provider value={context}><div className="h-full min-h-0"><DockviewReact theme={{ name: "app", className: "dockview-theme-app" }} components={components} defaultRenderer="always" defaultTabComponent={Tab} rightHeaderActionsComponent={Actions} onReady={ready} /></div></AnalysisContext.Provider>;
 }

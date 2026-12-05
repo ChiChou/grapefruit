@@ -192,10 +192,32 @@ test.describe("bundle evidence", () => {
     expect(backend.calls).not.toContain("pins.start");
   });
 
+  test("bundle navigator lives in the rail, preserves views on reload and returns to runtime tools", async ({ page }, info) => {
+    const rail = page.getByRole("navigation", { name: "Navigation", exact: true });
+    const bundle = rail.getByRole("button", { name: "Analyze main.jsbundle", exact: true });
+    await expect(bundle).toHaveAttribute("aria-pressed", "true");
+    await expect(rail.getByRole("separator", { name: "Analysis workspaces" })).toBeVisible();
+    await expect(tab(page, "main.jsbundle")).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /^0x.* main$/ })).toBeVisible();
+    await page.getByRole("button", { name: "Open decompiler view", exact: true }).click();
+    await expect(page.getByRole("tab", { name: /main · Decompiled/ })).toBeVisible();
+    await page.reload();
+    await expect(bundle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("tab", { name: /main · Decompiled/ })).toBeVisible();
+    await rail.getByRole("button", { name: "React Native Runtime", exact: true }).click();
+    await expect(page.getByRole("tab", { name: "Bundles / 0", exact: true })).toBeVisible();
+    await bundle.click();
+    await expect(page.getByRole("tab", { name: /main · Decompiled/ })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("react-native-analysis.png") });
+    await page.getByRole("button", { name: "Close main.jsbundle analysis", exact: true }).click();
+    await expect(bundle).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "React Native Runtime", exact: true })).toBeVisible();
+  });
+
   test("findings link to exact endpoint traffic", async ({ page }, info) => {
-    const navigation = page.getByRole("toolbar", { name: "Analysis navigation" });
-    await expect(navigation.getByRole("button", { name: "Strings", exact: true })).toBeVisible();
-    await expect(navigation.getByRole("button", { name: "Findings", exact: true })).toBeVisible();
+    const navigation = page.getByRole("toolbar", { name: "Analysis history" });
+    await expect(navigation.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+    await expect(page.getByRole("toolbar", { name: "Analysis navigation" })).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("analysis-toolbar.png") });
     await page.route("**/api/history/nsurl/**", (route) => route.fulfill({ json: {
       total: 2,
@@ -204,7 +226,8 @@ test.describe("bundle evidence", () => {
         statusCode: 200, size: "12", startTime: 1000 + index, requestHeaders: {},
       })),
     } }));
-    await page.getByRole("button", { name: "Findings", exact: true }).click();
+    await page.getByRole("button", { name: "Open view", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Findings", exact: true }).click();
     await expect(page.getByRole("row").filter({ hasText: endpoint })).toContainText("endpoint");
     await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
     await page.getByText("Uses / 3", { exact: true }).click();
@@ -215,7 +238,7 @@ test.describe("bundle evidence", () => {
     await expect(page.getByRole("textbox", { name: "Filter requests" })).toBeVisible();
     await expect(page.getByRole("cell", { name: `${endpoint}?id=2`, exact: true })).toBeVisible();
     await expect(page.getByRole("cell", { name: `${endpoint}0`, exact: true })).toHaveCount(0);
-    await tab(page, "main.jsbundle").click();
+    await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Analyze main.jsbundle", exact: true }).click();
     await expect(page.getByRole("button", { name: "Hide matches", exact: true })).toBeVisible();
   });
 
@@ -232,7 +255,7 @@ test.describe("bundle evidence", () => {
         await expect(tab(page, "Traffic / fixture/storage")).toBeVisible();
         await expect(page.getByRole("button", { name: "All channels", exact: true })).toBeVisible();
       }
-      await tab(page, "main.jsbundle").click();
+      await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Analyze main.jsbundle", exact: true }).click();
       await expect(page.getByRole("button", { name: "Hide matches", exact: true })).toBeVisible();
     });
   }
@@ -619,3 +642,131 @@ test(
     ).toHaveCount(0);
   },
 );
+
+test("React Native code views follow the selected function", async ({ page }) => {
+  const { hermes } = await import("../scripts/fixtures/hermes");
+  await page.route("**/api/download/**", (route) => route.fulfill({
+    body: Buffer.from(hermes(["main", "helper"], [[110, 0, 42, 92, 0], [110, 0, 7, 92, 0]])),
+  }));
+  await tool(page, "React Native Runtime");
+  await page.getByRole("tab", { name: "Bundles / 0", exact: true }).click();
+  await page.getByRole("button", { name: "Analyze current bundle", exact: true }).click();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "main · Graph", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open decompiler view", exact: true }).click();
+  await page.getByRole("button", { name: /^0x.* helper$/ }).click();
+  await expect(page.getByRole("tab", { name: /helper · Graph/ })).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: /helper · Decompiled/ })).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: /main · (Graph|Decompiled)/ })).toHaveCount(0);
+  await page.getByRole("tab", { name: /helper · Decompiled/ }).click();
+  await expect(page.locator("pre:visible")).toContainText("7");
+});
+
+test("ELF analysis uses a contextual navigator in the session rail", async ({ page }, info) => {
+  const { linkedElf } = await import("../scripts/fixtures/native");
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: Buffer.from(linkedElf()) }));
+  await tool(page, "Loaded Modules");
+  await moduleAction(page, "Open for analysis");
+  const rail = page.getByRole("navigation", { name: "Navigation", exact: true });
+  const entry = rail.getByRole("button", { name: "Analyze Fixture", exact: true });
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  const category = page.getByRole("toolbar", { name: "Navigation category" });
+  await expect(category.getByRole("button", { name: "Functions", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("navigation", { name: "Analysis sidebar" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Analysis views" }).getByRole("button", { name: "Sections", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Sections", exact: true })).toHaveCount(0);
+  await category.getByRole("button", { name: "Memory map", exact: true }).click();
+  await page.getByRole("table", { name: "Sections", exact: true }).getByRole("button", { name: ".data", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Hex", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByLabel(/^Hex byte 0*1800: 63$/)).toBeVisible();
+  await expect(category.getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.reload();
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  await expect(category.getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: "Hex", exact: true })).toHaveAttribute("aria-selected", "true");
+  await rail.getByRole("button", { name: "Loaded Modules", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Loaded Modules", exact: true })).toBeVisible();
+  await expect(tab(page, "Fixture")).not.toBeVisible();
+  await entry.click();
+  await expect(category.getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const history = page.getByRole("toolbar", { name: "Analysis history" });
+  await expect(history.getByRole("button", { name: "Back", exact: true })).toBeVisible();
+  expect((await history.boundingBox())!.x).toBeLessThan((await page.getByRole("tab", { name: "Hex", exact: true }).boundingBox())!.x);
+  await expect(page.getByRole("toolbar", { name: "Analysis navigation" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Open view", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Checksec", exact: true }).click();
+  await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("elf-session.png") });
+});
+
+test("file browser associates shared libraries with ELF analysis", async ({ page }) => {
+  const { linkedElf } = await import("../scripts/fixtures/native");
+  let requested = "";
+  await page.route("**/api/download/**", (route) => {
+    requested = new URL(route.request().url()).searchParams.get("path") ?? "";
+    return route.fulfill({ body: Buffer.from(linkedElf()) });
+  });
+  await tool(page, "Files");
+  await page.getByRole("treeitem", { name: "~", exact: true }).click();
+  await page.getByRole("button", { name: "libfixture.so", exact: true }).click();
+  const entry = page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Analyze libfixture.so", exact: true });
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Functions", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+  expect(requested).toBe("/home/libfixture.so");
+  await page.getByRole("navigation", { name: "Navigation", exact: true }).getByRole("button", { name: "Files", exact: true }).click();
+  await expect(tab(page, "libfixture.so")).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "libfixture.so", exact: true })).toBeVisible();
+  await entry.click();
+  await page.reload();
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+});
+
+test("file analysis menus are scoped and support keyboard navigation", async ({ page }) => {
+  const title = await page.getByRole("banner").getByText("test.fixture", { exact: true }).locator("..").boundingBox();
+  expect(Math.abs(title!.x + title!.width / 2 - page.viewportSize()!.width / 2)).toBeLessThan(2);
+  const bar = page.getByRole("menubar", { name: "File analysis menu" });
+  await expect(bar).toHaveCount(0);
+  const { linkedElf } = await import("../scripts/fixtures/native");
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: Buffer.from(linkedElf()) }));
+  await tool(page, "Loaded Modules");
+  await moduleAction(page, "Open for analysis");
+  await bar.getByRole("menuitem", { name: "File", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Download", exact: true })).not.toHaveAttribute("aria-haspopup", "menu");
+  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Bookmarks", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: /Open as/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await bar.getByRole("menuitem", { name: "Bookmarks", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Add Bookmark", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "Bookmarks", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Remove Bookmark", exact: true }).click();
+  await bar.getByRole("menuitem", { name: "View", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Hex", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Reset workspace/i })).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitem", { name: "Go to address", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await bar.getByRole("menuitem", { name: "View", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Checksec", exact: true }).click();
+  await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
+  const menu = await bar.boundingBox();
+  const history = await page.getByRole("toolbar", { name: "Analysis history" }).boundingBox();
+  expect(Math.abs(menu!.y - history!.y)).toBeLessThan(3);
+  expect(history!.x + history!.width).toBeLessThan(menu!.x);
+  const rail = await page.getByRole("navigation", { name: "Navigation", exact: true }).boundingBox();
+  expect(menu!.x).toBeGreaterThanOrEqual(rail!.x + rail!.width);
+  const fileBar = page.getByLabel("File workspace bar", { exact: true });
+  const row = await fileBar.boundingBox();
+  const filename = await fileBar.getByText("Fixture", { exact: true }).boundingBox();
+  expect(Math.abs(filename!.x + filename!.width / 2 - (row!.x + row!.width / 2))).toBeLessThan(4);
+  const close = page.getByRole("button", { name: "Close Fixture analysis", exact: true });
+  const closeBox = await close.boundingBox();
+  expect(Math.abs(closeBox!.y - menu!.y)).toBeLessThan(3);
+  expect(closeBox!.x + closeBox!.width).toBeGreaterThan(page.viewportSize()!.width - 8);
+  const chrome = await page.getByRole("banner").boundingBox();
+  expect(menu!.y).toBe(chrome!.y + chrome!.height);
+  await tool(page, "Loaded Modules");
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Frida Console", exact: true })).toBeVisible();
+});

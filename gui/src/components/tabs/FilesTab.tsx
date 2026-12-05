@@ -242,6 +242,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         car: "assetCatalog",
         dex: "dexViewer",
         hermes: "hermesFile",
+        native: "nativeFile",
       };
 
       const component = componentMap[type];

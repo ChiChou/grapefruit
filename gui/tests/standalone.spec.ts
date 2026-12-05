@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { linkedElf } from "../scripts/fixtures/native";
 
-test("standalone rail keeps the memory map beside code and defaults to address-byte columns", async ({ page }, info) => {
+test("ELF contextual navigator keeps the memory map beside code and defaults to address-byte columns", async ({ page }, info) => {
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "mobile.elf", mimeType: "application/octet-stream", buffer: Buffer.from(linkedElf()) });
   const linear = page.getByRole("region", { name: "Linear disassembly", exact: true });
@@ -9,8 +9,9 @@ test("standalone rail keeps the memory map beside code and defaults to address-b
   const columns = await linear.locator('[data-address="0x1000"] button').first().locator("span").evaluateAll((spans) => spans.slice(0, 3).map((span) => span.getBoundingClientRect().x));
   expect(columns[1]).toBeGreaterThan(columns[0]);
   expect(columns[2]).toBeGreaterThan(columns[1]);
-  const rail = page.getByRole("navigation", { name: "Analysis sidebar" });
-  await rail.getByRole("button", { name: "Memory map", exact: true }).click();
+  const category = page.getByRole("toolbar", { name: "Navigation category" });
+  await expect(page.getByRole("navigation", { name: "Analysis sidebar" })).toHaveCount(0);
+  await category.getByRole("button", { name: "Memory map", exact: true }).click();
   await expect(page.getByRole("table", { name: "Segments", exact: true })).toBeVisible();
   await expect(page.getByRole("table", { name: "Sections", exact: true })).toBeVisible();
   await expect(linear).toBeVisible();
@@ -22,16 +23,16 @@ test("standalone rail keeps the memory map beside code and defaults to address-b
   await expect(linear).toBeVisible();
   await page.getByRole("button", { name: "Open graph view", exact: true }).click();
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
-  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
+  await page.getByRole("button", { name: "Linear view", exact: true }).click();
   await expect(linear).toBeVisible();
-  await rail.getByRole("button", { name: "Memory map", exact: true }).click();
+  await category.getByRole("button", { name: "Functions", exact: true }).click();
   await expect(page.getByRole("table", { name: "Segments", exact: true })).toHaveCount(0);
-  await rail.getByRole("button", { name: "Memory map", exact: true }).click();
-  await rail.getByRole("button", { name: "Binary overview", exact: true }).click();
+  await category.getByRole("button", { name: "Memory map", exact: true }).click();
+  await category.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   await expect(page.getByRole("tabpanel", { name: "Overview", exact: true })).toHaveCount(0);
   await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
-  await rail.getByRole("button", { name: "Memory map", exact: true }).click();
+  await category.getByRole("button", { name: "Memory map", exact: true }).click();
   const back = page.locator("#binary-history").getByRole("button", { name: "Back", exact: true });
   const fileTabs = page.getByRole("navigation", { name: "Binary workspaces" });
   expect((await back.boundingBox())!.x).toBeLessThan((await fileTabs.boundingBox())!.x);

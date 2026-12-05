@@ -18,72 +18,10 @@ async function mount(page: Page) {
   await expect(page.getByRole("heading", { name: "Fixture", exact: true })).toBeVisible();
 }
 
-test("target picker keeps the workspace until selection and supports keyboard switching", async ({ page }) => {
+test("session identity lives in the top chrome and Session returns to the launcher", async ({ page }) => {
   await mount(page);
-  const route = page.getByTestId("fixture-route");
-  const original = "/workspace/fruity/fixture/app/test.fixture/general";
-  await page.evaluate(() => { (window as any).workspaceHeader = Array.from(document.querySelectorAll("header")).find((header) => header.getBoundingClientRect().height > 0); });
-  const trigger = page.getByRole("button", { name: "Switch session", exact: true });
-  await trigger.click();
-  const picker = page.getByRole("dialog", { name: "Switch session" });
-  await expect(picker.getByRole("combobox", { name: "Device" })).toContainText("iPhone");
-  const search = picker.getByRole("searchbox");
-  await expect(search).toBeFocused();
-  const current = picker.getByRole("link", { name: "Fixture test.fixture Current target", exact: true });
-  await expect(current).toHaveAttribute("aria-current", "page");
-  await expect(current).toHaveAttribute("href", original);
-  await search.fill("unknown");
-  await expect(picker.getByRole("status")).toHaveText("No results found");
-  await expect(route).toHaveText(original);
-  await search.press("Escape");
-  await expect(picker).toBeHidden();
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  await current.click();
-  await expect(picker).toBeHidden();
-  await expect(route).toHaveText(original);
-  await trigger.click();
-  await search.fill("com.apple.mail");
-  await search.press("ArrowDown");
-  await expect(picker.getByRole("link", { name: "Mail com.apple.mail", exact: true })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(picker).toBeHidden();
-  await expect(route).toHaveText("/workspace/fruity/fixture/app/com.apple.mail");
-  expect(await page.evaluate(() => (window as any).workspaceHeader === Array.from(document.querySelectorAll("header")).find((header) => header.getBoundingClientRect().height > 0))).toBe(true);
-});
-
-test("device and process selection switch the current workspace without a new-window action", async ({ page }) => {
-  await mount(page);
-  await page.getByRole("button", { name: "Switch session", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Switch session" });
-  await picker.getByRole("combobox", { name: "Device" }).click();
-  await page.getByRole("option", { name: "Pixel", exact: true }).click();
-  await expect(picker.getByRole("link", { name: "Camera com.android.camera 52", exact: true })).toHaveAttribute("href", "/workspace/droid/android/app/com.android.camera");
-  await picker.getByRole("button", { name: "Processes", exact: true }).click();
-  await picker.getByRole("searchbox").fill("123");
-  const process = picker.getByRole("link", { name: "System Service /system/bin/service 123", exact: true });
-  const destination = "/workspace/droid/android/daemon/123?name=System%20Service";
-  await expect(process).toHaveAttribute("href", destination);
-  await expect(picker.getByRole("link", { name: /Open in new window/ })).toHaveCount(0);
-  await expect(process).not.toHaveAttribute("target", "_blank");
-  await process.click();
-  await expect(picker).toBeHidden();
-  await expect(page.getByTestId("fixture-route")).toHaveText(destination);
-
-});
-
-test("empty and failed device discovery retain access to device management and retry", async ({ page }) => {
-  await mount(page);
-  let failed = false;
-  await page.route("**/api/devices", (route) => failed ? route.fulfill({ status: 503 }) : route.fulfill({ json: [] }));
-  await page.getByRole("button", { name: "Switch session", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Switch session" });
-  await expect(picker.getByRole("status")).toHaveText("No devices found");
-  await expect(picker.getByRole("link", { name: "Manage devices" })).toBeVisible();
-  failed = true;
-  await picker.getByRole("button", { name: "Reload" }).click();
-  await expect(picker.getByRole("alert")).toHaveText("Failed to fetch devices");
-  failed = false;
-  await picker.getByRole("button", { name: "Reload" }).click();
-  await expect(picker.getByRole("status")).toHaveText("No devices found");
+  const chrome = page.getByRole("banner");
+  await expect(chrome.getByText("test.fixture", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch session", exact: true })).toHaveCount(0);
+  await expect(chrome.getByRole("link", { name: "Session", exact: true })).toHaveAttribute("href", "/");
 });

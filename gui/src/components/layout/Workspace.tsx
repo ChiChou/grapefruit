@@ -1,3 +1,4 @@
+import { ArtifactPanels, ArtifactMount, useArtifactPanels } from "./ArtifactPanels";
 import { panel as nativePanel, type View as NativeView } from "@/lib/disasm/panels";
 import { TransferProvider } from "@/context/TransferContext";
 import { URLProvider } from "@/context/URLContext";
@@ -27,6 +28,9 @@ import { canLeave } from "@/lib/close-document";
 import { Documents } from "./Documents";
 
 function WorkspaceContent() {
+  const artifacts = useArtifactPanels();
+  const { select: selectArtifact, active: activeArtifact } = artifacts;
+  const artifact = artifacts.panels.find((panel) => panel.id === artifacts.active);
   const { t } = useTranslation();
   const { focusRequest, runRequest } = useRepl();
   const lastFocus = useRef(focusRequest);
@@ -58,13 +62,21 @@ function WorkspaceContent() {
   const pending = useRef<AddPanelOptions[]>([]);
   const lastPid = useRef(pid);
   if (pid !== undefined) lastPid.current = pid;
+  const lastDocument = useRef("home");
+  const artifactIds = useRef(new Set<string>());
+  artifactIds.current = new Set(artifacts.panels.map((panel) => panel.id));
+  const showDocuments = useCallback(() => {
+    dock?.getPanel(lastDocument.current)?.api.setActive();
+    selectArtifact(undefined);
+  }, [dock, selectArtifact]);
   const selectTool = useCallback((name: string) => {
-    setTool(name); setSidebarVisible(true);
-  }, []);
+    showDocuments(); setTool(name); setSidebarVisible(true);
+  }, [showDocuments]);
   const toggleTool = useCallback((name: string) => {
-    if (name === tool && sidebarVisible) setSidebarVisible(false);
+    showDocuments();
+    if (!activeArtifact && name === tool && sidebarVisible) setSidebarVisible(false);
     else { setTool(name); setSidebarVisible(true); }
-  }, [sidebarVisible, tool]);
+  }, [sidebarVisible, tool, activeArtifact, showDocuments]);
   const open = useCallback((input: AddPanelOptions) => {
     const launch = (input: AddPanelOptions) => {
     if (["traceSummary", "r2Search", "typeEditor"].includes(input.component)) return;
@@ -72,6 +84,7 @@ function WorkspaceContent() {
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
     if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
     if (["modules", "classes", "swift", "il2cpp", "urls", "extensions", "components", "hooks", "flutter", "react-native"].includes(options.component)) { selectTool(options.component); return; }
+    selectArtifact(options.id);
     if (dock) {
       const existing = dock.getPanel(options.id);
       if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
@@ -90,7 +103,7 @@ function WorkspaceContent() {
       }
     }
     launch(input);
-  }, [dock, selectTool, platform, fruity, droid]);
+  }, [dock, selectTool, platform, fruity, droid, selectArtifact]);
   const onReady = useCallback(({ api }: DockviewReadyEvent) => {
     try {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
@@ -117,10 +130,13 @@ function WorkspaceContent() {
     };
     save();
     api.onDidLayoutChange(save);
-    api.onDidActivePanelChange(save);
+    api.onDidActivePanelChange((panel) => {
+      if (panel && !["file", "nativeFile", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifactIds.current.has(panel.id)) lastDocument.current = panel.id;
+      save(); selectArtifact(panel?.id);
+    });
     api.onDidMaximizedGroupChange(() => setMaximized(api.activePanel?.api.isMaximized() ?? false));
     setDock(api);
-  }, [storageKey, device, mode, target, t]);
+  }, [storageKey, device, mode, target, t, selectArtifact]);
   useEffect(() => {
     if (!dock || !route) return;
     if (["classes", "swift", "modules", "urls", "extensions", "components", "il2cpp", "hooks", "flutter", "react-native"].includes(route)) selectTool(route);
@@ -196,20 +212,29 @@ function WorkspaceContent() {
     if (panel && panel.api.group.panels.length > 1) panel.api.moveTo({ group: panel.api.group, position });
   };
   const context = useMemo(() => ({ api: dock, openSingletonPanel: open, openFilePanel: open, resetLayout: reset }), [dock, open, reset]);
-  return <R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}><TransferProvider workspace={`${platform}:${device}:${mode}:${target}`}>
+  return <ArtifactPanels.Provider value={artifacts}><R2Provider storageKey={`${device}:${mode}:${target}`}><DockContext.Provider value={context}><TransferProvider workspace={`${platform}:${device}:${mode}:${target}`}>
     <WorkspaceActionsContext.Provider value={{ sidebarVisible, bottomPanelVisible, onToggleSidebar: () => setSidebarVisible((v) => !v), onTogglePanel: () => setBottomPanelVisible((v) => !v), onOpenCommandPalette: () => setPalette(true), onResetLayout: reset, canSplit, onSplit: split, maximized, onMaximize: (target) => { const panel = target ?? dock?.activePanel; if (!panel) return; if (panel.api.isMaximized()) panel.api.exitMaximized(); else panel.api.maximize(); setMaximized(panel.api.isMaximized()); } }}>
       <WorkspaceControls />
       <div className="flex h-full min-h-0">
-        <ActivityBar selected={tool} visible={sidebarVisible} select={toggleTool} />
+        <ActivityBar selected={artifact ? artifact.id : tool} visible={sidebarVisible} select={toggleTool} artifacts={artifacts.panels} selectArtifact={(panel) => { panel.api.setActive(); selectArtifact(panel.id); setSidebarVisible(artifact?.id === panel.id ? !sidebarVisible : true); }} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {artifact && <div aria-label="File workspace bar" className="native-chrome grid h-8 shrink-0 grid-cols-[minmax(300px,1fr)_minmax(0,1fr)_minmax(300px,1fr)] items-center border-b bg-sidebar/40 pl-2 pr-1">
+            <div className="flex h-full items-center"><div className="mr-1 flex h-full shrink-0 items-center border-r pr-1"><ArtifactMount element={artifact.history} /></div><ArtifactMount element={artifact.actions} /></div>
+            <span className="truncate text-center text-xs text-muted-foreground" title={artifact.title}>{artifact.title}</span>
+            <button aria-label={`Close ${artifact.title} analysis`} title="Close analysis workspace" onClick={artifact.close} className="flex size-7 items-center justify-center justify-self-end rounded text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline focus-visible:outline-ring">×</button>
+          </div>}
+          <div className="min-h-0 flex-1">
         <ResizablePanelGroup orientation="horizontal" autoSaveId={`${storageKey}:sidebar-size`}>
           <ResizablePanel id="tools" panelRef={sidebar} defaultSize={sidebarVisible ? "300px" : "0px"} minSize="240px" maxSize="45%" collapsible collapsedSize={0} onResize={(size) => setSidebarVisible(size.inPixels > 0)}>
-            <div hidden={!sidebarVisible} className="h-full"><ToolPanel tool={tool} filePath={filePath} document={activeDocument} /></div>
+            <div hidden={!sidebarVisible || !!artifact} className="h-full"><ToolPanel tool={tool} filePath={filePath} document={activeDocument} /></div>
+            {artifacts.panels.map((panel) => <div key={panel.id} hidden={!sidebarVisible || artifact !== panel} className="flex h-full flex-col"><div className="min-h-0 flex-1"><ArtifactMount element={panel.sidebar} /></div></div>)}
           </ResizablePanel>
           <ResizableHandle />
           <ResizablePanel id="stage" minSize="35%">
             <ResizablePanelGroup orientation="vertical" autoSaveId={`${storageKey}:output-size`}>
               <ResizablePanel id="documents" minSize="20%">
-                <section aria-label={t("documents")} className="h-full min-w-0">{(!legacyLayout || lastPid.current !== undefined) && <Documents key={storageKey} onReady={onReady} />}</section>
+                <section hidden={!!artifact} aria-label={t("documents")} className="h-full min-w-0">{(!legacyLayout || lastPid.current !== undefined) && <Documents key={storageKey} onReady={onReady} />}</section>
+                {artifacts.panels.map((panel) => <section key={panel.id} hidden={artifact !== panel} aria-label={`${panel.title} analysis`} className="h-full min-w-0"><ArtifactMount element={panel.stage} /></section>)}
               </ResizablePanel>
               <ResizableHandle />
               <ResizablePanel id="bottom" panelRef={bottom} defaultSize={bottomPanelVisible ? "25%" : "32px"} minSize="160px" collapsible collapsedSize="32px" onResize={(size) => setBottomPanelVisible(size.inPixels > 33)}>
@@ -218,12 +243,14 @@ function WorkspaceContent() {
             </ResizablePanelGroup>
           </ResizablePanel>
         </ResizablePanelGroup>
+          </div>
+        </div>
       </div>
       <StatusBar />
       <CommandPalette open={palette} onOpenChange={setPalette} />
       <Shortcuts dock={dock} />
     </WorkspaceActionsContext.Provider>
-  </TransferProvider></DockContext.Provider></R2Provider>;
+  </TransferProvider></DockContext.Provider></R2Provider></ArtifactPanels.Provider>;
 }
 
 export function Workspace() {

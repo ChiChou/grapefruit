@@ -36,7 +36,7 @@ test("StrictMode session serves RPC, switches target, and detaches on the logo",
   await expect(page.getByTestId("session-reply")).toHaveText("first");
   expect(sessions).toHaveLength(1);
   const nav = page.getByRole("navigation", { name: "Workspace navigation" });
-  await expect(page.getByRole("button", { name: "Switch session" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Switch session" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Binaries" })).toBeVisible();
   await page.getByRole("link", { name: "Second target" }).click();
   await expect(page.getByTestId("session-reply")).toHaveText("second");

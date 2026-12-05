@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FileCode, MonitorSmartphone } from "lucide-react";
-import { TargetPicker } from "./TargetPicker";
 import { DarkmodeToggle } from "../shared/DarkmodeToggle";
 import { LanguageSelector } from "../shared/LanguageSelector";
 import logo from "@/assets/grapefruit.svg";
@@ -75,21 +74,23 @@ export function Shell() {
               <FileCode className="h-3.5 w-3.5" />{t("file_workspaces")}
             </Link>
           </nav>
+          {target && <div className="flex min-w-0 flex-1 items-center justify-center gap-2 lg:absolute lg:left-1/2 lg:w-[calc(100%-760px)] lg:-translate-x-1/2" title={session?.target}>
+            {session?.mode === "app" && session.device && session.target && <AppIcon device={session.device} identifier={session.target} className="size-5 shrink-0 rounded" />}
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{session?.mode === "app" ? session.target : title || session?.target}</span>
+          </div>}
+          {target && <div id="workspace-controls" className="ml-auto flex shrink-0 items-center gap-1" />}
           {pathname.startsWith("/files") && <div id="binary-history" className="flex shrink-0 items-center gap-0.5 empty:hidden" />}
           <BinaryWorkspaces visible={pathname.startsWith("/files")} />
           {pathname.startsWith("/files") && <div id="binary-actions" className="flex shrink-0 items-center gap-1 empty:hidden" />}
-          <div className="ml-auto flex shrink-0 items-center gap-1"><LanguageSelector /><DarkmodeToggle /></div>
+          <div className={`${target ? "" : "ml-auto"} flex shrink-0 items-center gap-1`}><LanguageSelector /><DarkmodeToggle /></div>
         </header>
-        <div className={`native-chrome flex h-9 shrink-0 items-center gap-3 border-b bg-sidebar/40 px-3 ${(pathname.startsWith("/files") || pathname === "/" || pathname.startsWith("/list/")) ? "hidden" : ""}`}>
-          {target && <TargetPicker />}
-          {session?.mode === "app" && session.device && session.target && <AppIcon device={session.device} identifier={session.target} className="size-5 rounded" />}
+        <div className={`native-chrome flex h-9 shrink-0 items-center gap-3 border-b bg-sidebar/40 px-3 ${(target || pathname.startsWith("/files") || pathname === "/" || pathname.startsWith("/list/")) ? "hidden" : ""}`}>
           <div className="page-chrome flex min-w-0 flex-1 items-center gap-3">
             <div id="page-chrome-context" className="min-w-0 shrink-0 empty:hidden" />
             <span className="page-chrome-title min-w-0 flex-1 truncate text-xs text-muted-foreground">{title || (target ? t("file_target") : pathname.startsWith("/files") ? t("file_workspaces") : t("devices"))}</span>
             <div id="page-chrome-search" className="flex min-w-0 flex-1 justify-center empty:hidden" />
           </div>
           <div id="page-chrome-actions" className="flex shrink-0 items-center gap-1 empty:hidden" />
-          {target && <div id="workspace-controls" className="flex items-center gap-1" />}
         </div>
         <main className="min-h-0 min-w-0 flex-1"><Outlet /></main>
         <div className="native-chrome flex h-6 shrink-0 items-center border-t bg-sidebar text-[11px] text-muted-foreground">

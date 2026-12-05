@@ -96,3 +96,7 @@
 .page-chrome:has(#page-chrome-search:not(:empty)) .page-chrome-title {
   display: none;
 }
+
+.dockview-theme-app .dv-tab:has([data-analysis-tab]) {
+  display: none;
+}

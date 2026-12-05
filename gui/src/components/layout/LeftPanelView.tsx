@@ -1,7 +1,9 @@
+import { SiReact } from "@icons-pack/react-simple-icons";
+import type { ArtifactPanel } from "./ArtifactPanels";
 import { ErrorBoundary } from "../shared/ErrorBoundary";
 import { FilesPanel } from "../panels/FilesPanel";
 import { useRef, useState } from "react";
-import { FolderSearch, ScanLine, Info } from "lucide-react";
+import { FileCode, FolderSearch, ScanLine, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSession } from "@/context/SessionContext";
 import { useRuntimes } from "@/context/RuntimeContext";
@@ -31,7 +33,7 @@ export const groupFor = (tool: string) => foundation.has(tool) ? "foundation" : 
 
 const activityOrder = ["inspect", "files", "classes", "modules", "hooks", "swift", "il2cpp", "flutter", "react-native", "components", "urls", "extensions"];
 
-export function ActivityBar({ selected, visible, select }: { selected: string; visible: boolean; select(tool: string): void }) {
+export function ActivityBar({ selected, visible, select, artifacts = [], selectArtifact }: { selected: string; visible: boolean; select(tool: string): void; artifacts?: ArtifactPanel[]; selectArtifact?(panel: ArtifactPanel): void }) {
   const { t } = useTranslation();
   const { platform, mode } = useSession();
   const runtimes = useRuntimes();
@@ -48,6 +50,8 @@ export function ActivityBar({ selected, visible, select }: { selected: string; v
       onClick={() => select(item.route)}
       className="flex h-12 w-full shrink-0 items-center justify-center border-l-2 border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:border-l-primary aria-pressed:bg-muted/60 aria-pressed:text-foreground"
     ><item.icon aria-hidden="true" className="size-6" /></TooltipTrigger><TooltipContent side="right" sideOffset={8} className="font-medium">{t(item.label)}</TooltipContent></Tooltip>)}
+    {artifacts.length > 0 && <div role="separator" aria-label="Analysis workspaces" className="mx-3 my-2 border-t" />}
+    {artifacts.map((panel, index) => <Tooltip key={panel.id}><TooltipTrigger aria-label={`Analyze ${panel.title}`} aria-pressed={selected === panel.id && visible} onClick={() => selectArtifact?.(panel)} style={{ color: panel.accent, borderLeftColor: selected === panel.id && visible ? panel.accent : "transparent" }} className="relative flex h-12 w-full shrink-0 items-center justify-center border-l-2 hover:bg-muted/50 aria-pressed:bg-muted/60 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring">{panel.kind === "hermes" ? <SiReact aria-hidden="true" className="size-6" /> : <FileCode aria-hidden="true" className="size-6" />}<span className="absolute bottom-1 right-1 text-[9px]">{index + 1}</span></TooltipTrigger><TooltipContent side="right">{panel.title} · Analysis</TooltipContent></Tooltip>)}
   </nav>;
 }
 
