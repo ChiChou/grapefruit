@@ -131,49 +131,21 @@ async function testChecksec() {
 
   await test("checksec.main returns MachO security flags", async () => {
     const r = checksec.main();
-    assertKeys(
-      r as unknown as Record<string, unknown>,
-      [
-        "pie",
-        "nx",
-        "canary",
-        "arc",
-        "rpath",
-        "codesign",
-        "encryption",
-        "stripped",
-        "fortify",
-        "pac",
-      ],
-      "checksec.main",
-    );
-    assertType(r.pie, "boolean", "pie");
-    assertType(r.canary, "boolean", "canary");
-    assertType(r.arc, "boolean", "arc");
-    assertArray(r.rpath, "rpath");
-    assertType(r.codesign, "boolean", "codesign");
-    assertType(r.stripped, "boolean", "stripped");
-    assertKeys(
-      r.fortify as unknown as Record<string, unknown>,
-      ["fortified", "fortifiable"],
-      "fortify",
-    );
-    console.log(
-      `    pie=${r.pie} nx=${r.nx} canary=${r.canary} arc=${r.arc} codesign=${r.codesign}`,
-    );
-    console.log(
-      `    encryption=${r.encryption} stripped=${r.stripped} pac=${r.pac}`,
-    );
-    console.log(
-      `    fortify: ${r.fortify.fortified}/${r.fortify.fortifiable}`,
-    );
+    assertArray(r.checks, "checks");
+    assert(r.source === "memory", "should report memory provenance");
+    for (const id of ["pie", "nx", "canary", "arc", "fortify", "pac"]) {
+      const check = r.checks.find((entry) => entry.id === id);
+      assert(check !== undefined, `missing ${id} check`);
+      assertType(check!.status, "string", `${id}.status`);
+      assertArray(check!.evidence, `${id}.evidence`);
+    }
   });
 
   await test("checksec.all returns array of results", async () => {
     const all = checksec.all();
     assertArray(all, "all");
     assertNonEmpty(all, "all");
-    assertType(all[0].pie, "boolean", "first.pie");
+    assert(all.every((row) => "error" in row || Array.isArray(row.checks)), "each module has a report or error");
     const main = all.filter((mod) => mod.isMain);
     assert(
       main.length === 1,
@@ -194,8 +166,7 @@ async function testChecksec() {
     const [main] = Process.enumerateModules();
     const r = checksec.single(main.name);
     assert(r !== undefined, "should find main module by name");
-    assertType(r!.pie, "boolean", "pie");
-    console.log(`    checked ${main.name}: pie=${r!.pie}`);
+    assertArray(r!.checks, "checks");
   });
 
   await test("checksec.single returns undefined for unknown module", async () => {

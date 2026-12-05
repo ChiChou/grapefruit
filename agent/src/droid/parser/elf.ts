@@ -1,3 +1,4 @@
+import { collect } from "../../common/checksec/collect.js";
 const ELFMAG = 0x464c457f; // "\x7fELF" as little-endian uint32
 const ELFCLASS64 = 2;
 const ELFDATA2MSB = 2;
@@ -144,11 +145,11 @@ export interface ELFParsed {
   eMachine: number;
   phdrs: PhdrInfo[];
   dyn: DynEntry[];
-  sections: ModuleSectionDetails[];
-  symbols: ModuleSymbolDetails[];
-  exports: ModuleExportDetails[];
-  imports: ModuleImportDetails[];
-  names: Set<string>;
+  sections?: ModuleSectionDetails[];
+  symbols?: ModuleSymbolDetails[];
+  exports?: ModuleExportDetails[];
+  imports?: ModuleImportDetails[];
+  errors: string[];
 }
 
 export function parseELF(mod: Module): ELFParsed {
@@ -179,14 +180,12 @@ export function parseELF(mod: Module): ELFParsed {
   const bias = base.sub(load.vaddr);
   const dyn = parseDynamic(bias, is64, phdrs);
 
-  const sections = mod.enumerateSections();
-  const symbols = mod.enumerateSymbols();
-  const exports = mod.enumerateExports();
-  const imports = mod.enumerateImports();
-
-  const names = new Set<string>();
-  for (const e of exports) names.add(e.name);
-  for (const i of imports) names.add(i.name);
+  const errors: string[] = [];
+  const read = collect(errors);
+  const sections = read("sections", () => mod.enumerateSections());
+  const symbols = read("symbols", () => mod.enumerateSymbols());
+  const exports = read("exports", () => mod.enumerateExports());
+  const imports = read("imports", () => mod.enumerateImports());
 
   return {
     base,
@@ -200,7 +199,7 @@ export function parseELF(mod: Module): ELFParsed {
     symbols,
     exports,
     imports,
-    names,
+    errors,
   };
 }
 

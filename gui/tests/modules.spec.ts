@@ -1,3 +1,4 @@
+import { evaluate } from "../../agent/src/common/checksec/index.ts";
 import { expect } from "@playwright/test";
 import { test, base, tool, moduleAction, tab } from "./fixtures/workspace.ts";
 
@@ -191,7 +192,11 @@ test.describe("bundle evidence", () => {
     expect(backend.calls).not.toContain("pins.start");
   });
 
-  test("findings link to exact endpoint traffic", async ({ page }) => {
+  test("findings link to exact endpoint traffic", async ({ page }, info) => {
+    const navigation = page.getByRole("toolbar", { name: "Analysis navigation" });
+    await expect(navigation.getByRole("button", { name: "Strings", exact: true })).toBeVisible();
+    await expect(navigation.getByRole("button", { name: "Findings", exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("analysis-toolbar.png") });
     await page.route("**/api/history/nsurl/**", (route) => route.fulfill({ json: {
       total: 2,
       requests: ["?id=2", "0"].map((suffix, index) => ({
@@ -262,15 +267,15 @@ test(
     for (
       const name of [
         "PIE",
-        "NX",
+        "NX stack",
         "Canary",
         "ARC",
         "Code signature",
-        "Encryption",
+        "Encryption declaration",
         "Stripped",
         "Fortify",
         "PAC",
-        "Secure malloc",
+        "Typed allocation",
       ]
     ) await expect(details.getByText(name, { exact: true })).toBeVisible();
     for (
@@ -503,16 +508,7 @@ test("Android Mitigations keeps healthy modules usable after a read failure", as
     {
       name: "libchrome.so",
       path: "/data/app/libchrome.so",
-      pie: true,
-      nx: true,
-      canary: true,
-      stripped: true,
-      fortify: { fortified: 2, fortifiable: 3 },
-      relro: "full",
-      safeStack: false,
-      cfi: { clang: "none", bti: true },
-      rpath: false,
-      runpath: false,
+      ...evaluate({ format: "ELF", source: "memory", arch: "ARM64", fileType: "DYN", imports: [], symbols: [], segments: [{ name: "GNU_RELRO", permissions: "r--" }], dynamic: [{ tag: "BIND_NOW", value: 0 }], properties: { bti: true } }),
     },
   ];
   await page.goto("/workspace/droid/fixture/app/test.fixture");
@@ -527,7 +523,7 @@ test("Android Mitigations keeps healthy modules usable after a read failure", as
   await expect(details.getByRole("rowheader", { name: /libchrome.so/ }))
     .toBeVisible();
   await expect(details.getByText("RELRO", { exact: true })).toBeVisible();
-  await expect(details.getByText("full", { exact: true })).toBeVisible();
+  await expect(details.getByText("Full", { exact: true })).toBeVisible();
   await expect(details.getByText("BTI", { exact: true })).toBeVisible();
   await expect(details.getByRole("alert")).toHaveCount(1);
 });

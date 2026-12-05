@@ -432,53 +432,23 @@ async function testChecksec() {
       console.log("    (no native modules in /data/app, skipping assertions)");
       return;
     }
-    const first = all[0];
-    assertKeys(
-      first as unknown as Record<string, unknown>,
-      [
-        "relro",
-        "nx",
-        "pie",
-        "canary",
-        "rpath",
-        "runpath",
-        "stripped",
-        "fortify",
-        "safeStack",
-        "cfi",
-      ],
-      "checksec entry",
-    );
-    assertType(first.nx, "boolean", "nx");
-    assertType(first.canary, "boolean", "canary");
-    assertType(first.rpath, "boolean", "rpath");
-    assertType(first.runpath, "boolean", "runpath");
-    assertType(first.stripped, "boolean", "stripped");
-    assertType(first.safeStack, "boolean", "safeStack");
-    assertKeys(
-      first.fortify as unknown as Record<string, unknown>,
-      ["fortified", "fortifiable"],
-      "fortify",
-    );
-    assertKeys(
-      first.cfi as unknown as Record<string, unknown>,
-      ["clang"],
-      "cfi",
-    );
-    console.log(
-      `    ${all.length} modules checked`,
-    );
-    console.log(
-      `    first: relro=${first.relro} nx=${first.nx} pie=${first.pie} canary=${first.canary}`,
-    );
+    for (const row of all) {
+      if ("error" in row) { assertType(row.error, "string", "error"); continue; }
+      assertArray(row.checks, "checks");
+      assert(row.source === "memory", "should report memory provenance");
+      for (const id of ["relro", "nx", "pie", "canary", "fortify", "cfi"]) {
+        const check = row.checks.find((entry) => entry.id === id);
+        assert(check !== undefined, `missing ${id} check`);
+        assertArray(check!.evidence, `${id}.evidence`);
+      }
+    }
   });
 
   await test("checksec.single returns result for named module", async () => {
     const [main] = Process.enumerateModules();
     const r = checksec.single(main.name);
     assert(r !== undefined, "should find main module by name");
-    assertType(r!.nx, "boolean", "nx");
-    console.log(`    checked ${main.name}: relro=${r!.relro} pie=${r!.pie}`);
+    assertArray(r!.checks, "checks");
   });
 
   await test("checksec.single returns undefined for unknown module", async () => {

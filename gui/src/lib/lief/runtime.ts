@@ -1,10 +1,12 @@
 import { WASI, File, OpenFile, PreopenDirectory, ConsoleStdout } from "@bjorn3/browser_wasi_shim";
 import type { Image } from "./types.ts";
 
-export async function inspect(module: WebAssembly.Module, data: Uint8Array): Promise<Image> {
+export function inspect(module: WebAssembly.Module, data: Uint8Array): Promise<Image>;
+export function inspect(module: WebAssembly.Module, data: Uint8Array, all: true): Promise<{ slices: Image[] }>;
+export async function inspect(module: WebAssembly.Module, data: Uint8Array, all = false): Promise<Image | { slices: Image[] }> {
   const stdout: string[] = [];
   const stderr: string[] = [];
-  const wasi = new WASI(["igf-lief"], [], [
+  const wasi = new WASI(all ? ["igf-lief", "--all"] : ["igf-lief"], [], [
     new OpenFile(new File([])),
     ConsoleStdout.lineBuffered((line) => stdout.push(line)),
     ConsoleStdout.lineBuffered((line) => stderr.push(line)),

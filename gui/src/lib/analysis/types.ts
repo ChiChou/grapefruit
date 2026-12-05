@@ -2,7 +2,7 @@ import type { Image } from "../lief/types";
 import type { Op } from "../disasm/types";
 import type { HBCFunction, HBCString } from "./hermes";
 export type Kind = "native" | "hermes" | "flutter" | "archive";
-export type Section = "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components" | "symbols" | "segments" | "relocations" | "libraries" | "commands" | "pool" | "modules";
+export type Section = "checksec" | "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components" | "symbols" | "segments" | "relocations" | "libraries" | "commands" | "pool" | "modules";
 export type Mode = "disassembly" | "decompiled" | "graph";
 
 export interface Session {

@@ -44,6 +44,10 @@ json macho(const LIEF::MachO::Binary& binary) {
   auto result = common(binary,"Mach-O",LIEF::MachO::to_string(binary.header().cpu_type()));
   result["info"]["slice_offset"] = binary.fat_offset();
   result["info"]["flags"] = binary.header().flags();
+  result["info"]["cpu_subtype"] = binary.header().cpu_subtype();
+  result["info"]["file_type"] = LIEF::MachO::to_string(binary.header().file_type());
+  result["symbols"] = json::array();
+  for (const auto& symbol : binary.symbols()) result["symbols"].push_back({{"name",symbol.name()}, {"address",hex(symbol.value())}, {"raw_type",symbol.raw_type()}});
   for (const auto& segment : binary.segments()) {
     auto flags = segment.init_protection();
     auto p = permissions(flags & 1, flags & 2, flags & 4);
@@ -62,6 +66,12 @@ json macho(const LIEF::MachO::Binary& binary) {
   result["commands"] = json::array();
   for (const auto& command : binary.commands()) {
     auto fields = json::parse(LIEF::to_json(command));
+    if (LIEF::MachO::CodeSignature::classof(&command)) {
+      const auto& signature = static_cast<const LIEF::MachO::CodeSignature&>(command);
+      fields["data_offset"] = binary.fat_offset() + signature.data_offset();
+      fields["data_size"] = signature.data_size();
+    }
+    if (LIEF::MachO::EncryptionInfo::classof(&command)) fields["crypt_id"] = static_cast<const LIEF::MachO::EncryptionInfo&>(command).crypt_id();
     fields.erase("data_hash");
     fields.erase("content_hash");
     if (LIEF::MachO::SegmentCommand::classof(&command)) {
@@ -81,6 +91,13 @@ json macho(const LIEF::MachO::Binary& binary) {
 
 json elf(const LIEF::ELF::Binary& binary) {
   auto result = common(binary,"ELF",LIEF::ELF::to_string(binary.header().machine_type()));
+  result["info"]["file_type"] = LIEF::ELF::to_string(binary.header().file_type());
+  result["dynamic"] = json::array();
+  result["notes"] = json::array();
+  for (const auto& note : binary.notes()) {
+    if (note.name() == "GNU" && note.type() == LIEF::ELF::Note::TYPE::GNU_PROPERTY_TYPE_0)
+      result["notes"].push_back({{"description", note.description()}});
+  }
   result["info"]["abi"] = LIEF::ELF::to_string(binary.header().identity_os_abi());
   result["info"]["class"] = LIEF::ELF::to_string(binary.header().identity_class());
   result["info"]["endian"] = LIEF::ELF::to_string(binary.header().identity_data());
@@ -94,6 +111,10 @@ json elf(const LIEF::ELF::Binary& binary) {
   }
   result["imports"]=symbols(binary.imported_symbols());
   for (const auto& entry : binary.dynamic_entries()) {
+    json value = {{"tag",LIEF::ELF::to_string(entry.tag())}, {"value",entry.value()}};
+    if (entry.tag() == LIEF::ELF::DynamicEntry::TAG::RPATH) value["path"] = static_cast<const LIEF::ELF::DynamicEntryRpath&>(entry).rpath();
+    if (entry.tag() == LIEF::ELF::DynamicEntry::TAG::RUNPATH) value["path"] = static_cast<const LIEF::ELF::DynamicEntryRunPath&>(entry).runpath();
+    result["dynamic"].push_back(value);
     if (entry.tag() == LIEF::ELF::DynamicEntry::TAG::NEEDED) result["libraries"].push_back(static_cast<const LIEF::ELF::DynamicEntryLibrary&>(entry).name());
   }
   for (const auto& relocation : binary.relocations()) {
@@ -102,14 +123,16 @@ json elf(const LIEF::ELF::Binary& binary) {
   return result;
 }
 
-int main() {
+int main(int argc, char** argv) {
+  const bool all = argc > 1 && std::string(argv[1]) == "--all";
   const std::string path="/work/input";
   if (LIEF::ELF::is_elf(path)) {
     auto binary=LIEF::ELF::Parser::parse(path);
-    if (binary) { std::cout << elf(*binary).dump() << std::endl; return 0; }
+    if (binary) { std::cout << (all ? json{{"slices",json::array({elf(*binary)})}} : elf(*binary)).dump() << std::endl; return 0; }
   } else if (LIEF::MachO::is_macho(path)) {
     auto fat=LIEF::MachO::Parser::parse(path);
     if (fat && fat->size()) {
+      if (all) { auto slices=json::array(); for (const auto& slice : *fat) slices.push_back(macho(slice)); std::cout << json{{"slices",slices}}.dump() << std::endl; return 0; }
       auto* binary=fat->at(0);
       for (auto& slice : *fat) {
         if (slice.header().cpu_type()==LIEF::MachO::Header::CPU_TYPE::ARM64) { binary=&slice; break; }

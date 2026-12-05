@@ -33,150 +33,13 @@
 // DAMAGE.
 
 import { parseELF, type ELFParsed } from "../../parser/elf.js";
-
-// Used by ELF checksec
-export interface ELFResult {
-  relro: "full" | "partial" | "none";
-  nx: boolean;
-  pie: boolean | "rel";
-  canary: boolean;
-  rpath: boolean;
-  runpath: boolean;
-  stripped: boolean;
-  fortify: { fortified: number; fortifiable: number };
-  safeStack: boolean;
-  cfi: ELFCFI;
-}
-
-export interface ELFCFI {
-  clang: "none" | "single" | "multi";
-  shstk?: boolean;
-  ibt?: boolean;
-  pac?: boolean;
-  bti?: boolean;
-}
-
-// e_type
-const ET_REL = 1;
-const ET_DYN = 3;
-
-// e_machine
-const EM_X86_64 = 62;
-const EM_AARCH64 = 183;
-
-// p_type
+import { evaluate, type Facts, type Result } from "../../../common/checksec/index.js";
+import { properties as decode } from "../../../common/checksec/properties.js";
+export type ELFResult = Result;
 const PT_NOTE = 4;
-const PT_GNU_STACK = 0x6474e551;
-const PT_GNU_RELRO = 0x6474e552;
-
-// p_flags
-const PF_X = 0x1;
-
-// d_tag
-const DT_RPATH = 15;
-const DT_BIND_NOW = 24;
-const DT_RUNPATH = 29;
-const DT_FLAGS = 30;
-const DT_FLAGS_1 = 0x6ffffffb;
-
-// d_flags
-const DF_BIND_NOW = 0x8;
-const DF_1_NOW = 0x1;
-
-// GNU property note types
 const NT_GNU_PROPERTY_TYPE_0 = 5;
-const GNU_PROPERTY_X86_FEATURE_1_AND = 0xc0000002;
-const GNU_PROPERTY_X86_FEATURE_1_IBT = 1;
-const GNU_PROPERTY_X86_FEATURE_1_SHSTK = 2;
-const GNU_PROPERTY_AARCH64_FEATURE_1_AND = 0xc0000000;
-const GNU_PROPERTY_AARCH64_FEATURE_1_BTI = 1;
-const GNU_PROPERTY_AARCH64_FEATURE_1_PAC = 2;
-
-function dynValues(elf: ELFParsed, tag: number): number[] {
-  return elf.dyn.filter((e) => e.tag === tag).map((e) => e.val);
-}
-
-function hasSymbol(elf: ELFParsed, prefix: string): boolean {
-  for (const s of elf.symbols) {
-    if (s.name.startsWith(prefix)) return true;
-  }
-  for (const s of elf.imports) {
-    if (s.name.startsWith(prefix)) return true;
-  }
-  return false;
-}
-
-function checkRelro(elf: ELFParsed): ELFResult["relro"] {
-  const hasRelroSeg = elf.phdrs.some((p) => p.type === PT_GNU_RELRO);
-  if (!hasRelroSeg) return "none";
-
-  const bind = dynValues(elf, DT_BIND_NOW);
-  const flags = dynValues(elf, DT_FLAGS);
-  const flags1 = dynValues(elf, DT_FLAGS_1);
-
-  const bindNow =
-    bind.length > 0 ||
-    (flags.length > 0 && (flags[0] & DF_BIND_NOW) !== 0) ||
-    (flags1.length > 0 && (flags1[0] & DF_1_NOW) !== 0);
-
-  return bindNow ? "full" : "partial";
-}
-
-function checkNX(elf: ELFParsed): boolean {
-  for (const ph of elf.phdrs) {
-    if (ph.type === PT_GNU_STACK) return (ph.flags & PF_X) === 0;
-  }
-  return false;
-}
-
-function checkPIE(elf: ELFParsed): boolean | "rel" {
-  if (elf.eType === ET_DYN) return true;
-  if (elf.eType === ET_REL) return "rel";
-  return false;
-}
-
-function checkFortify(elf: ELFParsed): {
-  fortified: number;
-  fortifiable: number;
-} {
-  const FORTIFY_BASE = [
-    "memcpy",
-    "memmove",
-    "mempcpy",
-    "memset",
-    "stpcpy",
-    "stpncpy",
-    "strcat",
-    "strcpy",
-    "strncat",
-    "strncpy",
-    "snprintf",
-    "sprintf",
-    "vsnprintf",
-    "vsprintf",
-    "fprintf",
-    "printf",
-    "vfprintf",
-    "vprintf",
-  ];
-  const FORTIFY_CHK = FORTIFY_BASE.map((n) => `__${n}_chk`);
-
-  let fortified = 0;
-  let fortifiable = 0;
-  for (const chkName of FORTIFY_CHK) {
-    if (elf.names.has(chkName)) fortified++;
-  }
-  for (let i = 0; i < FORTIFY_BASE.length; i++) {
-    if (elf.names.has(FORTIFY_BASE[i]) || elf.names.has(FORTIFY_CHK[i])) {
-      fortifiable++;
-    }
-  }
-  return { fortified, fortifiable };
-}
-
-function checkCFI(elf: ELFParsed): ELFCFI {
-  const result: ELFCFI = { clang: "none" };
-
+function properties(elf: ELFParsed): NonNullable<Facts["properties"]> {
+  const result: NonNullable<Facts["properties"]> = {};
   // Program headers describe mapped addresses; section/file offsets may differ.
   const align = (size: number, boundary: number) => Math.ceil(size / boundary) * boundary;
   for (const ph of elf.phdrs) {
@@ -195,68 +58,31 @@ function checkCFI(elf: ELFParsed): ELFCFI {
       if (end > size) throw new Error("Truncated ELF note");
       if (type === NT_GNU_PROPERTY_TYPE_0 && namesz === 4 &&
           base.add(off + 12).readU32() === 0x00554e47) {
-        const limit = start + descsz;
-        for (let pos = start; pos + 8 <= limit;) {
-          const kind = base.add(pos).readU32();
-          const length = base.add(pos + 4).readU32();
-          pos += 8;
-          if (length > limit - pos) throw new Error("Truncated ELF GNU property");
-          if (length === 4) {
-            const bits = base.add(pos).readU32();
-            if (elf.eMachine === EM_X86_64 && kind === GNU_PROPERTY_X86_FEATURE_1_AND) {
-              result.ibt = (bits & GNU_PROPERTY_X86_FEATURE_1_IBT) !== 0;
-              result.shstk = (bits & GNU_PROPERTY_X86_FEATURE_1_SHSTK) !== 0;
-            } else if (elf.eMachine === EM_AARCH64 && kind === GNU_PROPERTY_AARCH64_FEATURE_1_AND) {
-              result.bti = (bits & GNU_PROPERTY_AARCH64_FEATURE_1_BTI) !== 0;
-              result.pac = (bits & GNU_PROPERTY_AARCH64_FEATURE_1_PAC) !== 0;
-            }
-          }
-          pos += align(length, elf.is64 ? 8 : 4);
-        }
+        const data = base.add(start).readByteArray(descsz);
+        if (!data) throw new Error("Unable to read GNU properties");
+        Object.assign(result, decode(new Uint8Array(data), String(elf.eMachine), elf.is64));
       }
       off = end;
-    }
-  }
-
-  // Clang CFI detection
-  for (const e of elf.exports) {
-    if (e.name === "__cfi_check") {
-      result.clang = "multi";
-      return result;
-    }
-  }
-
-  const CFINames = new Set([
-    "__CFI_check",
-    "__CFI_slowpath",
-    "__CFI_slowpath_diag",
-    "__CFI_fail",
-    "__CFI_check_fail",
-  ]);
-  for (const s of elf.symbols) {
-    if (s.section === undefined) continue;
-    if (CFINames.has(s.name)) {
-      result.clang = "single";
-      break;
     }
   }
 
   return result;
 }
 
-export default function checksec(mod: Module): ELFResult {
+export default function checksec(mod: Module): Result {
   const elf = parseELF(mod);
-  return {
-    relro: checkRelro(elf),
-    canary:
-      hasSymbol(elf, "__stack_chk_fail") || hasSymbol(elf, "__stack_chk_guard"),
-    nx: checkNX(elf),
-    pie: checkPIE(elf),
-    rpath: dynValues(elf, DT_RPATH).length > 0,
-    runpath: dynValues(elf, DT_RUNPATH).length > 0,
-    stripped: !elf.sections.some((s) => s.name === ".symtab"),
-    fortify: checkFortify(elf),
-    safeStack: hasSymbol(elf, "__safestack_init"),
-    cfi: checkCFI(elf),
-  };
+  const errors = elf.errors;
+  let props: Facts["properties"];
+  try { props = properties(elf); } catch (error) { errors.push(`GNU properties: ${String(error)}`); }
+  const tags: Record<number, string> = { 15: "RPATH", 24: "BIND_NOW", 29: "RUNPATH", 30: "FLAGS", 0x6ffffffb: "FLAGS_1" };
+  const segments: Record<number, string> = { 1: "LOAD", 3: "INTERP", 0x6474e551: "GNU_STACK", 0x6474e552: "GNU_RELRO" };
+  return evaluate({
+    format: "ELF", source: "memory", arch: elf.eMachine === 183 ? "ARM64" : String(elf.eMachine),
+    fileType: ({ 1: "REL", 2: "EXEC", 3: "DYN" } as Record<number, string>)[elf.eType] ?? String(elf.eType),
+    imports: elf.imports, exports: elf.exports, symbols: elf.symbols,
+    sections: elf.sections?.map((s) => s.name),
+    segments: elf.phdrs.map((p) => ({ name: segments[p.type] ?? String(p.type), permissions: `${p.flags & 4 ? "r" : "-"}${p.flags & 2 ? "w" : "-"}${p.flags & 1 ? "x" : "-"}` })),
+    dynamic: elf.dyn.map((d) => ({ tag: tags[d.tag] ?? String(d.tag), value: d.val })),
+    properties: props, errors,
+  });
 }

@@ -1,8 +1,8 @@
 import { LoadingRows } from "@/components/shared/Loading";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useRef, type ReactNode } from "react";
+import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ShieldCheck, ShieldX, ShieldAlert } from "lucide-react";
+import { ShieldCheck, ShieldX } from "lucide-react";
 
 import {
   Table,
@@ -16,12 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Platform, useSession } from "@/context/SessionContext";
 import { useFruityQuery, useDroidQuery } from "@/lib/queries";
 
-import type { ELFResult, ELFCFI } from "@agent/droid/modules/checksec/elf";
-import type { MachOModuleResult } from "@agent/fruity/modules/checksec";
 import type { SecurityConfig } from "@agent/fruity/modules/checksec/secconfig";
-
-type ELFRow = ELFResult & { name: string; path: string };
-type MachORow = MachOModuleResult;
+import { CheckBadge } from "@/components/shared/ChecksecReport";
 
 interface Entitlements {
   [key: string]: string | boolean | number | string[];
@@ -141,127 +137,6 @@ function NaBadge() {
     </span>
   );
 }
-
-/** For symbol-dependent checks: show green when detected, N/A when not */
-function SymbolBadge({
-  value,
-  label,
-}: {
-  value: boolean | string;
-  label?: string;
-}) {
-  if (!value) return <NaBadge />;
-  const text = typeof value === "string" ? value : (label ?? "Yes");
-  return <SecureBadge secure={true} label={text} />;
-}
-
-function RelroBadge({ value }: { value: "full" | "partial" | "none" }) {
-  const colors: Record<string, string> = {
-    full: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400",
-    partial:
-      "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400",
-    none: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-  };
-  return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${colors[value]}`}
-    >
-      {value === "full" ? (
-        <ShieldCheck className="h-3 w-3" />
-      ) : value === "partial" ? (
-        <ShieldAlert className="h-3 w-3" />
-      ) : (
-        <ShieldX className="h-3 w-3" />
-      )}
-      {value}
-    </span>
-  );
-}
-
-function FortifyBadge({
-  fortified,
-  fortifiable,
-}: {
-  fortified: number;
-  fortifiable: number;
-}) {
-  if (fortifiable === 0) return <NaBadge />;
-  const ratio = fortified / fortifiable;
-  const color =
-    ratio >= 0.5
-      ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-      : ratio > 0
-        ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-        : "bg-muted text-muted-foreground";
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${color}`}
-    >
-      {fortified}/{fortifiable}
-    </span>
-  );
-}
-
-function CfiBadge({ cfi }: { cfi: ELFCFI }) {
-  const parts: string[] = [];
-  if (cfi.clang !== "none") parts.push(`clang:${cfi.clang}`);
-  if (cfi.shstk) parts.push("SHSTK");
-  if (cfi.ibt) parts.push("IBT");
-  if (cfi.pac) parts.push("PAC");
-  if (cfi.bti) parts.push("BTI");
-  if (parts.length === 0) {
-    return <SecureBadge secure={false} label="none" />;
-  }
-  return <SecureBadge secure={true} label={parts.join(", ")} />;
-}
-
-function PieBadge({ value }: { value: boolean | "rel" }) {
-  if (value === "rel")
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-        <ShieldAlert className="h-3 w-3" />
-        REL
-      </span>
-    );
-  return <BoolBadge value={value} />;
-}
-
-function checksFor(row: MachORow | ELFRow) {
-  const checks: { name: string; value: ReactNode }[] = [
-    { name: "PIE", value: <PieBadge value={row.pie} /> },
-    { name: "NX", value: <BoolBadge value={row.nx} /> },
-    { name: "Canary", value: <SymbolBadge value={row.canary} /> },
-    { name: "Stripped", value: <BoolBadge value={row.stripped} /> },
-    { name: "Fortify", value: <FortifyBadge fortified={row.fortify.fortified} fortifiable={row.fortify.fortifiable} /> },
-  ];
-  if ("isMain" in row) checks.push(
-    { name: "ARC", value: <SymbolBadge value={row.arc} /> },
-    { name: "Code signature", value: <SymbolBadge value={row.codesign} /> },
-    { name: "Encryption", value: <EncryptionBadge value={row.encryption} /> },
-    { name: "PAC", value: <BoolBadge value={row.pac} /> },
-    { name: "Secure malloc", value: <BoolBadge value={row.secureMalloc} /> },
-  );
-  else checks.push(
-    { name: "RELRO", value: <RelroBadge value={row.relro} /> },
-    { name: "SafeStack", value: <BoolBadge value={row.safeStack} /> },
-    { name: "CFI", value: <CfiBadge cfi={row.cfi} /> },
-    { name: "RPATH", value: <span className="text-xs">{row.rpath ? "Present" : "Absent"}</span> },
-    { name: "RUNPATH", value: <span className="text-xs">{row.runpath ? "Present" : "Absent"}</span> },
-  );
-  return checks;
-}
-
-function EncryptionBadge({ value }: { value: boolean | string }) {
-  if (value === true) return <SecureBadge secure={true} label="Encrypted" />;
-  if (value === false) return <SecureBadge secure={false} label="No" />;
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-      <ShieldAlert className="h-3 w-3" />
-      {value}
-    </span>
-  );
-}
-
 
 const SECURITY_CONFIG_FLAGS: {
   key: keyof Omit<SecurityConfig, "raw">;
@@ -394,7 +269,7 @@ export function ChecksecTab() {
   const entitlements = useFruityQuery(["entitlements", ""], (api) => api.entitlements.plist(), { enabled: isFruity });
   const config = useFruityQuery(["checksec", "securityConfig"], (api) => api.checksec.securityConfig(), { enabled: isFruity });
   const modules = query.data ?? [];
-  const columns = ["PIE", "NX", "Canary", "Stripped", "Fortify", ...(isFruity ? ["ARC", "Code signature", "Encryption", "PAC", "Secure malloc"] : ["RELRO", "SafeStack", "CFI", "RPATH", "RUNPATH"])];
+  const columns = [...new Map(modules.flatMap((row) => "checks" in row ? row.checks.map((check) => [check.id, check.name] as const) : [])).entries()];
   const rows = useVirtualizer({ count: modules.length, getScrollElement: () => list.current, estimateSize: () => 52, overscan: 8 });
   const visible = rows.getVirtualItems();
   return <div className="@container flex h-full min-h-0 flex-col overflow-hidden">
@@ -406,12 +281,12 @@ export function ChecksecTab() {
     <div role="region" aria-label="Mitigation details" className="flex min-h-0 flex-1 flex-col">
       <div ref={list} className="min-h-0 flex-1 overflow-auto">
         {query.isPending ? <LoadingRows rows={8} /> : <table aria-label="Module mitigations" className="w-full border-separate border-spacing-0 text-xs">
-          <thead className="sticky top-0 z-20 bg-background"><tr><th scope="col" className="sticky left-0 z-30 min-w-64 border-b bg-background px-3 py-2 text-left">Module / path</th>{columns.map((column) => <th key={column} scope="col" className="whitespace-nowrap border-b px-3 py-2 text-center font-medium">{column}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-20 bg-background"><tr><th scope="col" className="sticky left-0 z-30 min-w-64 border-b bg-background px-3 py-2 text-left">Module / path</th>{columns.map(([id, column]) => <th key={id} scope="col" className="whitespace-nowrap border-b px-3 py-2 text-center font-medium">{column}</th>)}</tr></thead>
           <tbody>
             {visible.length > 0 && visible[0].start > 0 && <tr aria-hidden="true"><td colSpan={columns.length + 1} style={{ height: visible[0].start }} /></tr>}
             {visible.map((entry) => {
               const row = modules[entry.index];
-              return <tr key={row.path} className="group" style={{ height: entry.size }}><th scope="row" title={row.path} className="sticky left-0 z-10 max-w-80 border-b bg-background px-3 py-2 text-left font-normal group-hover:bg-muted"><span className="block truncate font-medium">{row.name}{"isMain" in row && row.isMain && <span className="ml-2 text-[10px] text-muted-foreground">Main</span>}</span><span className="block truncate font-mono text-[10px] text-muted-foreground">{row.path}</span></th>{"error" in row ? <td colSpan={columns.length} className="border-b px-3 text-destructive"><span role="alert">Unable to inspect this module: {row.error}</span></td> : checksFor(row).map((check) => <td key={check.name} className="whitespace-nowrap border-b px-3 text-center group-hover:bg-muted/40">{check.value}</td>)}</tr>;
+              return <tr key={row.path} className="group" style={{ height: entry.size }}><th scope="row" title={row.path} className="sticky left-0 z-10 max-w-80 border-b bg-background px-3 py-2 text-left font-normal group-hover:bg-muted"><span className="block truncate font-medium">{row.name}{"isMain" in row && row.isMain === true && <span className="ml-2 text-[10px] text-muted-foreground">Main</span>}</span><span className="block truncate font-mono text-[10px] text-muted-foreground">{row.path}</span>{"errors" in row && row.errors.length > 0 && <span className="text-[10px] text-amber-600" title={row.errors.join("\n")}>Partial evidence · {row.errors.length} read errors</span>}</th>{"error" in row ? <td colSpan={columns.length} className="border-b px-3 text-destructive"><span role="alert">Unable to inspect this module: {row.error}</span></td> : columns.map(([id]) => <td key={id} className="whitespace-nowrap border-b px-3 text-center group-hover:bg-muted/40"><CheckBadge check={row.checks.find((check) => check.id === id)} /></td>)}</tr>;
             })}
             {visible.length > 0 && <tr aria-hidden="true"><td colSpan={columns.length + 1} style={{ height: Math.max(0, rows.getTotalSize() - visible[visible.length - 1].end) }} /></tr>}
             {!modules.length && <tr><td colSpan={columns.length + 1} className="p-6 text-center text-muted-foreground">{t("no_results")}</td></tr>}

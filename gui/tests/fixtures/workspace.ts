@@ -1,3 +1,4 @@
+import { evaluate } from "../../../agent/src/common/checksec/index.ts";
 import { globalNames } from "../../src/lib/javascript.ts";
 import type { Discovery } from "../../../agent/src/common/resources.ts";
 import { inspector } from "../../../agent/src/common/console.ts";
@@ -888,21 +889,7 @@ export const test = baseTest.extend<{ backend: Backend }>({
             ? backend.elfRows ?? backend.modules.map((module, index) => ({
               ...module,
               isMain: index === 0,
-              pie: true,
-              nx: true,
-              canary: true,
-              arc: true,
-              codesign: true,
-              encryption: false,
-              stripped: false,
-              fortify: { fortified: 2, fortifiable: 3 },
-              pac: false,
-              secureMalloc: false,
-              relro: "full",
-              safeStack: false,
-              cfi: { clang: "none" },
-              rpath: false,
-              runpath: false,
+              ...evaluate({ format: "Mach-O", source: "memory", arch: "ARM64", fileType: index === 0 ? "EXECUTE" : "DYLIB", flags: 0x200000, imports: [{ name: "___stack_chk_fail" }], symbols: [], sections: [], commands: [] }),
             }))
             : key === "checksec.securityConfig"
             ? backend.runtimeUnavailable ? null : {

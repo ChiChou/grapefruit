@@ -30,7 +30,7 @@ function normalize(location: Location): Location {
 export function documents(state: State): Location[] {
   const tabs = new Map((state.tabs ?? []).filter((tab) => tab.section !== "overview" || tab.item !== undefined).map(normalize).map((item) => [key(item), item]));
   const current = state.history[state.cursor] ? normalize(state.history[state.cursor]) : undefined;
-  if (current && (current.item !== undefined || ["bytes", "components", "sections", "strings", "imports", "exports", "findings"].includes(current.section))) tabs.set(key(current), current);
+  if (current && (current.item !== undefined || ["checksec", "bytes", "components", "sections", "strings", "imports", "exports", "findings"].includes(current.section))) tabs.set(key(current), current);
   return [...tabs.values()];
 }
 
@@ -42,7 +42,7 @@ export function visit(state: State, location: Location): State {
   if (location.section === "functions") location = normalize({ ...location, mode: location.mode ?? state.mode });
   if (same(state.history[state.cursor], location)) return { ...state, tabs: documents(state) };
   const history = [...state.history.slice(0, state.cursor + 1), location].slice(-100);
-  const table = location.item === undefined && ["sections", "strings", "imports", "exports", "findings"].includes(location.section);
+  const table = location.item === undefined && ["checksec", "sections", "strings", "imports", "exports", "findings"].includes(location.section);
   const next = { ...state, tabs: documents(state), section: location.section === "overview" || location.section === "bytes" || table ? state.section : location.section, mode: location.section === "functions" ? location.mode : state.mode, history, cursor: history.length - 1 };
   return { ...next, tabs: documents(next) };
 }
