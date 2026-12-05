@@ -67,7 +67,7 @@ export function Shell() {
         <header className="native-chrome relative flex h-10 shrink-0 items-center gap-3 border-b bg-sidebar px-3">
           <About />
           <nav aria-label={t("workspace_navigation")} className="flex h-full shrink-0 items-center gap-1 border-l pl-3">
-            <Link aria-current={!pathname.startsWith("/files") ? "page" : undefined} to={pathname.startsWith("/files") ? last.session : "/"} className={`flex h-full items-center gap-2 border-b-2 px-4 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${!pathname.startsWith("/files") ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
+            <Link aria-current={!pathname.startsWith("/files") ? "page" : undefined} to={session?.device ? `/list/${encodeURIComponent(session.device)}/${session.mode === "daemon" ? "processes" : "apps"}?platform=${session.platform}` : pathname.startsWith("/files") ? last.session : "/"} className={`flex h-full items-center gap-2 border-b-2 px-4 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring ${!pathname.startsWith("/files") ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
               <MonitorSmartphone className="size-3.5" />{t("file_targets")}
             </Link>
             <Link aria-current={pathname.startsWith("/files") ? "page" : undefined} to={pathname.startsWith("/files") ? "/files" : last.binaries} aria-label={t("file_workspaces")} title={t("file_workspaces")}

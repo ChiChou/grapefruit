@@ -44,7 +44,7 @@ it("default iOS launch respawns a background or frozen app", async () => {
   for (const frontmost of [undefined, 99]) {
     const mock = device(12, frontmost);
     assert.equal(await resolveAppPid(mock.device, "app", "fruity"), 42);
-    assert.deepEqual(mock.calls, ["spawn"]);
+    assert.deepEqual(mock.calls, ["kill:12", "spawn"]);
   }
 });
 it("Android retains default attach to a running app", async () => {

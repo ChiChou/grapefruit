@@ -94,6 +94,7 @@ it("keeps captures alive through idle GC and starts reopened sessions without ol
   };
   const device = {
     enumerateApplications: async () => [{ pid: 123 }],
+    getFrontmostApplication: async () => ({ pid: 123 }),
     attach: async () => ({ createScript: async () => script, detach: async () => {}, detached: signal }),
     resume: async () => { resumed++; },
   };
@@ -101,7 +102,7 @@ it("keeps captures alive through idle GC and starts reopened sessions without ol
   const sessions = new Sessions({ getDeviceById: async () => device } as never);
   try {
     const opened = await sessions.open({ deviceId: "test-device", platform: "fruity", mode: "app", bundle: "test.example" });
-    assert.equal(resumed, 0, "an already-running target must not be resumed or respawned");
+    assert.equal(resumed, 0, "a foreground target must not be resumed or respawned");
     assert.equal(opened.identifier, "test.example");
     await sessions.capture({ session: opened.id, action: "start", name: "crypto" });
     const clock = mock.method(Date, "now", () => opened.createdAt + 24 * 60 * 60 * 1000);

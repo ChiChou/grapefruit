@@ -1,4 +1,4 @@
-import { readdirSync, lstatSync } from "fs";
+import { readdirSync, lstatSync } from "frida-fs";
 
 export type Kind = "intents" | "privacy" | "snapshots" | "settings" | "preferences" | "localization" | "interface" | "assets" | "bundle";
 export type Viewer = "text" | "plist" | "xcprivacy" | "ktx" | "image" | "nib" | "car";

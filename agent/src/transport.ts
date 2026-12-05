@@ -6,7 +6,7 @@ import { mkdirp as objcMkdirp } from "./fruity/modules/fs.js";
 import { mkdirp as javaMkdirp } from "./droid/modules/fs.js";
 import { parseMachO, readEncryptionInfo } from "./fruity/parser/macho.js";
 
-import fs from "fs";
+import fs from "frida-fs";
 import { createReadStream } from "frida-fs";
 import path from "path";
 import RemoteStreamController, { type Packet } from "frida-remote-stream";

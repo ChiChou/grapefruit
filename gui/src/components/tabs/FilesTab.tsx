@@ -202,8 +202,8 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           setItems(data);
           return true;
         })
-        .catch(() => {
-          if (request === directoryRequest.current) setItems([]);
+        .catch((error) => {
+          if (request === directoryRequest.current) { setItems([]); toast.error(String(error)); }
           return false;
         })
         .finally(() => { if (request === directoryRequest.current) setIsLoading(false); });

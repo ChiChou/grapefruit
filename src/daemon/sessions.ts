@@ -1,6 +1,7 @@
+import { resolve as appPid } from "../lib/app.ts";
 import { randomUUID } from "node:crypto";
 
-import type { Device, SpawnOptions } from "frida";
+import type { Device } from "frida";
 
 import frida from "../lib/xvii.ts";
 import env from "../lib/env.ts";
@@ -35,31 +36,6 @@ interface Live extends SessionInfo {
   logger: Writer;
   pending?: Promise<void>;
   flush?: () => Promise<void>;
-}
-
-async function appPid(device: Device, bundleId: string, platform: Target["platform"]): Promise<{ pid: number; spawned: boolean }> {
-  const match = await device.enumerateApplications({
-    identifiers: [bundleId],
-    scope: frida.Scope.Full,
-  });
-
-  const app = match.at(0);
-  if (!app) throw new Error(`Application ${bundleId} not found on device`);
-
-  if (app.pid > 0) return { pid: app.pid, spawned: false };
-
-  const devParams = await device.querySystemParameters();
-  const opt: SpawnOptions = {};
-
-  if (
-    platform === "fruity" &&
-    devParams.access === "full" &&
-    devParams.os.id === "ios"
-  ) {
-    opt.env = { DISABLE_TWEAKS: "1" };
-  }
-
-  return { pid: await device.spawn(bundleId, opt), spawned: true };
 }
 
 function key(target: Target): string {

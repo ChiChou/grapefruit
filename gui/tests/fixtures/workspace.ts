@@ -382,10 +382,10 @@ export const test = baseTest.extend<{ backend: Backend }>({
                 name: "__TEXT",
                 address: "0x1000",
                 offset: "0x0",
-                size: 8192,
+                size: 4096,
                 fileSize: 4096,
                 protection: "r-x",
-              }],
+              }, { name: "__DATA", address: "0x3000", offset: "0x1000", size: 4096, fileSize: 0, protection: "rw-" }],
               sections: [{
                 id: "elf.symtab",
                 name: ".symtab",

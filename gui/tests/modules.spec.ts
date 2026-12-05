@@ -233,8 +233,8 @@ test.describe("bundle evidence", () => {
     await page.getByRole("menuitem", { name: "Findings", exact: true }).click();
     await expect(page.getByRole("row").filter({ hasText: endpoint })).toContainText("endpoint");
     await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
-    await page.getByText("Uses / 3", { exact: true }).click();
-    await page.locator("details").getByRole("button").filter({ hasText: endpoint }).click();
+    await page.getByLabel("References panel").getByRole("button", { name: "References", exact: true }).click();
+    await page.getByLabel("References panel").getByRole("button").filter({ hasText: endpoint }).click();
     await page.getByRole("button", { name: "Find matches", exact: true }).click();
     await expect(page.getByText("1 endpoint matches", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Open traffic", exact: true }).click();
@@ -247,8 +247,8 @@ test.describe("bundle evidence", () => {
 
   for (const value of ["FixtureStorage", "fixture/storage"]) {
     test(`strings link to registered runtime ${value}`, async ({ page }) => {
-      await page.getByText("Uses / 3", { exact: true }).click();
-      await page.locator("details").getByRole("button").filter({ hasText: value }).click();
+      await page.getByLabel("References panel").getByRole("button", { name: "References", exact: true }).click();
+      await page.getByLabel("References panel").getByRole("button").filter({ hasText: value }).click();
       await page.getByRole("button", { name: "Find matches", exact: true }).click();
       await page.getByRole("region", { name: "Runtime evidence" })
         .getByRole("button", { name: value, exact: true }).click();
@@ -339,8 +339,7 @@ test(
       page.getByRole("button", { name: "Range .symtab", exact: true }),
     ).toHaveCount(0);
     const range = page.getByRole("button", {
-      name: "Range __text",
-      exact: true,
+      name: /^__text 0x1000 to/,
     });
     await range.click();
     await expect(
@@ -363,10 +362,10 @@ test(
     expect(backend.calls).not.toContain("symbol.points");
     expect(backend.calls).not.toContain("memory.dump");
     await page.getByLabel("Address coordinates").selectOption("file");
-    await expect(page.getByRole("button", { name: "Range __bss", exact: true }))
+    await expect(page.getByRole("button", { name: /^__bss 0x3000 to/ }))
       .toHaveCount(0);
     await page.getByLabel("Address coordinates").selectOption("runtime");
-    await expect(page.getByRole("button", { name: "Range __bss", exact: true }))
+    await expect(page.getByRole("button", { name: /^__bss 0x3000 to/ }))
       .toBeVisible();
     await page.getByRole("button", { name: "Load symbols", exact: true })
       .click();
@@ -899,4 +898,13 @@ test("module rows reuse details and keep information in one tab", async ({ page,
   await expect(tab(page, "Second")).toBeVisible();
   await expect(panel.getByRole("button", { name: /^Actions:/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("module-detail.png") });
+});
+
+
+test("Session returns to the current device launcher", async ({ page }) => {
+  await page.goto(base);
+  const link = page.getByRole("link", { name: "Session", exact: true });
+  await expect(link).toHaveAttribute("href", "/list/fixture/apps?platform=fruity");
+  await link.click();
+  await expect(page).toHaveURL(/\/list\/fixture\/apps\?platform=fruity$/);
 });

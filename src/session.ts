@@ -1,4 +1,5 @@
-import type { SpawnOptions, Device } from "frida";
+import { resolve } from "./lib/app.ts";
+import type { Device } from "frida";
 
 import frida from "./lib/xvii.ts";
 import env from "./lib/env.ts";
@@ -27,43 +28,8 @@ const manager = frida.getDeviceManager();
 
 export { manager };
 
-export async function resolveAppPid(
-  device: Device,
-  bundleId: string,
-  platform: Platform,
-  action?: SessionParams["action"],
-): Promise<number> {
-  const match = await device.enumerateApplications({
-    identifiers: [bundleId],
-    scope: frida.Scope.Full,
-  });
-
-  const app = match.at(0);
-  if (!app) throw new Error(`Application ${bundleId} not found on device`);
-
-  if (action === "attach") {
-    if (!app.pid) throw new Error(`Application ${bundleId} is no longer running`);
-    return app.pid;
-  }
-  if (action !== "launch" && app.pid > 0) {
-    if (platform !== "fruity") return app.pid;
-    const frontmost = await device.getFrontmostApplication();
-    if (frontmost?.pid === app.pid) return app.pid;
-  }
-  if (action === "launch" && app.pid > 0) await device.kill(app.pid);
-
-  const devParams = await device.querySystemParameters();
-  const opt: SpawnOptions = {};
-
-  if (platform === "fruity") {
-    if (devParams.access === "full" && devParams.os.id === "ios") {
-      opt.env = {
-        DISABLE_TWEAKS: "1", // workaround for ellekit crash
-      };
-    }
-  }
-
-  return device.spawn(bundleId, opt);
+export async function resolveAppPid(device: Device, bundleId: string, platform: Platform, action?: SessionParams["action"]) {
+  return (await resolve(device, bundleId, platform, action)).pid;
 }
 
 function rpcErrorMessage(ns: string, method: string, err: unknown): string {

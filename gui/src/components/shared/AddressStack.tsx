@@ -7,7 +7,7 @@ import { layout, minimum, gapHeight, type Band, type Entry } from '@/lib/address
 
 export type { Band } from '@/lib/address-stack';
 export interface RangeOverlay { id: string; name: string; start: string; size: number }
-export interface SectionOverlay { name: string; segment?: string; start: string; size: number; protection: string }
+export interface SectionOverlay { id?: string; name: string; segment?: string; start: string; size: number; protection: string }
 
 const hex = (n: bigint) => `0x${n.toString(16)}`;
 const left = 152, right = 12;
@@ -26,7 +26,7 @@ function portion(startValue: string, size: number, entry: Entry) {
   };
 }
 
-export function AddressStack({ items, selected, select, points = [], overlays = [], selectedOverlay, selectOverlay, sections = [] }: { items: Band[]; selected?: string; select(id: string): void; points?: { name: string; address: string }[]; overlays?: RangeOverlay[]; selectedOverlay?: string; selectOverlay?: (id: string) => void; sections?: SectionOverlay[] }) {
+export function AddressStack({ items, selected, select, points = [], overlays = [], selectedOverlay, selectOverlay, sections = [], selectSection }: { items: Band[]; selected?: string; select(id: string): void; points?: { name: string; address: string }[]; overlays?: RangeOverlay[]; selectedOverlay?: string; selectOverlay?: (id: string) => void; sections?: SectionOverlay[]; selectSection?: (id: string) => void }) {
   const [zoom, setZoom] = useState(1), [height, setHeight] = useState(400), [width, setWidth] = useState(0);
   const [mapSize, setMapSize] = useState(520), [moduleSize, setModuleSize] = useState(320), [sectionSize, setSectionSize] = useState(420);
   const host = useRef<HTMLDivElement>(null);
@@ -36,7 +36,7 @@ export function AddressStack({ items, selected, select, points = [], overlays = 
   const ranges = useMemo(() => model.entries.filter((entry) => entry.item), [model]);
   const active = model.entries.find((entry) => entry.item?.id === selected);
   const mapWidth = Math.max(360, Math.min(900, mapSize));
-  const moduleWidth = Math.max(180, Math.min(640, moduleSize));
+  const moduleWidth = overlays.length ? Math.max(180, Math.min(640, moduleSize)) : 0;
   const sectionWidth = Math.max(280, Math.min(800, sectionSize));
   const card = mapWidth + moduleWidth;
   const detailWidth = sections.length ? sectionWidth : 0;
@@ -67,8 +67,8 @@ export function AddressStack({ items, selected, select, points = [], overlays = 
     anchor.current = null;
   }, [model, height]);
   useEffect(() => {
-    if (detailWidth && host.current) host.current.scrollTo({ left: Math.max(0, canvasWidth - width), behavior: 'smooth' });
-  }, [selectedOverlay, detailWidth, canvasWidth, width]);
+    if (overlays.length && detailWidth && host.current) host.current.scrollTo({ left: Math.max(0, canvasWidth - width), behavior: 'smooth' });
+  }, [selectedOverlay, detailWidth, canvasWidth, width, overlays.length]);
   const changeZoom = (value: number, selection = false) => {
     const middle = (host.current?.scrollTop ?? 0) + height / 2;
     const entry = selection ? active : model.entries.find((entry) => entry.top <= middle && entry.top + entry.height > middle);
@@ -136,9 +136,9 @@ export function AddressStack({ items, selected, select, points = [], overlays = 
               <rect x={detailX} y={y} width={detailWidth} height={h} rx={3} fill="var(--background)" stroke="var(--border)" />
               {parts.map((section) => {
                 const box = portion(section.start, section.size, entry), name = section.segment ? `${section.segment}.${section.name}` : section.name;
-                return <g key={`${section.name}:${section.start}`} aria-label={`${name} ${section.start} to ${hex(BigInt(section.start) + BigInt(section.size))} ${bytes(section.size)} ${section.protection}`}>
+                return <g key={`${section.name}:${section.start}`} role={selectSection ? "button" : undefined} tabIndex={selectSection ? 0 : undefined} onClick={() => section.id && selectSection?.(section.id)} onKeyDown={(event) => { if (section.id && selectSection && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); selectSection(section.id); } }} aria-label={`${name} ${section.start} to ${hex(BigInt(section.start) + BigInt(section.size))} ${bytes(section.size)} ${section.protection}`}>
                   <title>{`${name}\n${section.start} to ${hex(BigInt(section.start) + BigInt(section.size))}\n${bytes(section.size)}\n${section.protection}`}</title>
-                  <rect x={detailX} y={box.top} width={detailWidth} height={box.height} fill={`color-mix(in srgb, ${color(section.protection)} 75%, var(--background))`} stroke={color(section.protection)} />
+                  <rect x={detailX} y={box.top} width={detailWidth} height={box.height} fill={`color-mix(in srgb, ${color(section.protection)} 75%, var(--background))`} stroke={section.id === selected ? "var(--foreground)" : color(section.protection)} strokeWidth={section.id === selected ? 2 : 1} />
                   {box.height >= 12 && <text x={detailX + 6} y={box.top + 10} className="pointer-events-none fill-white text-[9px]">{label(name, detailWidth)}</text>}
                 </g>;
               })}

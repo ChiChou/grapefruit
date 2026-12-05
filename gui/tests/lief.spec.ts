@@ -52,7 +52,7 @@ test("opens ARM64 native files with LIEF metadata and Rust code views", async ({
   const code = new Uint8Array([0x40, 0x05, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6]);
   await page.locator('input[type="file"]').setInputFiles({ name: "return42.elf", mimeType: "application/octet-stream", buffer: Buffer.from(elf(183, code, true)) });
   await expect(page).toHaveURL(/\/files\/.+/);
-  await expect(page.getByLabel("Cross references", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("References panel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /0x1000 entry$/ }).click();
   await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
   await page.locator('[data-address="0x1004"] button').first().click();

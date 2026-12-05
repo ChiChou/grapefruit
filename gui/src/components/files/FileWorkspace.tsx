@@ -4,6 +4,7 @@ import { follow } from "@/lib/analysis/follow";
 import { useArtifactPanel, type ArtifactPanel } from "../layout/ArtifactPanels";
 import { Checksec } from "./Checksec";
 import { Strings } from "./Strings";
+import { References } from "./References";
 import { PackageTree } from "./PackageTree";
 import { CommandTree } from "./CommandTree";
 import type { Patch } from "@/lib/hex-edit";
@@ -325,7 +326,7 @@ function Content({ file, state, embedded, onClose, panel }: { onClose(): void; p
                 className="h-7 pl-7 pr-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" title="Clear search" className="absolute right-1 top-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground" onClick={(event) => { setSearch(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3" /></button>}</div></div>{section === "libraries" ? <div className="min-h-0 flex-1 overflow-auto">{items.length ? <ul aria-label="Libraries" className="divide-y divide-border/40">{items.map((item) => <li key={item.id} className="select-text break-all px-3 py-2 font-mono text-xs" title={item.name}>{item.name}</li>)}</ul> : <p role="status" className="p-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div> : section === "commands" ? <CommandTree items={items} /> : section === "contents" ? <ArchiveTree items={items} selected={active?.section === "contents" ? active.item : undefined} search={search} onSelect={(item) => preview({ section: "contents", item: item.id })} /> : analysis?.bytecode && section === "types" ? <PackageTree items={analysis.lists.types ?? []} search={search} selected={selectedFunction} onSelect={(item) => preview({ section: "functions", item: item.id })} /> : <Listing canSelect={(item) => !!route({ section, item: item.id })} details={section === "xrefs" || section === "components"} items={items} selected={section === "functions" ? selectedFunction : active?.section === section ? active.item : undefined} onSelect={(item) => preview({ section, item: item.id })} />}</>}
             </div>}
           </ResizablePanel>
-          {analysis?.references && <><ResizableHandle /><ResizablePanel id="references" defaultSize="32%" minSize="96px" maxSize="60%"><AddressXrefs file={file} analysis={analysis} item={selection ?? cursorItem} navigate={navigate} /></ResizablePanel></>}
+          {analysis && (analysis.references || analysis.uses) && <><ResizableHandle /><ResizablePanel id="references" defaultSize="32%" minSize="96px" maxSize="60%"><References file={file} analysis={analysis} item={selection ?? (active?.section === "findings" ? analysis.lists.strings?.find((item) => item.id === (cursorItem as Finding | undefined)?.source.item) : cursorItem)} section={active?.section === "bytes" ? "functions" : active?.section === "findings" ? "strings" : active?.section ?? "functions"} navigate={navigate} /></ResizablePanel></>}
         </ResizablePanelGroup>
   </div>;
   return <div data-file-id={file.id} className="flex h-full min-h-0 flex-col @container" tabIndex={-1} onKeyDownCapture={(event) => {
@@ -411,15 +412,6 @@ function Content({ file, state, embedded, onClose, panel }: { onClose(): void; p
   </div>;
 }
 
-function AddressXrefs({ file, analysis, item, navigate }: { file: File; analysis: Analysis; item?: Item; navigate(location: Location): void }) {
-  const target = item;
-  const refs = useQuery({ queryKey: ["file-address-refs", file.id, analysis.referenceKey, target?.address, target?.id], queryFn: () => analysis.references!(target!, "functions"), enabled: target?.address !== undefined, staleTime: Infinity });
-  return <div aria-label="Cross references" className="flex h-full min-h-0 flex-col">
-    <div className="flex h-8 shrink-0 items-center gap-2 border-b px-3 text-[11px]"><span className="font-medium">Xrefs</span>{target && <span className="min-w-0 flex-1 truncate font-mono text-muted-foreground" title={target.name}>{target.name}</span>}{target?.address !== undefined && <span className="shrink-0 font-mono text-muted-foreground">{address(target.address)}</span>}<span className="tabular-nums text-muted-foreground">{refs.data?.length ?? (refs.isLoading ? "…" : 0)}</span></div>
-    {refs.error ? <p role="alert" className="p-3 text-xs text-destructive">{refs.error.message}</p> : refs.isLoading ? <div className="flex min-h-0 flex-1 items-center justify-center"><Loader2 className="size-4 animate-spin text-muted-foreground" /></div> : <Listing details items={refs.data ?? []} onSelect={(ref) => navigate({ section: "functions", item: ref.id, mode: "disassembly" })} />}
-  </div>;
-}
-
 function Info({ file, embedded, info, navigate }: { file?: File; embedded?: boolean; info: Record<string, unknown>; navigate(location: Location): void }) {
   const labels: Record<string, string> = { format: "Format", version: "Bytecode version", sourceHash: "Source hash", fileLength: "Bytecode size", globalCodeIndex: "Entry function", functionCount: "Functions", stringCount: "Strings", identifierCount: "Identifiers", overflowStringCount: "Overflow strings", regExpCount: "Regular expressions", cjsModuleCount: "CommonJS modules", hasAsync: "Async functions", staticBuiltins: "Static builtins" };
   const value = (key: string, entry: unknown) => key === "fileLength" && typeof entry === "number" ? formatSize(entry) : typeof entry === "boolean" ? entry ? "Yes" : "No" : typeof entry === "number" ? entry.toLocaleString() : typeof entry === "object" ? JSON.stringify(entry, null, 2) : String(entry);
@@ -428,7 +420,6 @@ function Info({ file, embedded, info, navigate }: { file?: File; embedded?: bool
 
 function Detail({ view, switchMode, file, analysis, item, location, navigate, toolbar, options, configure, rename, minimap, onMinimap }: { view: Mode; switchMode(mode: Mode): void; onMinimap(state: MinimapState): void; options: State; configure(patch: Partial<State>): void; rename(item: Item, name: string): Promise<void>; toolbar: HTMLElement | null; file: File; analysis: Analysis; item: Item; location: Location; navigate(location: Location): void; minimap(viewport: { start: number; end: number } | undefined): void }) {
   const { t } = useTranslation();
-  const [usesOpen, setUsesOpen] = useState(false);
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<Item>();
   const [addresses, setAddresses] = useState(true);
@@ -443,16 +434,12 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
   };
   const mode = view;
   const finding = location.section === "findings" ? item as Finding : undefined;
-  const referenceItem = finding ? analysis.lists.strings?.find((value) => value.id === finding.source.item) ?? item : item;
   const binary = location.section === "functions" && mode === "disassembly" && !!(analysis.bytecode || analysis.image);
   const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode, options.bytes], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item, { bytes: options.bytes }), enabled: location.section === "functions" && mode !== "graph" && !binary, gcTime: 0, staleTime: Infinity });
   const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0, staleTime: Infinity });
   const edges = useMemo(() => graph.data?.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" })) ?? [], [graph.data]);
-  const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references!(referenceItem, finding ? "strings" : location.section), enabled: !!analysis.references && ["strings", "findings"].includes(location.section), gcTime: 0, staleTime: Infinity });
-  const uses = useQuery({ queryKey: ["file-uses", file.id, runtime, item.id], queryFn: () => analysis.uses!(item), enabled: !!analysis.uses && location.section === "functions" && usesOpen, staleTime: Infinity });
   const codeText = useMemo(() => plain(code.data ?? ""), [code.data]);
   const text = location.section === "functions" ? codeText : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
-  const references = analysis.references && <div className="flex shrink-0 flex-col border-t" style={{ height: 34 + Math.min(refs.data?.length ?? 0, 7) * 30 + (refs.error ? 32 : 0) }}><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} / {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}{!!refs.data?.length && <Listing items={refs.data} onSelect={(ref) => navigate({ section: "functions", item: ref.id })} />}</div>;
   const graphView = graph.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> : graph.error ? <p role="alert" className="p-4 text-xs text-destructive">{graph.error.message}</p> : graph.data ? <CFGView nodes={graph.data.nodes} edges={edges} fnName={item.name} onAddress={analysis.image ? (value) => follow(Number(value)) : undefined} /> : <p className="p-4 text-xs">{t("no_results")}</p>;
   const codeView = code.isLoading ? <Loader2 className="m-4 size-4 animate-spin" /> : code.error ? <p role="alert" className="p-4 text-xs text-destructive">{code.error.message}</p> : mode === "disassembly" && analysis.hermes ? <HermesDisasm raw={text} strings={analysis.hermes.strings} functions={analysis.hermes.functions} showAddresses={addresses} onFuncClick={(id) => navigate({ section: "functions", item: String(id) })} /> : <Code text={text} language={mode === "decompiled" ? analysis.language ?? "c" : "assembly"} />;
   return <div className="flex h-full min-h-0 flex-col">
@@ -474,11 +461,10 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
     {binary && analysis.linear ? <NativeLinear comments={options.comments} comment={(value, text) => { const comments = { ...options.comments }; const offset = (BigInt(value) - BigInt(analysis.image!.info.base)).toString(16); if (text) comments[offset] = text; else delete comments[offset]; configure({ comments }); }} analysis={analysis} item={item} bytes={!!options.bytes} navigate={navigate} rename={(value) => { const target = analysis.lists.functions?.find((fn) => fn.address === Number(value)); setRenameTarget(target ?? { id: value, address: Number(value), name: analysis.linear?.symbol(value) ?? value }); setRenameOpen(true); }} follow={follow} onViewport={minimap} onMinimap={onMinimap} /> : binary ? <BinaryDisassembly analysis={analysis} fileId={file.id} functions={analysis.lists.functions ?? []} selected={item} bytes={!!options.bytes} onSelect={(next) => navigate({ section: "functions", item: next.id, mode: "disassembly" })} onViewport={minimap} onFollow={follow} /> : <div className="h-full overflow-auto">
       {finding && <div className="space-y-2 border-b p-3 text-xs"><span className="rounded bg-muted px-1.5 py-0.5 text-muted-foreground">{finding.category} / candidate</span><p>{finding.reason}</p><Button size="sm" variant="ghost" onClick={() => navigate(finding.source)}>Source string #{finding.source.item}</Button></div>}
       {location.section === "contents" ? <ArchivePreview archive={file.id} analysis={analysis} item={item} toolbar={toolbar} /> : location.section === "commands" ? <CommandTree items={[item]} expanded /> : location.section === "functions" ? mode === "graph" ? graphView : codeView : item.properties ? <Metadata item={item} /> : <pre className="whitespace-pre-wrap break-all p-4 font-mono text-xs leading-5">{text || '""'}</pre>}
-      {(location.section === "strings" || finding) && <>{references}<RuntimeEvidence file={file} value={text} location={location} /></>}
+      {(location.section === "strings" || finding) && <><RuntimeEvidence file={file} value={text} location={location} /></>}
       {item.links?.map((link) => <button key={`${link.location.section}:${link.location.item}`} type="button" className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate(link.location)}>{link.label}</button>)}
       {item.members?.map((member) => <button type="button" key={member.id} className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: member.id })}>{member.name}</button>)}
     </div>}
     </div>
-    {location.section === "functions" && analysis.uses && <details open={usesOpen} onToggle={(event) => setUsesOpen(event.currentTarget.open)} className="shrink-0 border-t text-xs"><summary className="cursor-pointer px-3 py-2 text-muted-foreground">Uses / {uses.data?.length ?? "…"}</summary>{usesOpen && <div className="max-h-48 overflow-auto">{uses.error && <p role="alert" className="px-3 py-2 text-destructive">{uses.error.message}</p>}{(uses.data ?? []).map((link) => <button key={`${link.section}:${link.item.id}`} type="button" className="flex w-full min-w-0 items-center gap-3 px-3 py-1 text-left hover:bg-accent" onClick={() => navigate({ section: link.section, item: link.item.id })}><span className="shrink-0 text-[10px] text-muted-foreground">{link.section === "strings" ? link.item.detail : "function"} #{link.item.id}</span><span className="truncate font-mono">{link.item.name}</span></button>)}</div>}</details>}
   </div>;
 }

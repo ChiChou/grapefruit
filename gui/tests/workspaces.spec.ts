@@ -115,7 +115,7 @@ test("opens Hermes through the same code and references operations", async ({ pa
   await expect(page.getByLabel("Hermes disassembly")).not.toContainText("\u001b");
   await openView(page, "Decompiled");
   await expect(page.locator("pre[data-language=javascript]")).toContainText("42");
-  await expect(page.getByLabel("Cross references").getByText("Xrefs", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("References panel").getByRole("button", { name: "Referenced by", exact: true })).toBeVisible();
 });
 
 test("fetches into the session and opens an independent snapshot without a refetch action", async ({ page, context }) => {
@@ -374,4 +374,20 @@ test("DEX class tree opens method leaves without class tabs", async ({ page }) =
   await tree.getByRole("treeitem", { name: /Greeter.greet/ }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Greeter", exact: true })).toHaveCount(0);
+});
+
+test("DEX references share one panel and outgoing links navigate", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
+  await expect(page.getByLabel("Dalvik disassembly").first()).toContainText("return");
+  await page.getByRole("button", { name: /0x1f8 Greeter.greet$/ }).click();
+  const refs = page.getByLabel("References panel");
+  await refs.getByRole("button", { name: "References", exact: true }).click();
+  await expect(refs).toContainText("String");
+  await expect(refs).toContainText("Method / function");
+  await expect(page.locator("summary").filter({ hasText: /^Uses/ })).toHaveCount(0);
+  await refs.getByRole("button", { name: /hi.*String/ }).click();
+  await expect(page.getByRole("tab", { name: /hi/ })).toBeVisible();
+  await refs.getByRole("button", { name: "Referenced by", exact: true }).click();
+  await expect(refs).toContainText("Greeter.greet");
 });

@@ -9,7 +9,7 @@ import type {
 import { toJS } from "@/fruity/bridge/object.js";
 import { dump } from "@/fruity/lib/plist.js";
 import * as file from "@/lib/file.js";
-import { readdirSync, lstatSync } from "fs";
+import { readdirSync, lstatSync } from "frida-fs";
 import type { FolderContext, Roots } from "@/common/fs.js";
 
 export interface Item {

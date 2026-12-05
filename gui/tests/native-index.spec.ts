@@ -31,7 +31,7 @@ test("pins lazy code and hex views, synchronizes addresses and jumps from memory
   await expect(linear).toContainText("ret");
   await expect(page.getByRole("region", { name: "Hex viewer", exact: true })).toHaveCount(0);
   await linear.locator('[data-address="0x1008"]').click({ position: { x: 500, y: 11 } });
-  const refs = page.getByLabel("Cross references", { exact: true });
+  const refs = page.getByLabel("References panel", { exact: true });
   await expect(refs).toContainText("jump · 0x1004");
   await expect(linear.locator('[data-address="0x1008"]')).toHaveAttribute("data-selected", "true");
   await linear.press("ArrowUp");
@@ -59,7 +59,7 @@ test("links segment membership, section xrefs and the strings table", async ({ p
   await page.getByRole("table", { name: "Segments", exact: true }).locator("tbody tr").first().getByRole("cell").nth(2).click();
   await expect(page.getByRole("table", { name: "Sections", exact: true }).locator('tr[data-related="true"]')).toContainText([".text"]);
   await page.getByRole("table", { name: "Sections", exact: true }).getByRole("row").filter({ has: page.getByRole("button", { name: ".data", exact: true }) }).getByRole("cell").nth(1).click();
-  const refs = page.getByLabel("Cross references", { exact: true });
+  const refs = page.getByLabel("References panel", { exact: true });
   await expect(refs).toContainText(".data");
   await expect(refs).toContainText("data · 0x1000");
   await page.getByRole("button", { name: "Strings", exact: true }).click();
