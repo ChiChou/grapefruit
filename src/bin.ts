@@ -15,7 +15,7 @@ for (let i = 0; i < argv.length; i++) {
   if (valueOpts.has(arg)) i++;
 }
 
-try {
+async function main() {
   if (command === "mcp") {
     const { run } = await import("./mcp.ts");
     await run(argv.filter((_, index) => index !== commandIndex));
@@ -30,7 +30,9 @@ try {
   } else {
     await run(argv, command);
   }
-} catch (error) {
+}
+
+main().catch((error) => {
   console.error(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
   process.exitCode = 1;
-}
+});
