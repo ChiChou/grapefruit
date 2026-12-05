@@ -42,6 +42,7 @@ interface Backend {
   archiveXml: string;
   rnArch: string;
   resources: Discovery | undefined;
+  javaClasses?: string[];
 }
 
 export const test = baseTest.extend<{ backend: Backend }>({
@@ -1161,6 +1162,10 @@ export const test = baseTest.extend<{ backend: Backend }>({
               systemName: "iOS",
               systemVersion: "18.0",
             }
+            : key === "classes.list"
+            ? backend.javaClasses ?? []
+            : key === "classes.inspect"
+            ? { name: args[0], superClass: "java.lang.Object", interfaces: [], methods: [], ownMethods: [], fields: [] }
             : key === "fs.roots"
             ? { home: "/home", bundle: "/app" }
             : key === "fs.ls"

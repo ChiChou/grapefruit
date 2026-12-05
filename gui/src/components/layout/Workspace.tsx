@@ -79,6 +79,7 @@ function WorkspaceContent() {
   }, [sidebarVisible, tool, activeArtifact, showDocuments]);
   const open = useCallback((input: AddPanelOptions) => {
     const launch = (input: AddPanelOptions) => {
+    if (platform === "droid" && input.component === "classHierarchy") return;
     if (["traceSummary", "r2Search", "typeEditor"].includes(input.component)) return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
@@ -109,7 +110,7 @@ function WorkspaceContent() {
       const saved = localStorage.getItem(storageKey) ?? localStorage.getItem(`workspace-stage-v1:${device}:${mode}:${target}:${lastPid.current}`);
       if (saved) api.fromJSON(JSON.parse(saved));
     } catch { api.clear(); }
-    for (const panel of [...api.panels]) if (["assessment", "traceSummary", "xrefGraph", "r2Search", "typeEditor"].includes(panel.api.component)) panel.api.close();
+    for (const panel of [...api.panels]) if (["assessment", "traceSummary", "xrefGraph", "r2Search", "typeEditor"].includes(panel.api.component) || (platform === "droid" && panel.api.component === "classHierarchy")) panel.api.close();
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);
@@ -136,7 +137,7 @@ function WorkspaceContent() {
     });
     api.onDidMaximizedGroupChange(() => setMaximized(api.activePanel?.api.isMaximized() ?? false));
     setDock(api);
-  }, [storageKey, device, mode, target, t, selectArtifact]);
+  }, [storageKey, device, mode, target, platform, t, selectArtifact]);
   useEffect(() => {
     if (!dock || !route) return;
     if (["classes", "swift", "modules", "urls", "extensions", "components", "il2cpp", "hooks", "flutter", "react-native"].includes(route)) selectTool(route);

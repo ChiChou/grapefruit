@@ -4,6 +4,14 @@ import { test, base, tool, tab, files } from "./fixtures/workspace.ts";
 
 test.setTimeout(45_000);
 
+test("Android classes have no hierarchy action or deep-linked hierarchy view", async ({ page, backend }) => {
+  await page.goto(base.replace("fruity", "droid") + "/classes/hierarchy");
+  await tool(page, "Java Classes");
+  await expect(page.getByRole("button", { name: "Hierarchy", exact: true })).toHaveCount(0);
+  await expect(tab(page, "Class hierarchy")).toHaveCount(0);
+  expect(backend.calls.some((key) => key.startsWith("hierarchy."))).toBe(false);
+});
+
 test("app resources discover, filter and open supported viewers without scanning on search", async ({ page, backend }, info) => {
   backend.resources = { items: [
     { path: "/app/Metadata.appintents/extract.actionsdata", relative: "Metadata.appintents/extract.actionsdata", kind: "intents", viewer: "text", origin: "Bundle", size: 1024, modified: 1796000000000 },
