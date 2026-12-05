@@ -24,21 +24,26 @@ function zip(entries: [string, ArrayBuffer][]) {
   return Buffer.concat([...local, directory, end]);
 }
 
-test("archive checksec scans extensionless Mach-O, checks ELF, and isolates malformed binaries", async ({ page }, info) => {
+for (const extension of ["ipa", "apk"]) test(`${extension} checksec scans extensionless Mach-O, checks ELF, and isolates malformed binaries`, async ({ page }, info) => {
   const code = Uint8Array.of(0xc0, 0x03, 0x5f, 0xd6);
   const data = zip([["Payload/App.app/App", macho(code)], ["lib/arm64/libnative.so", elf(183, code, true)], ["bad", Uint8Array.of(0xcf, 0xfa, 0xed, 0xfe).buffer], ["readme.txt", new TextEncoder().encode("hello").buffer]]);
   await page.goto("/files");
-  await page.locator('input[type="file"]').setInputFiles({ name: "scan.ipa", mimeType: "application/zip", buffer: data });
+  await page.locator('input[type="file"]').setInputFiles({ name: `scan.${extension}`, mimeType: "application/zip", buffer: data });
   await page.getByRole("button", { name: "Checksec", exact: true }).click();
-  await page.getByRole("button", { name: "Scan archive", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("2 reports · 0 unsupported · 1 errors");
-  await expect(page.getByRole("heading", { name: /ARM64/ })).toBeVisible();
-  await page.getByText("PIE", { exact: true }).click();
-  await page.getByRole("button", { name: /lib\/arm64\/libnative.so/ }).click();
-  await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /^bad/ }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  await page.getByRole("button", { name: /Payload\/App.app\/App/ }).click();
+  await expect(page.getByRole("status")).toContainText("2 reports · 1 errors");
+  await expect(page.getByRole("button", { name: "Scan archive", exact: true })).toHaveCount(0);
+  const table = page.getByRole("table", { name: "Archive security results" });
+  await expect(table.getByRole("row")).toHaveCount(4);
+  await expect(table).toContainText("libnative.so");
+  await expect(table).toContainText("RELRO");
+  await expect(table.getByRole("alert")).toBeVisible();
+  await table.getByRole("button", { name: /libnative.so.*RELRO/ }).click();
+  await expect(page.getByRole("region", { name: "Check evidence" })).toContainText("Full RELRO requires");
+  await page.getByRole("button", { name: "Close evidence" }).click();
+  await page.getByRole("textbox", { name: "Filter binaries" }).fill("libnative");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await page.getByRole("textbox", { name: "Filter binaries" }).fill("");
+  await table.evaluate((element) => { element.parentElement!.scrollLeft = 0; });
   await page.screenshot({ path: info.outputPath("archive-checksec.png") });
 });
 
@@ -72,7 +77,7 @@ test("LIEF checksec reads GNU properties and every Mach-O slice", async ({ page 
   expect((await run(fat.buffer)).slices).toHaveLength(2);
 });
 
-test("single-file checksec opens directly into an automatic report", async ({ page }) => {
+test("single-file checksec opens directly into an automatic report", async ({ page }, info) => {
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({
     name: "check.elf", mimeType: "application/octet-stream",
@@ -83,6 +88,22 @@ test("single-file checksec opens directly into an automatic report", async ({ pa
   await expect(page.getByRole("button", { name: /Scan binary|Scan again/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^check.elf/ })).toHaveCount(0);
   await expect(page.getByText(/LIEF metadata and symbol checks/)).toHaveCount(0);
+  const report = page.getByRole("region", { name: /security report/ });
+  await report.getByRole("button", { name: "Expand all", exact: true }).click();
+  await expect(report.locator("details:not([open])")).toHaveCount(0);
+  await report.getByRole("button", { name: "Collapse all", exact: true }).click();
+  await expect(report.locator("details[open]")).toHaveCount(0);
+  await report.getByText("RELRO", { exact: true }).click();
+  await expect(report.locator("details[open]")).toContainText("Full RELRO requires");
+  const filters = page.getByRole("group", { name: "Filter checks" });
+  await filters.getByRole("button", { name: /^Unknown/ }).click();
+  await expect(report.getByText("RELRO", { exact: true })).toHaveCount(0);
+  await filters.getByRole("button", { name: /^All/ }).click();
+  await page.screenshot({ path: info.outputPath("checksec-dark.png") });
+  await page.evaluate(() => { document.documentElement.classList.remove("dark"); document.documentElement.classList.add("light"); });
+  await page.setViewportSize({ width: 900, height: 800 });
+  await expect(report.getByText("RELRO", { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("checksec-light.png") });
   await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
   await page.getByRole("tab", { name: /Checksec/ }).click();
   await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
