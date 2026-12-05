@@ -44,6 +44,8 @@ interface Backend {
   resources: Discovery | undefined;
   canonicalHome?: string;
   javaClasses?: string[];
+  javaDetail?: Record<string, unknown>;
+  javaConstants?: Record<string, unknown>;
 }
 
 export const test = baseTest.extend<{ backend: Backend }>({
@@ -1166,7 +1168,9 @@ export const test = baseTest.extend<{ backend: Backend }>({
             : key === "classes.list"
             ? backend.javaClasses ?? []
             : key === "classes.inspect"
-            ? { name: args[0], superClass: "java.lang.Object", interfaces: [], methods: [], ownMethods: [], fields: [] }
+            ? { name: args[0], superClass: "java.lang.Object", interfaces: [], methods: [], ownMethods: [], fields: [], ...backend.javaDetail }
+            : key === "classes.constants"
+            ? backend.javaConstants ?? { staticConstants: [], innerClasses: [], annotations: [] }
             : key === "fs.roots"
             ? { home: "/home", bundle: "/app" }
             : key === "fs.ls"
