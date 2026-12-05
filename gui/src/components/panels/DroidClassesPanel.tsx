@@ -2,7 +2,8 @@ import { Button } from "@/components/ui/button";
 import { useList } from "@/lib/use-list";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
+import { Search, Network } from "lucide-react";
+import { PanelActions } from "@/components/shared/PanelActions";
 import { useVirtualizer } from "@tanstack/react-virtual";
 
 import { Input } from "@/components/ui/input";
@@ -38,10 +39,9 @@ export function DroidClassesPanel() {
 
   return (
     <div className="h-full flex flex-col">
+      <PanelActions><Button size="icon-xs" variant="ghost" aria-label="Hierarchy" title="Hierarchy" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class hierarchy", params: { className: search } })}><Network /></Button></PanelActions>
       <div className="flex min-h-9 shrink-0 items-center gap-2 border-b px-2 py-1">
         <div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" /><Input data-search aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-7 pl-7 text-xs" /></div>
-        {!isLoading && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{filteredClasses.length.toLocaleString()} / {classes.length.toLocaleString()}</span>}
-        <Button size="xs" variant="ghost" onClick={() => openFilePanel({ id: "classHierarchy", component: "classHierarchy", title: "Class hierarchy", params: { className: search } })}>Hierarchy</Button>
       </div>
       <div ref={scrollRef} {...keys} className="flex-1 min-h-0 h-full overflow-auto">
         {isLoading ? (
