@@ -36,6 +36,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
   const targetPid = mode === Mode.Daemon ? parseInt(params.target || "0", 10) : undefined;
   const [processName] = useState(() => mode === Mode.Daemon ? (searchParams.get("name") ?? undefined) : undefined);
 
+  const [action] = useState(() => searchParams.get("action"));
   const [status, setStatus] = useState<StatusType>(Status.Disconnected);
   const [lifecycle, setLifecycle] = useState<Lifecycle>();
   const [pid, setPid] = useState<number | undefined>(targetPid);
@@ -73,6 +74,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
     const query: Record<string, string> = { device, platform, mode };
     if (mode === Mode.App && bundle) {
       query.bundle = bundle;
+      if (action === "attach" || action === "launch") query.action = action;
     } else if (mode === Mode.Daemon && targetPid) {
       query.pid = String(targetPid);
       if (processName) query.name = processName;
@@ -108,6 +110,12 @@ function SessionProvider({ children }: { children: ReactNode }) {
       })
       .on("connect", () => {
         console.debug("socket.io connect");
+        if (query.action) {
+          query.action = "attach";
+          const url = new URL(window.location.href);
+          url.searchParams.delete("action");
+          window.history.replaceState(window.history.state, "", url);
+        }
         setStatus(Status.Connecting);
         setLifecycle(undefined);
       })
@@ -126,7 +134,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
     const { fruity, droid } = createAPI(socket, platform);
 
     return { socket, fruity, droid };
-  }, [device, platform, mode, bundle, targetPid, processName]);
+  }, [device, platform, mode, bundle, targetPid, processName, action]);
 
   useEffect(() => {
     setStatus(socket ? Status.Connecting : Status.Disconnected);

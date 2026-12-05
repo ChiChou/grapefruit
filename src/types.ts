@@ -33,6 +33,7 @@ export type Platform = "fruity" | "droid";
 export type Mode = "app" | "daemon";
 
 export interface SessionParams {
+  action?: "attach" | "launch";
   platform: Platform;
   mode: Mode;
   deviceId: string;

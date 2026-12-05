@@ -27,10 +27,11 @@ const manager = frida.getDeviceManager();
 
 export { manager };
 
-async function resolveAppPid(
+export async function resolveAppPid(
   device: Device,
   bundleId: string,
   platform: Platform,
+  action?: SessionParams["action"],
 ): Promise<number> {
   const match = await device.enumerateApplications({
     identifiers: [bundleId],
@@ -40,8 +41,12 @@ async function resolveAppPid(
   const app = match.at(0);
   if (!app) throw new Error(`Application ${bundleId} not found on device`);
 
-  const frontmost = await device.getFrontmostApplication();
-  if (frontmost?.pid === app.pid) return app.pid;
+  if (action === "attach") {
+    if (!app.pid) throw new Error(`Application ${bundleId} is no longer running`);
+    return app.pid;
+  }
+  if (action !== "launch" && app.pid > 0) return app.pid;
+  if (action === "launch" && app.pid > 0) await device.kill(app.pid);
 
   const devParams = await device.querySystemParameters();
   const opt: SpawnOptions = {};
@@ -137,7 +142,8 @@ function setupSocketHandlers(
 }
 
 export function parse(query: Record<string, unknown>): SessionParams | null {
-  const { device, platform, mode, bundle, pid, name } = query;
+  const { device, platform, mode, bundle, pid, name, action } = query;
+  if (action !== undefined && action !== "attach" && action !== "launch") return null;
 
   if (typeof device !== "string") return null;
   if (platform !== "fruity" && platform !== "droid") return null;
@@ -147,6 +153,7 @@ export function parse(query: Record<string, unknown>): SessionParams | null {
   if (mode === "daemon" && typeof pid !== "string") return null;
 
   return {
+    action,
     deviceId: device,
     platform: platform as Platform,
     mode: mode as "app" | "daemon",
@@ -177,7 +184,7 @@ export async function connect(socket: SessionSocket, params: SessionParams) {
       return;
     }
 
-    pid = await resolveAppPid(device, bundle, platform);
+    pid = await resolveAppPid(device, bundle, platform, params.action);
   } else {
     if (!targetPid) throw new Error("pid is required for daemon mode");
     pid = targetPid;
