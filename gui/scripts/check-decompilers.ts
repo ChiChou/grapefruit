@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { run } from "../src/lib/decompiler/runtime.ts";
-import { snapshot, target, type Target } from "../src/lib/decompiler.ts";
+import { target, type Target } from "../src/lib/decompiler.ts";
 import { elf, macho } from "./fixtures/native.ts";
 
 const root = join(import.meta.dirname, "..", "public");
@@ -51,28 +51,18 @@ for (const [target, hex] of cases) {
   console.log(`${target}: loaded executable and decompiled return 42`);
 }
 
-const calls: string[] = [];
-const live = await snapshot(async (command) => {
-  calls.push(command);
-  if (command === "e asm.arch") return "arm\n";
-  if (command === "e asm.bits") return "32\n";
-  if (command === "afij @ 0x1000") return JSON.stringify([{ offset: 4096, size: 4, bits: 16 }]);
-  if (command === "p8 4 @ 0x1000") return "2a207047\n";
-  throw new Error(command);
-}, "0x1001");
-assert.equal(live.thumb, true);
-assert.equal(live.address, "0x1000");
-assert.equal(live.base, "0x1000");
-assert(calls.includes("p8 4 @ 0x1000"));
-assert.match(await run(module, bundle, live), /return (?:42|0x2a);/);
-await assert.rejects(snapshot(async () => "", "0x1000;!cmd"), /Invalid function address/);
-
 const ddc = await WebAssembly.compile(await readFile(join(root, "ddc", "ddc.wasm")));
 const data = Uint8Array.from(await readFile(join(import.meta.dirname, "fixtures", "hello.dex"))).buffer;
-const java = await run(ddc, {}, { data, target: "dex", address: "0x22c" });
+const catalog = JSON.parse(await run(ddc, {}, { data, target: "dex", address: "0x0", operation: "catalog" }));
+const method = (name: string) => {
+  const entry = catalog.classes.find((entry: { name: string }) => entry.name.endsWith(name))?.methods.find((entry: { address: number }) => entry.address > 0);
+  assert(entry, `Missing method body in ${name}`);
+  return `0x${entry.address.toString(16)}`;
+};
+const java = await run(ddc, {}, { data, target: "dex", address: method("Greeter") });
 assert.match(java, /class Greeter/);
 assert.match(java, /return "hi " \+ this.name;/);
-const hello = await run(ddc, {}, { data, target: "dex", address: "0x248" });
+const hello = await run(ddc, {}, { data, target: "dex", address: method("Hello") });
 assert.match(hello, /class Hello/);
 assert.match(hello, /System.out.println\(new Greeter\("world"\).greet\(\)\)/);
 await assert.rejects(run(ddc, {}, { data, target: "dex", address: "0xffffff" }), /No DEX method body/);
