@@ -3,70 +3,40 @@ import { test, edit, text, tool, tab } from "./fixtures/workspace.ts";
 
 test.setTimeout(45_000);
 
-test("URL scheme sidebar retains drafts and history without opening documents", async ({ page, backend }, info) => {
+test("URL sidebar shows content-sized details with quick send and a shared full editor", async ({ page, backend }, info) => {
   await tool(page, "URL Schemes");
   const panel = page.getByRole("complementary", { name: "URL Schemes", exact: true });
-  const tabs = await page.locator(".dv-tab").count();
-  await expect(panel.getByRole("textbox", { name: "URL", exact: true })).toHaveCount(0);
+  const count = await page.locator(".dv-tab").count();
+  const first = panel.getByRole("button", { name: "fixture:// Account", exact: true });
+  await first.click();
+  await expect(page.locator(".dv-tab")).toHaveCount(count);
   await expect(panel.getByRole("separator")).toHaveCount(0);
-  const first = page.getByRole("button", {
-    name: "fixture:// Account",
-    exact: true,
-  });
+  await expect(panel.getByRole("tab", { name: "JavaScript" })).toHaveCount(0);
+  const url = panel.getByRole("textbox", { name: "URL", exact: true });
+  await expect(url).toHaveValue("fixture://");
+  await url.fill("fixture://account/42");
+  await panel.getByRole("button", { name: "fixture-auth:// Account", exact: true }).click();
+  await expect(url).toHaveValue("fixture-auth://");
   await first.click();
-  await expect(page.locator(".dv-tab")).toHaveCount(tabs);
-  await expect(panel.getByRole("button", { name: "Info.plist", exact: true })).toHaveCount(0);
-  const divider = panel.getByRole("separator", { name: "Resize scheme list and editor" });
-  const before = (await divider.boundingBox())!.y;
-  await divider.press("ArrowUp");
-  await expect.poll(async () => (await divider.boundingBox())!.y).toBeLessThan(before);
-  const url = page.getByRole("textbox", { name: "URL", exact: true }).filter({
-    visible: true,
-  });
-  await text(url, "fixture://");
-  await edit(page, url, "fixture://account/42?mode=test");
-  await first.focus();
-  await first.press("ArrowDown");
-  await expect(
-    page.getByRole("button", { name: "fixture-auth:// Account", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(".dv-tab")).toHaveCount(tabs);
+  await expect(url).toHaveValue("fixture://account/42");
   expect(backend.calls.filter((key) => key === "url.open")).toHaveLength(0);
-  await text(url, "fixture-auth://");
-  await first.click();
-  await text(url, "fixture://account/42?mode=test");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText("Dispatched", { exact: true })).toBeVisible();
-  expect(
-    backend.requests.filter((request) => request.key === "url.open").map((request) =>
-      request.args
-    ),
-  ).toEqual([["fixture://account/42?mode=test"]]);
-  await edit(page, url, "fixture://fail");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText(/Handler unavailable/)).toBeVisible();
-  await page.getByRole("button", {
-    name: "fixture://account/42?mode=test",
-    exact: true,
-  }).click();
-  await text(url, "fixture://account/42?mode=test");
-  await tool(page, "Loaded Modules");
-  await tool(page, "URL Schemes");
-  await first.click();
-  await text(url, "fixture://account/42?mode=test");
-  expect(backend.calls.filter((key) => key === "info.urls")).toHaveLength(1);
-  await panel.getByRole("button", { name: "Expand editor", exact: true }).click();
-  await expect(page.locator(".dv-tab")).toHaveCount(tabs + 1);
+  await url.press("Enter");
+  await expect(panel.getByRole("status")).toHaveText("Dispatched");
+  expect(backend.requests.filter((r) => r.key === "url.open").map((r) => r.args)).toEqual([["fixture://account/42"]]);
+  await url.fill("fixture://fail");
+  await panel.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(panel.getByRole("alert")).toContainText("Handler unavailable");
+  await url.fill("fixture://shared-draft");
+  await panel.getByRole("button", { name: "Open editor", exact: true }).click();
   const expanded = page.getByTestId("documents").getByRole("textbox", { name: "URL", exact: true });
-  await text(expanded, "fixture://account/42?mode=test");
-  await edit(page, expanded, "fixture://shared-draft");
-  await text(panel.getByRole("textbox", { name: "URL", exact: true }), "fixture://shared-draft");
+  await text(expanded, "fixture://shared-draft");
+  await edit(page, expanded, "fixture://updated");
+  await expect(url).toHaveValue("fixture://updated");
   await tab(page, "Home").click();
   for (const width of [1440, 1024]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(url).toBeInViewport();
     expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-    await expect(panel.getByRole("textbox", { name: "URL", exact: true })).toBeInViewport();
   }
   await page.screenshot({ path: info.outputPath("url-sidebar.png") });
 });
@@ -77,7 +47,7 @@ test(
     await tool(page, "URL Schemes");
     await page.getByRole("button", { name: "fixture:// Account", exact: true })
       .click();
-    await page.getByRole("button", { name: "Expand editor", exact: true }).click();
+    await page.getByRole("button", { name: "Open editor", exact: true }).click();
     await tool(page, "Files");
     const url = page.getByRole("textbox", { name: "URL", exact: true });
     await edit(page, url, "fixture-a");
@@ -151,61 +121,23 @@ test(
   },
 );
 
-test("URL sidebar evaluates one-line expressions and expands them into return statements", async ({ page, backend }, info) => {
-  await tool(page, "URL Schemes");
-  const panel = page.getByRole("complementary", { name: "URL Schemes", exact: true });
-  await panel.getByRole("button", { name: "fixture:// Account", exact: true }).click();
-  await panel.getByRole("tab", { name: "JavaScript", exact: true }).click();
-  const expression = panel.getByRole("textbox", { name: "JavaScript expression", exact: true });
-  await edit(page, expression, "JSON.str");
-  await expression.press("Control+Space");
-  await page.getByRole("option", { name: /^stringify/ }).first().click();
-  await text(expression, "JSON.stringify");
-  await expression.press("Enter");
-  await text(expression, "JSON.stringify");
-  await edit(page, expression, 'scheme +\n "account?id=" + (20 + 22)');
-  await text(expression, 'scheme +  "account?id=" + (20 + 22)');
-  await expect(expression.locator("xpath=ancestor::div[contains(@class, 'monaco-editor')][1]").locator(".view-line")).toHaveCount(1);
-  await expression.press("ControlOrMeta+Enter");
-  await expect(panel.getByRole("textbox", { name: "Generated URL", exact: true })).toHaveValue("fixture://account?id=42");
-  expect(backend.calls.filter((key) => key === "url.open")).toHaveLength(0);
-  await panel.getByRole("button", { name: "Expand editor", exact: true }).click();
-  const doc = page.getByTestId("documents");
-  const code = doc.getByRole("textbox", { name: "URL JavaScript", exact: true });
-  await text(code, 'return (scheme +  "account?id=" + (20 + 22));');
-  const baseURL = doc.getByRole("textbox", { name: "Base URL", exact: true });
-  await baseURL.fill("fixture-auth://");
-  await expect(doc.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-  await doc.getByRole("button", { name: "Generate", exact: true }).click();
-  await text(doc.getByRole("textbox", { name: "Generated URL", exact: true }), "fixture-auth://account?id=42");
-  await expect(panel.getByRole("textbox", { name: "Generated URL", exact: true })).toHaveValue("fixture-auth://account?id=42");
-  const divider = doc.getByRole("separator", { name: "Resize code and generated URL", exact: true });
-  const before = (await divider.boundingBox())!.y;
-  await divider.press("ArrowUp");
-  await expect.poll(async () => (await divider.boundingBox())!.y).toBeLessThan(before);
-  await panel.getByRole("button", { name: "Send", exact: true }).click();
-  await expect.poll(() => backend.requests.filter((request) => request.key === "url.open").map((request) => request.args)).toEqual([["fixture-auth://account?id=42"]]);
-  await expect(doc.getByText("Dispatched", { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("url-expression-expanded.png") });
-  await edit(page, expression, "42");
-  await panel.getByRole("button", { name: "Generate", exact: true }).click();
-  await expect(panel.getByRole("alert")).toContainText("string");
-  await expect(panel.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-});
-
-test("Android schemes preserve host metadata and dispatch a VIEW intent", async ({ page, backend }) => {
+test("Android schemes preserve host metadata and dispatch a VIEW intent", async ({ page, backend }, info) => {
   await page.goto("/workspace/droid/fixture/app/test.fixture/urls");
   await page.getByRole("button", {
     name: "https:// test.fixture.LinkActivity",
     exact: true,
   }).click();
   const url = page.getByRole("textbox", { name: "URL", exact: true });
-  await text(url, "https://links.fixture.test");
-  await page.getByText("Details", { exact: true }).click();
+  await expect(url).toHaveValue("https://links.fixture.test");
+  await expect(page.getByRole("button", { name: "https:// test.fixture.LinkActivity", exact: true })).toContainText("https://links.fixture.test");
   await expect(page.getByText("android.intent.action.VIEW", { exact: true }))
     .toBeVisible();
-  await edit(page, url, "https://links.fixture.test/account?id=42");
-  await url.press("ControlOrMeta+Enter");
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await expect(url).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Open editor", exact: true })).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("android-url-details.png") });
+  await url.fill("https://links.fixture.test/account?id=42");
+  await url.press("Enter");
   await expect.poll(() =>
     backend.requests.filter((r) => r.key === "activities.start").map((r) => r.args)
   ).toEqual([[{

@@ -80,12 +80,14 @@ export function DroidURLSchemesPanel() {
   return <URLSchemes
     entries={entries.flatMap((entry, index) => entry.schemes.map((scheme) => ({
       id: `${index}:${scheme}`, scheme, name: entry.activity,
+      caption: entry.activity.split(".").pop() || entry.activity,
+      route: `${scheme}://${entry.hosts[0] ?? ""}${entry.hosts.length > 1 ? ` (+${entry.hosts.length - 1})` : ""}`,
       url: `${scheme}://${entry.hosts.find((host) => !host.includes("*")) ?? ""}`,
       fields: [
         { label: t("urls_activity"), value: entry.activity },
         { label: t("urls_hosts"), value: entry.hosts.join("\n") },
         { label: t("actions"), value: entry.actions.join("\n") },
-        { label: "BROWSABLE", value: t(entry.browsable ? "yes" : "no") },
+        { label: t("urls_browsable"), value: t(entry.browsable ? "yes" : "no") },
       ],
     })))}
     loading={isLoading} error={error}

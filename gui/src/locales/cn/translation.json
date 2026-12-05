@@ -914,6 +914,8 @@
   "no": "否",
   "status": "状态",
   "runtime_js_libraries": "JS 库",
+  "urls_open_editor": "打开编辑器",
+  "urls_browsable": "可从浏览器打开",
   "urls_expand": "展开编辑器",
   "urls_resize": "调整协议列表和编辑器大小",
   "urls_expression": "JavaScript 表达式",

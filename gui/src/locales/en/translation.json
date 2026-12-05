@@ -926,6 +926,8 @@
   "no": "No",
   "status": "Status",
   "runtime_js_libraries": "JS libraries",
+  "urls_open_editor": "Open editor",
+  "urls_browsable": "Browsable",
   "urls_expand": "Expand editor",
   "urls_resize": "Resize scheme list and editor",
   "urls_expression": "JavaScript expression",
