@@ -38,7 +38,7 @@ export function parse(data: ArrayBuffer): Value {
         const n = size === 4 ? view.getFloat32(pos) : view.getFloat64(pos);
         return marker === 0x33 ? { $date: new Date(978307200000 + n * 1000).toISOString() } : Number.isFinite(n) ? n : { $real: String(n) };
       }
-      if (type === 8) return { UID: uint(pos, low + 1, table) };
+      if (type === 8) return { "CF$UID": uint(pos, low + 1, table) };
       let length = low;
       if (low === 15) {
         range(1); const tag = bytes[pos++];
