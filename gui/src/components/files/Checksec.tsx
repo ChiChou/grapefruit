@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { File, Location } from "@/lib/analysis/types";
@@ -19,9 +19,9 @@ export function Checksec({ file, navigate }: { file: File; navigate: (location: 
   const [error, setError] = useState("");
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const stop = () => { worker.current?.terminate(); worker.current = null; clearTimeout(timer.current); setRunning(false); };
+  const stop = useCallback(() => { worker.current?.terminate(); worker.current = null; clearTimeout(timer.current); setRunning(false); }, []);
   useEffect(() => () => { worker.current?.terminate(); clearTimeout(timer.current); }, []);
-  const start = () => {
+  const start = useCallback(() => {
     stop(); setRows([]); select(undefined); setError(""); setProgress(undefined); setRunning(true);
     const task = new Worker(new URL("../../lib/checksec/scan.worker.ts", import.meta.url), { type: "module" });
     worker.current = task;
@@ -34,15 +34,24 @@ export function Checksec({ file, navigate }: { file: File; navigate: (location: 
     };
     task.onerror = (event) => { setError(event.message || "Scanner failed"); stop(); };
     timeout(); task.postMessage({ data: file.data, archive: file.kind === "archive", name: file.name });
-  };
+  }, [file.data, file.kind, file.name, stop]);
+  useEffect(() => {
+    if (file.kind === "archive") return;
+    start();
+    return () => { worker.current?.terminate(); clearTimeout(timer.current); };
+  }, [file.kind, start]);
   const row = rows.find((row) => row.id === selected);
+  if (file.kind !== "archive") return <div className="h-full overflow-auto">
+    {running && <p role="status" className="flex items-center gap-2 p-4 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" />Analyzing…</p>}
+    {error && <p role="alert" className="p-4 text-xs text-destructive">{error}</p>}
+    {row && <Report row={row} />}
+  </div>;
   return <div className="flex h-full min-h-0 flex-col">
     <header className="flex flex-wrap items-center gap-3 border-b p-3">
       <ShieldCheck className="size-4" /><span className="text-sm font-medium">Checksec</span>
       <span role="status" className="min-w-0 flex-1 truncate text-xs text-muted-foreground" title={progress?.current}>{running ? `${progress?.done ?? 0} / ${progress?.total ?? "…"} entries · ${progress?.current ?? "Starting…"}` : progress?.complete ? `${rows.filter((row) => row.report).length} reports · ${rows.filter((row) => row.unsupported).length} unsupported · ${rows.filter((row) => row.error).length} errors` : progress ? "Stopped · partial results" : "ELF and Mach-O static analysis"}</span>
       {running ? <Button size="sm" variant="outline" onClick={stop}><Loader2 className="size-3 animate-spin" />Stop</Button> : <Button size="sm" variant="outline" onClick={start}>{progress ? "Scan again" : file.kind === "archive" ? "Scan archive" : "Scan binary"}</Button>}
     </header>
-    <p className="border-b px-3 py-2 text-xs text-muted-foreground">LIEF metadata and symbol checks · All executable slices. Instruction coverage, signature trust, and runtime enforcement are not evaluated.</p>
     {error && <p role="alert" className="p-3 text-xs text-destructive">{error}</p>}
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
       <div className="max-h-[40%] overflow-auto border-b lg:max-h-none lg:w-2/5 lg:shrink-0 lg:border-b-0 lg:border-r">

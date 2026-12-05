@@ -71,3 +71,19 @@ test("LIEF checksec reads GNU properties and every Mach-O slice", async ({ page 
   }
   expect((await run(fat.buffer)).slices).toHaveLength(2);
 });
+
+test("single-file checksec opens directly into an automatic report", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "check.elf", mimeType: "application/octet-stream",
+    buffer: Buffer.from(elf(183, Uint8Array.of(0xc0, 3, 0x5f, 0xd6), true)),
+  });
+  await page.getByRole("button", { name: "Checksec", exact: true }).click();
+  await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Scan binary|Scan again/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^check.elf/ })).toHaveCount(0);
+  await expect(page.getByText(/LIEF metadata and symbol checks/)).toHaveCount(0);
+  await page.getByRole("tab", { name: "Disassembly", exact: true }).click();
+  await page.getByRole("tab", { name: /Checksec/ }).click();
+  await expect(page.getByText("RELRO", { exact: true })).toBeVisible();
+});
