@@ -30,8 +30,13 @@ test("pins lazy code and hex views, synchronizes addresses and jumps from memory
   const linear = page.getByRole("region", { name: "Linear disassembly", exact: true });
   await expect(linear).toContainText("ret");
   await expect(page.getByRole("region", { name: "Hex viewer", exact: true })).toHaveCount(0);
-  await linear.locator('[data-address="0x1008"] button').first().click();
+  await linear.locator('[data-address="0x1008"]').click({ position: { x: 500, y: 11 } });
   const refs = page.getByLabel("Cross references", { exact: true });
+  await expect(refs).toContainText("jump · 0x1004");
+  await expect(linear.locator('[data-address="0x1008"]')).toHaveAttribute("data-selected", "true");
+  await linear.press("ArrowUp");
+  await expect(linear.locator('[data-address="0x1004"]')).toHaveAttribute("data-selected", "true");
+  await linear.press("ArrowDown");
   await expect(refs).toContainText("jump · 0x1004");
   await page.getByRole("tab", { name: "Hex", exact: true }).click();
   await expect(page.getByLabel(/^Hex byte 0*1008:/)).toBeVisible();
@@ -102,7 +107,7 @@ test("symbols navigate without switching the left panel and imports remain inact
   await page.locator('input[type="file"]').setInputFiles({ name: "symbols.elf", mimeType: "application/octet-stream", buffer: Buffer.from(symbolElf()) });
   const symbols = page.getByRole("toolbar", { name: "Navigation category" });
   await symbols.getByRole("button", { name: "Symbols", exact: true }).click();
-  await page.getByRole("button", { name: /code_target$/ }).click();
+  await page.getByRole("button", { name: "0x1008 code_target", exact: true }).click();
   await expect(page.locator('[data-address="0x1008"]')).toHaveAttribute("data-selected", "true");
   await expect(symbols.getByRole("button", { name: "Symbols", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: /data_target$/ }).click();
@@ -112,4 +117,77 @@ test("symbols navigate without switching the left panel and imports remain inact
   await page.locator("#binary-history").getByRole("button", { name: "Back", exact: true }).click();
   await expect(symbols.getByRole("button", { name: "Symbols", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+
+test("renames from the function header and toggles opcode bytes directly", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "rename.elf", mimeType: "application/octet-stream", buffer: Buffer.from(symbolElf()) });
+  const linear = page.getByRole("region", { name: "Linear disassembly", exact: true });
+  const header = linear.locator('[data-function-start]').first();
+  const location = await header.getAttribute("data-function-start");
+  await header.getByRole("button", { name: /^Rename function / }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(location!);
+  await dialog.getByRole("textbox").fill("renamed_entry");
+  await dialog.getByRole("button", { name: "Rename", exact: true }).click();
+  await expect(linear.getByLabel("Function renamed_entry", { exact: true })).toBeVisible();
+  const bytes = page.getByRole("button", { name: "Opcode bytes", exact: true });
+  await expect(bytes).toHaveAttribute("aria-pressed", "true");
+  await bytes.click();
+  await expect(bytes).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Document actions", exact: true })).toHaveCount(0);
+});
+
+
+test("semicolon edits and persists the selected instruction comment", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "comments.elf", mimeType: "application/octet-stream", buffer: Buffer.from(linkedElf()) });
+  const linear = page.getByRole("region", { name: "Linear disassembly", exact: true });
+  await linear.getByRole("button", { name: "Select instruction 0x1004", exact: true }).click();
+  await linear.press(";");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("0x1004");
+  await dialog.getByRole("textbox", { name: "Comment", exact: true }).fill("custom branch note");
+  await dialog.getByRole("textbox").press("Enter");
+  await expect(linear.locator('[data-address="0x1004"]')).toContainText("; custom branch note");
+  await page.reload();
+  await expect(linear.locator('[data-address="0x1004"]')).toContainText("; custom branch note");
+  await linear.getByRole("button", { name: "Select instruction 0x1004", exact: true }).click();
+  await linear.press(";");
+  await expect(dialog.getByRole("textbox")).toHaveValue("custom branch note");
+  await dialog.getByRole("textbox").fill("");
+  await dialog.getByRole("textbox").press("Enter");
+  await expect(linear.locator('[data-address="0x1004"]')).not.toContainText("custom branch note");
+  await expect(linear).toBeFocused();
+});
+
+test("unsupported metadata and reference addresses do not break native analysis", async ({ page }) => {
+  await page.goto("/tests/fixtures/lief.html");
+  const result = await page.evaluate(async (bytes) => {
+    const { inspect } = await import("/src/lib/lief/client.ts");
+    const { open } = await import("/src/lib/analysis/native.ts");
+    const data = new Uint8Array(bytes).buffer;
+    const signal = new AbortController().signal;
+    const image = await inspect(data, signal);
+    const invalid = { name: "sentinel", address: "0xffffffffffffffff" };
+    image.functions.unshift(invalid);
+    image.symbols.push(invalid);
+    image.imports.push(invalid);
+    image.relocations.push(invalid);
+    image.sections.unshift({ name: "invalid", address: invalid.address, size: 4, offset: 0, file_size: 4, permissions: "x" });
+    image.info.entry = invalid.address;
+    const analysis = await open({ id: "range-test", name: "range.elf", data, kind: "native", addedAt: 0, saved: false, source: { type: "local" } }, signal, {}, image);
+    try {
+      const target = analysis.lists.functions![0];
+      const text = await analysis.disassemble(target, {});
+      return { names: analysis.lists.functions!.map((fn) => fn.name), sentinel: analysis.lists.symbols!.find((s) => s.name === "sentinel"), unresolved: analysis.linear!.symbol(invalid.address), text };
+    } finally { analysis.dispose?.(); }
+  }, Array.from(new Uint8Array(symbolElf())));
+  expect(result.names).toContain("code_target");
+  expect(result.names).not.toContain("sentinel");
+  expect(result.sentinel?.address).toBeUndefined();
+  expect(result.sentinel?.detail).toContain("0xffffffffffffffff");
+  expect(result.unresolved).toBeUndefined();
+  expect(result.text).toContain("ret");
 });

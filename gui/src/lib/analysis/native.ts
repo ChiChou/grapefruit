@@ -10,24 +10,30 @@ import * as decompiler from "../decompiler";
 import type { Analysis, File, Item } from "./types";
 import { address } from "./model";
 
-function number(value: string) {
+function optional(value: string) {
   const result = Number(value);
-  if (!Number.isSafeInteger(result) || result < 0) throw new Error("Address exceeds the supported range");
+  return value.trim() && Number.isSafeInteger(result) && result >= 0 ? result : undefined;
+}
+
+function number(value: string) {
+  const result = optional(value);
+  if (result === undefined) throw new Error("Address exceeds the supported range");
   return result;
 }
 
 export function region(image: Image, addr: number): Region | undefined {
-  return image.sections.find((s) => addr >= number(s.address) && addr - number(s.address) < s.file_size);
+  return image.sections.find((s) => { const start = optional(s.address); return start !== undefined && addr >= start && addr - start < s.file_size; });
 }
 
 export function functions(image: Image): Item[] {
   const entries = new Map<number, Symbol>();
   for (const fn of image.functions) {
-    const addr = number(fn.address);
+    const addr = optional(fn.address);
+    if (addr === undefined) continue;
     if (region(image, addr)?.permissions.includes("x")) entries.set(addr, fn);
   }
-  const entry = number(image.info.entry);
-  if (region(image, entry)?.permissions.includes("x") && !entries.has(entry)) entries.set(entry, { name: "entry", address: address(entry) });
+  const entry = optional(image.info.entry);
+  if (entry !== undefined && region(image, entry)?.permissions.includes("x") && !entries.has(entry)) entries.set(entry, { name: "entry", address: address(entry) });
   return [...entries].sort(([a], [b]) => a - b).map(([addr, fn], i, sorted) => {
     const section = region(image, addr)!;
     const end = Math.min(number(section.address) + section.file_size, sorted[i + 1]?.[0] ?? Infinity);
@@ -46,7 +52,7 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
   const scope = (item: Item) => fns.find((fn) => fn.id === item.id)
     ?? fns.find((fn) => item.address !== undefined && fn.address !== undefined && fn.size !== undefined && item.address >= fn.address && item.address < fn.address + fn.size)
     ?? item;
-  const symbols = new Map([...image.symbols, ...image.imports, ...image.exports].filter((s) => s.name).map((s) => [number(s.address), s.name]));
+  const symbols = new Map([...image.symbols, ...image.imports, ...image.exports].filter((s) => s.name && optional(s.address) !== undefined).map((s) => [number(s.address), s.name]));
   for (const fn of fns) symbols.set(fn.address!, names[fn.id] ?? fn.name);
   const arm64 = /^(ARM64|AARCH64)$/.test(image.info.arch);
   const stringIndex = encrypted ? undefined : strings(file.data, image, combined, file.saved !== false);
@@ -76,7 +82,7 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
     void result.catch(() => cache.delete(key));
     return result;
   };
-  const items = (values: Symbol[], prefix: string): Item[] => values.map((s, i) => ({ id: `${prefix}:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) }));
+  const items = (values: Symbol[], prefix: string): Item[] => values.map((s, i) => ({ id: `${prefix}:${i}`, name: s.name, address: optional(s.address), detail: JSON.stringify(s) }));
   return {
     image,
     restricted,
@@ -98,23 +104,23 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
         return file.data.slice(offset, offset + size);
       },
       decode: (target, data, signal) => run<Op[]>({ mode: "linear", address: target, data }, AbortSignal.any([combined, signal])),
-      symbol: (target) => symbols.get(number(target)),
+      symbol: (target) => { const addr = optional(target); return addr === undefined ? undefined : symbols.get(addr); },
     } : undefined,
     language: "c",
     info: { ...image.info, ...(encrypted ? { encrypted: true } : {}) },
     lists: {
       ...(!encrypted ? { functions: fns } : {}),
-      sections: image.sections.map((s, i) => ({ id: `section:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) })),
+      sections: image.sections.map((s, i) => ({ id: `section:${i}`, name: s.name, address: optional(s.address), detail: JSON.stringify(s) })),
       imports: items(image.imports, "import"),
       exports: items(image.exports, "export"),
       symbols: items(image.symbols, "symbol"),
       relocations: items(image.relocations, "relocation"),
-      segments: image.segments.map((s, i) => ({ id: `segment:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) })),
+      segments: image.segments.map((s, i) => ({ id: `segment:${i}`, name: s.name, address: optional(s.address), detail: JSON.stringify(s) })),
       libraries: image.libraries.map((name, i) => ({ id: `library:${i}`, name })),
       ...(image.commands ? { commands: image.commands.map((c, i) => ({ id: `command:${i}`, name: c.type, detail: JSON.stringify(c) })) } : {}),
     },
     disassemble: async (item, options) => (await ops(item)).map((op) => {
-      const refs = op.refs?.map((ref) => `${ref.to}${symbols.has(number(ref.to)) ? ` <${symbols.get(number(ref.to))}>` : ""}`).join(", ");
+      const refs = op.refs?.map((ref) => `${ref.to}${optional(ref.to) !== undefined && symbols.has(Number(ref.to)) ? ` <${symbols.get(Number(ref.to))}>` : ""}`).join(", ");
       return `${op.address}  ${options?.bytes ? `${op.bytes}  ` : ""}${op.text}${refs ? ` ; ${refs}` : ""}`;
     }).join("\n"),
     decompile: arm64 && !encrypted ? (item, signal) => { const fn = scope(item); return decompiler.decompile({ data: file.data, target: "arm64", address: address(fn.address ?? number(fn.id)) }, AbortSignal.any([combined, signal])); } : undefined,

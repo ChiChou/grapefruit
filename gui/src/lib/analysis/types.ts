@@ -63,6 +63,7 @@ export interface State {
   bytes?: boolean;
   minimap?: boolean;
   names?: Record<string, string>;
+  comments?: Record<string, string>;
   kind?: Kind;
   mode?: Mode;
   section?: Section;

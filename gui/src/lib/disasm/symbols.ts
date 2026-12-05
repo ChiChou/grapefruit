@@ -5,6 +5,7 @@ export function lookup(entries: SymbolEntry[], origin: bigint) {
   const exact = new Map(sorted.map((entry) => [`0x${entry.address.toString(16)}`, entry.name]));
   return {
     exact,
+    functions: new Map(sorted.filter((entry) => entry.kind === "function").map((entry) => [`0x${entry.address.toString(16)}`, entry.name])),
     name(address: string) {
       const target = BigInt(address);
       let low = 0, high = sorted.length;

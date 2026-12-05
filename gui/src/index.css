@@ -294,3 +294,16 @@
 .tool-link:hover { background: color-mix(in oklch, var(--accent) 60%, transparent); color: var(--foreground); }
 .tool-link[aria-current="page"] { background: var(--accent); color: var(--foreground); box-shadow: inset 2px 0 var(--primary); }
 .tool-link:focus-visible { outline: 1px solid var(--muted-foreground); outline-offset: -1px; }
+
+.syntax .disasm-reference { color: var(--r2-c33); }
+.syntax .function-start::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  background: color-mix(in srgb, var(--r2-c94) 12%, var(--background));
+  border-top: 1px solid color-mix(in srgb, var(--r2-c94) 45%, transparent);
+  pointer-events: none;
+}

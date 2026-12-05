@@ -125,7 +125,7 @@ test("toolbar follows scrolling and opens the visible function with discoverable
   const scroll = page.getByRole("region", { name: "Linear disassembly" });
   await expect(page.getByLabel("Current location")).toContainText("0x100000400 · dispatch");
   await scroll.hover();
-  await page.mouse.wheel(0, 64 * 22);
+  await page.mouse.wheel(0, 66 * 22);
   await expect(page.getByLabel("Current location")).toHaveText("0x100000500 · handler");
   await page.getByRole("button", { name: "Graph Space", exact: true }).click();
   await expect(page.getByRole("tab", { name: "handler: Graph" })).toBeVisible();
@@ -200,7 +200,7 @@ test("repeated graph round trips preserve the cursor after scrolling and loading
   const linear = page.getByRole("tabpanel", { name: "Fixture: Disassembly" });
   const scroll = linear.getByRole("region", { name: "Linear disassembly" });
   await expect(linear.getByLabel("Current location")).toContainText("0x100000400");
-  await scroll.hover(); await page.mouse.wheel(0, 5 * 22);
+  await scroll.hover(); await page.mouse.wheel(0, 6 * 22);
   await expect(linear.getByLabel("Current location")).toContainText("0x100000414");
   await linear.locator('[data-address="0x100000428"]').getByRole("button").first().click();
   for (let i = 0; i < 4; i++) {
@@ -254,4 +254,41 @@ test("slash adds, persists, edits and removes decompiler line comments", async (
   await page.keyboard.press("/");
   await comment.fill(""); await comment.press("Control+Enter");
   await expect(tab.locator(".view-lines").first()).not.toContainText("Updated entry");
+});
+
+test("function starts are marked without changing instruction spacing in either theme", async ({ page }, info) => {
+  await page.goto("/tests/fixtures/disasm.html");
+  const start = page.locator('[data-address="0x100000400"]');
+  const next = page.locator('[data-address="0x100000404"]');
+  await expect(start).toHaveAttribute("data-function-start", "0x100000400");
+  await expect(next).not.toHaveAttribute("data-function-start");
+  const colors: string[] = [];
+  for (const theme of ["light", "dark"]) {
+    await page.evaluate((theme) => { document.documentElement.classList.remove("light", "dark"); document.documentElement.classList.add(theme); }, theme);
+    expect((await next.boundingBox())!.y - (await start.boundingBox())!.y).toBe(44);
+    await expect(start.getByLabel("Function dispatch", { exact: true })).toBeVisible();
+    const link = page.locator(".disasm-reference").first();
+    await expect(link).toBeVisible();
+    colors.push(await link.evaluate((element) => getComputedStyle(element).color));
+    expect(await start.evaluate((element) => getComputedStyle(element, "::before").borderTopWidth)).toBe("1px");
+    const band = await start.evaluate((element) => { const style = getComputedStyle(element, "::before"); return { left: style.left, height: style.height, background: style.backgroundColor }; });
+    expect(band.left).toBe("0px");
+    expect(band.height).toBe("22px");
+    expect(band.background).not.toBe("rgba(0, 0, 0, 0)");
+    await page.screenshot({ path: info.outputPath(`disassembly-${theme}.png`) });
+  }
+  expect(colors[0]).not.toBe(colors[1]);
+});
+
+test("semicolon saves live instruction comments across reloads", async ({ page }) => {
+  await page.goto("/tests/fixtures/disasm.html");
+  const linear = page.getByRole("region", { name: "Linear disassembly" });
+  await expect(linear.locator('[data-address="0x100000400"]')).toBeVisible();
+  await linear.press(";");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Comment", exact: true }).fill("live instruction note");
+  await dialog.getByRole("textbox").press("Enter");
+  await expect(linear.locator('[data-address="0x100000400"]')).toContainText("live instruction note");
+  await page.reload();
+  await expect(linear.locator('[data-address="0x100000400"]')).toContainText("live instruction note");
 });
