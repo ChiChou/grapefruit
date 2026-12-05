@@ -2,12 +2,12 @@ import { WASI, File, OpenFile, PreopenDirectory, ConsoleStdout } from "@bjorn3/b
 import type { Image } from "../lief/types";
 import { cache, cached, save, pack, lookup } from "./index-cache";
 
-self.onmessage = async ({ data: { data, image } }: MessageEvent<{ data: ArrayBuffer; image: Image }>) => {
+self.onmessage = async ({ data: { data, image, persistent = true } }: MessageEvent<{ data: ArrayBuffer; image: Image; persistent?: boolean }>) => {
   let db: IDBDatabase | undefined;
   try {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
     const key = `arm64-cfg-2:${Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("")}`;
-    try { db = await cache(); const hit = await cached(db, key); if (hit) { lookup(hit, 0); self.postMessage({ result: hit, cached: true }, { transfer: [hit] }); return; } } catch { /* Indexing also works without persistent storage. */ }
+    try { if (persistent) db = await cache(); const hit = db ? await cached(db, key) : undefined; if (hit) { lookup(hit, 0); self.postMessage({ result: hit, cached: true }, { transfer: [hit] }); return; } } catch { /* Indexing also works without persistent storage. */ }
     const response = await fetch("/disasm/disasm.wasm");
     if (!response.ok) throw new Error("Disassembler assets are missing");
     const module = await WebAssembly.compile(await response.arrayBuffer());

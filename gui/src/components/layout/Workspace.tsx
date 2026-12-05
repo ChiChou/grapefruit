@@ -1,3 +1,4 @@
+import { sync as syncFiles } from "@/lib/analysis/lifetime";
 import { ArtifactPanels, ArtifactMount, useArtifactPanels } from "./ArtifactPanels";
 import { panel as nativePanel, type View as NativeView } from "@/lib/disasm/panels";
 import { TransferProvider } from "@/context/TransferContext";
@@ -24,7 +25,7 @@ import { WorkspaceActionsContext } from "./WorkspaceActions";
 import { WorkspaceControls } from "./WorkspaceControls";
 import { CommandPalette } from "./CommandPalette";
 import { Shortcuts } from "./Shortcuts";
-import { canLeave } from "@/lib/close-document";
+import { approve } from "@/lib/close-document";
 import { Documents } from "./Documents";
 
 function WorkspaceContent() {
@@ -119,6 +120,10 @@ function WorkspaceContent() {
     }
     const save = () => {
       const layout = api.toJSON();
+      syncFiles(`${storageKey}:`, Object.values(layout.panels).flatMap((panel) => {
+        const id = panel.contentComponent === "file" ? panel.params?.id : panel.params?.fileId;
+        return typeof id === "string" ? [[panel.id, id] as [string, string]] : [];
+      }));
       for (const panel of Object.values(layout.panels)) {
         if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(panel.contentComponent ?? "")) {
           panel.params = { workspacePid: lastPid.current, ...panel.params };
@@ -132,7 +137,7 @@ function WorkspaceContent() {
     save();
     api.onDidLayoutChange(save);
     api.onDidActivePanelChange((panel) => {
-      if (panel && !["file", "nativeFile", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifactIds.current.has(panel.id)) lastDocument.current = panel.id;
+      if (panel && !["file", "nativeFile", "dexViewer", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifactIds.current.has(panel.id)) lastDocument.current = panel.id;
       save(); selectArtifact(panel?.id);
     });
     api.onDidMaximizedGroupChange(() => setMaximized(api.activePanel?.api.isMaximized() ?? false));
@@ -191,10 +196,10 @@ function WorkspaceContent() {
     lastRun.current = runRequest.id;
     open({ id: "frida-console", component: "fridaConsole", title: "Console" });
   }, [open, runRequest]);
-  const reset = useCallback(() => {
+  const reset = useCallback(async () => {
     if (!dock) return;
     for (const panel of dock.panels) {
-      if (!canLeave(panel.view.content.element)) { panel.api.setActive(); return; }
+      if (!await approve(panel.view.content.element)) { panel.api.setActive(); return; }
     }
     dock.clear();
     pending.current = [];

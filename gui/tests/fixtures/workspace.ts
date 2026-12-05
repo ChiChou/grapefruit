@@ -42,6 +42,7 @@ interface Backend {
   archiveXml: string;
   rnArch: string;
   resources: Discovery | undefined;
+  canonicalHome?: string;
   javaClasses?: string[];
 }
 
@@ -1173,7 +1174,9 @@ export const test = baseTest.extend<{ backend: Backend }>({
               cwd: args[0] === "!" ? "/app" : args[0] === "~" ? "/home" : args[0],
               writable: true,
               context: {
-                path: args[0] === "!" ? "/app" : args[0] === "~" ? "/home" : args[0],
+                path: backend.canonicalHome && String(args[0]).startsWith("/home")
+                  ? backend.canonicalHome + String(args[0]).slice(5)
+                  : args[0] === "!" ? "/app" : args[0] === "~" ? "/home" : args[0],
                 permissions: { read: true, write: true, execute: true, mode: 0o755 },
               },
               list: [

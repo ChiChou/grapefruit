@@ -29,7 +29,7 @@ export function FilesPanel({ location }: { location?: string }) {
   return <div className="flex h-full min-h-0 flex-col">
     <PanelActions>
     <Tabs value={root} onValueChange={(value) => { setRoot(value); if (roots) open(value === "home" ? roots.home : roots.bundle); }}>
-      <TabsList variant="line" className="h-9 w-full"><TabsTrigger value="home" className="flex-1">{t("home")}</TabsTrigger>{mode === "app" && <TabsTrigger value="bundle" className="flex-1">{platform === "droid" ? "APK" : t("bundle")}</TabsTrigger>}</TabsList>
+      <TabsList variant="line" className="h-9 w-full"><TabsTrigger value="home" className="flex-1">{t("home")}</TabsTrigger>{mode === "app" && <TabsTrigger value="bundle" className="flex-1">{platform === "droid" ? "App install" : t("bundle")}</TabsTrigger>}</TabsList>
     </Tabs>
     </PanelActions>
     {error && <p role="alert" className="p-3 text-xs text-destructive">{error.message}</p>}

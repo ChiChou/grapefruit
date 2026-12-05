@@ -1,4 +1,8 @@
 {
+  "file_kind_hex": "Hex",
+  "binary_hex": "Hex viewer",
+  "binary_hex_hint": "Open any file as raw bytes",
+
   "file_section_modules": "Modules",
   "file_section_pool": "Object pool",
   "file_section_symbols": "Symbols",
@@ -632,7 +636,7 @@
   "thread_state_running": "Running",
   "thread_state_stopped": "Stopped",
   "thread_state_halted": "Halted",
-  "apk_browser": "APK Browser",
+  "apk_browser": "APK Contents",
   "home_apk_browser_desc": "Browse contents of the application APK files",
   "apk_list": "APK Files",
   "compressed_size": "Compressed",

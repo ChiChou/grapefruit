@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { Ellipsis, X } from "lucide-react";
 import { Button } from "../ui/button";
 import type { IDockviewHeaderActionsProps } from "dockview";
-import { close, canLeave } from "@/lib/close-document";
+import { close, approve } from "@/lib/close-document";
 import { URLDocument } from "../shared/URLSchemes";
 import { views, SessionDocument } from "./SessionViews";
 import { DockviewReact, DockviewDefaultTab, type IDockviewPanelHeaderProps, type IDockviewPanelProps, type DockviewReadyEvent } from "dockview";
@@ -54,7 +54,7 @@ function Tab(props: IDockviewPanelHeaderProps) {
   const { t } = useTranslation();
   const artifacts = useContext(ArtifactPanels);
   const component = props.api.component;
-  if (["nativeFile", "hermesFile", "hermesAnalysis"].includes(component) || artifacts?.panels.some((panel) => panel.id === props.api.id)) return <span data-analysis-tab />;
+  if (["nativeFile", "dexViewer", "hermesFile", "hermesAnalysis"].includes(component) || artifacts?.panels.some((panel) => panel.id === props.api.id)) return <span data-analysis-tab />;
   const browser = props.api.id === "files_tab";
   if (browser || props.api.id === "home") {
     const title = t(browser ? "file_browser" : "home");
@@ -64,11 +64,12 @@ function Tab(props: IDockviewPanelHeaderProps) {
 }
 function Actions({ activePanel, panels }: IDockviewHeaderActionsProps) {
   const artifacts = useContext(ArtifactPanels);
-  const documents = panels.filter((panel) => !["nativeFile", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifacts?.panels.some((entry) => entry.id === panel.id));
+  const documents = panels.filter((panel) => !["nativeFile", "dexViewer", "hermesFile", "hermesAnalysis"].includes(panel.api.component) && !artifacts?.panels.some((entry) => entry.id === panel.id));
   const closable = documents.filter((panel) => !["home", "files_tab"].includes(panel.id));
-  function closeGroup() {
-    const blocked = closable.find((panel) => !canLeave(panel.view.content.element));
-    if (blocked) { blocked.api.setActive(); return; }
+  async function closeGroup() {
+    for (const panel of closable) {
+      if (!await approve(panel.view.content.element)) { panel.api.setActive(); return; }
+    }
     for (const panel of closable) panel.api.close();
   }
   return <div className="flex items-center" aria-label="Tab group controls">

@@ -1,3 +1,4 @@
+import { Opening } from "../shared/Opening";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -419,7 +420,7 @@ export function ApkBrowserTab() {
     [pid, device, effectiveApk, currentPath],
   );
 
-  const { open } = useFileOpen();
+  const { open, busy } = useFileOpen();
   const handleOpen = (fileName: string, windowed = false) => {
     if (!effectiveApk) return;
     const entry = currentPath ? `${currentPath}/${fileName}` : fileName;
@@ -434,7 +435,7 @@ export function ApkBrowserTab() {
   const hasMultipleApks = apks && apks.length > 1;
 
   return (
-    <ResizablePanelGroup
+    <Opening busy={busy}><ResizablePanelGroup
       orientation="horizontal"
       autoSaveId="apk-browser-split"
     >
@@ -503,6 +504,6 @@ export function ApkBrowserTab() {
           onOpen={handleOpen}
         />
       </ResizablePanel>
-    </ResizablePanelGroup>
+    </ResizablePanelGroup></Opening>
   );
 }

@@ -1,5 +1,5 @@
-import { detect, initial } from "./model.ts";
-import type { File, Kind, Metadata, Source, State } from "./types.ts";
+import { detect, initial, key as tabKey } from "./model.ts";
+import type { File, Kind, Location, Metadata, Source, State } from "./types.ts";
 import { apply, type Patch } from "../../../../agent/src/common/patch.ts";
 
 let database: Promise<IDBDatabase> | undefined;
@@ -53,9 +53,36 @@ async function write(name: string, value: unknown, key?: string) {
 }
 
 export async function save(name: string, data: ArrayBuffer, source: Source, kind: Kind = detect(name, data)): Promise<File> {
-  const file: File = { id: crypto.randomUUID(), name, data, kind, source, addedAt: Date.now() };
+  const file: File = { saved: source.type === "local", id: crypto.randomUUID(), name, data, kind, source, addedAt: Date.now() };
   await write("files", file);
   return file;
+}
+
+export async function copy(id: string) {
+  const original = await file(id);
+  if (!original) throw new Error("File was removed");
+  const next: File = { ...original, id: crypto.randomUUID(), saved: false, edited: original.saved === false && original.edited, addedAt: Date.now() };
+  await write("files", next);
+  try {
+    await saveState(next.id, await state(id));
+    if (typeof localStorage !== "undefined") for (const key of Object.keys(localStorage)) {
+      const prefix = `binary-dock-v1:${id}:`;
+      if (!key.startsWith(prefix)) continue;
+      const layout = localStorage.getItem(key);
+      if (layout === null) continue;
+      const suffix = key.slice(prefix.length);
+      localStorage.setItem(`binary-dock-v1:${next.id}:${suffix}`, layout);
+      if (suffix.endsWith(":linked")) {
+        const dock = JSON.parse(layout) as { panels: Record<string, { params?: { tab?: Location } }> };
+        let standalone = layout;
+        for (const [id, panel] of Object.entries(dock.panels)) {
+          if (panel.params?.tab) standalone = standalone.replaceAll(JSON.stringify(id), JSON.stringify(`analysis:${tabKey(panel.params.tab)}`));
+        }
+        localStorage.setItem(`binary-dock-v1:${next.id}:${suffix.slice(0, -7)}`, standalone);
+      }
+    }
+  } catch (error) { await discard(next.id); throw error; }
+  return next;
 }
 
 export const file = (id: string) => read<File>("files", id);
@@ -72,7 +99,7 @@ export async function patch(id: string, size: number, patches: Patch[]) {
         const file = request.result as File | undefined;
         if (!file || file.data.byteLength !== size) throw new Error("File changed or was removed. Reload before editing again.");
         const data = apply(new Uint8Array(file.data), patches).buffer;
-        files.put({ ...file, data, kind: detect(file.name, data) });
+        files.put({ ...file, data, edited: true, revision: (file.revision ?? 0) + 1, kind: detect(file.name, data) });
       } catch (error) { failure = error; tx.abort(); }
     };
     tx.oncomplete = () => resolve();
@@ -82,7 +109,51 @@ export async function patch(id: string, size: number, patches: Patch[]) {
   changed("files", id);
 }
 export const state = async (id: string): Promise<State> => (await read<State>("state", id)) ?? initial();
-export const saveState = (id: string, value: State) => write("state", value, id);
+export async function saveState(id: string, value: State) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["files", "state"], "readwrite");
+    const request = tx.objectStore("files").getKey(id);
+    request.onsuccess = () => { if (request.result !== undefined) tx.objectStore("state").put(value, id); };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  changed("state", id);
+}
+
+export async function keep(id: string) {
+  const db = await open();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction("files", "readwrite");
+    const files = tx.objectStore("files");
+    const request = files.get(id);
+    request.onsuccess = () => { if (request.result) files.put({ ...request.result, saved: true }); else tx.abort(); };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error("File was removed"));
+  });
+  changed("files", id);
+}
+
+export async function discard(id: string) {
+  const db = await open();
+  let removed = false;
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["files", "state"], "readwrite");
+    const files = tx.objectStore("files"), request = files.get(id);
+    request.onsuccess = () => {
+      if (request.result?.saved !== false) return;
+      files.delete(id); tx.objectStore("state").delete(id); removed = true;
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
+  if (removed) {
+    if (typeof localStorage !== "undefined") for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(`binary-dock-v1:${id}:`)) localStorage.removeItem(key);
+    }
+    changed("removed", id);
+  }
+}
 
 export async function list(): Promise<Metadata[]> {
   await migrate();
@@ -144,7 +215,7 @@ export async function entry(parent: string, entry: string, path: string, data: A
   const existing = await file(id);
   if (existing) return existing;
   const name = path.split("/").pop() || path;
-  const next: File = { id, name, data: data.slice(0), kind: detect(name, data), source: { type: "archive", parent, entry, path }, addedAt: Date.now() };
+  const next: File = { saved: false, id, name, data: data.slice(0), kind: detect(name, data), source: { type: "archive", parent, entry, path }, addedAt: Date.now() };
   await write("files", next);
   return next;
 }

@@ -115,12 +115,19 @@ export default function HexView({ data, source: supplied, stride = 16, base = "0
     setError("");
   };
   const commit = async () => {
-    if (!onCommit || !draft.size || pending) return;
+    if (!onCommit || !draft.size || pending) return false;
     setPending(true);
-    try { await onCommit(patches(draft)); discard(); }
-    catch (reason) { setError(String(reason instanceof Error ? reason.message : reason)); }
+    try { await onCommit(patches(draft)); discard(); return true; }
+    catch (reason) { setError(String(reason instanceof Error ? reason.message : reason)); return false; }
     finally { setPending(false); }
   };
+  useEffect(() => {
+    const node = host.current;
+    const save = (event: Event) => (event as CustomEvent<Promise<boolean>[]>).detail.push(commit());
+    node?.addEventListener("hex:commit", save);
+    node?.addEventListener("hex:discard", discard);
+    return () => { node?.removeEventListener("hex:commit", save); node?.removeEventListener("hex:discard", discard); };
+  });
   return <div ref={host} data-hex-dirty={draft.size ? "true" : undefined} className="flex h-full min-h-0 flex-col" onKeyDown={(event) => {
     if ((event.ctrlKey || event.metaKey) && event.code === "KeyS" && snapshot) {
       event.preventDefault(); event.stopPropagation(); void commit();

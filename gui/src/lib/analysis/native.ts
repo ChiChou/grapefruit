@@ -40,16 +40,18 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
   const controller = new AbortController();
   const combined = AbortSignal.any([signal, controller.signal]);
   const image = parsed ?? await inspect(file.data, combined);
-  const fns = functions(image);
+  const encrypted = image.info.format === "Mach-O" && !!image.commands?.some((command) => /ENCRYPTION_INFO/.test(command.type) && typeof command.fields?.crypt_id === "number" && command.fields.crypt_id !== 0);
+  const restricted = encrypted ? "Encrypted Mach-O: code analysis is unavailable. Load commands, metadata, raw bytes and metadata-based Checksec checks remain available." : undefined;
+  const fns = encrypted ? [] : functions(image);
   const scope = (item: Item) => fns.find((fn) => fn.id === item.id)
     ?? fns.find((fn) => item.address !== undefined && fn.address !== undefined && fn.size !== undefined && item.address >= fn.address && item.address < fn.address + fn.size)
     ?? item;
   const symbols = new Map([...image.symbols, ...image.imports, ...image.exports].filter((s) => s.name).map((s) => [number(s.address), s.name]));
   for (const fn of fns) symbols.set(fn.address!, names[fn.id] ?? fn.name);
   const arm64 = /^(ARM64|AARCH64)$/.test(image.info.arch);
-  const stringIndex = strings(file.data, image, combined);
-  void stringIndex.catch(() => {});
-  const references = arm64 ? index(file.data, image, combined) : undefined;
+  const stringIndex = encrypted ? undefined : strings(file.data, image, combined, file.saved !== false);
+  void stringIndex?.catch(() => {});
+  const references = arm64 && !encrypted ? index(file.data, image, combined, file.saved !== false) : undefined;
   void references?.catch(() => {});
   const cache = new Map<string, Promise<Op[]>>();
   const ops = (item: Item) => {
@@ -57,6 +59,7 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
     const existing = cache.get(key);
     if (existing) return existing;
     const result = (async () => {
+      if (restricted) throw new Error(restricted);
       if (!arm64) throw new Error("Code views currently support ARM64 executables");
       const fn = scope(item);
       const addr = fn.address ?? number(fn.id);
@@ -76,14 +79,15 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
   const items = (values: Symbol[], prefix: string): Item[] => values.map((s, i) => ({ id: `${prefix}:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) }));
   return {
     image,
+    restricted,
     strings: stringIndex,
     referenceKey: crypto.randomUUID(),
     references: references ? async (item) => lookup(await references, item.address ?? number(item.id)).map((ref) => {
       const fn = scope({ id: address(ref.from), name: address(ref.from), address: ref.from });
       return { id: address(ref.from), address: ref.from, name: symbols.get(ref.from) ?? fn.name, detail: `${ref.kind} · ${address(ref.from)}` };
     }) : undefined,
-    instructions: ops,
-    linear: arm64 ? {
+    instructions: encrypted ? undefined : ops,
+    linear: arm64 && !encrypted ? {
       read: async (target, size, signal) => {
         signal.throwIfAborted();
         const addr = number(target);
@@ -97,9 +101,9 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
       symbol: (target) => symbols.get(number(target)),
     } : undefined,
     language: "c",
-    info: image.info,
+    info: { ...image.info, ...(encrypted ? { encrypted: true } : {}) },
     lists: {
-      functions: fns,
+      ...(!encrypted ? { functions: fns } : {}),
       sections: image.sections.map((s, i) => ({ id: `section:${i}`, name: s.name, address: number(s.address), detail: JSON.stringify(s) })),
       imports: items(image.imports, "import"),
       exports: items(image.exports, "export"),
@@ -113,8 +117,8 @@ export async function open(file: File, signal: AbortSignal, names: Record<string
       const refs = op.refs?.map((ref) => `${ref.to}${symbols.has(number(ref.to)) ? ` <${symbols.get(number(ref.to))}>` : ""}`).join(", ");
       return `${op.address}  ${options?.bytes ? `${op.bytes}  ` : ""}${op.text}${refs ? ` ; ${refs}` : ""}`;
     }).join("\n"),
-    decompile: arm64 ? (item, signal) => { const fn = scope(item); return decompiler.decompile({ data: file.data, target: "arm64", address: address(fn.address ?? number(fn.id)) }, AbortSignal.any([combined, signal])); } : undefined,
-    graph: arm64 ? async (item) => {
+    decompile: arm64 && !encrypted ? (item, signal) => { const fn = scope(item); return decompiler.decompile({ data: file.data, target: "arm64", address: address(fn.address ?? number(fn.id)) }, AbortSignal.any([combined, signal])); } : undefined,
+    graph: arm64 && !encrypted ? async (item) => {
       const instructions = await ops(item);
       const result = graph({ ops: instructions, xrefs: [], truncated: false });
       return { ...result, nodes: result.nodes.map((node) => {

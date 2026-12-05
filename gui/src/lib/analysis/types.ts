@@ -1,7 +1,7 @@
 import type { Image } from "../lief/types";
 import type { Op } from "../disasm/types";
 import type { HBCFunction, HBCString } from "./hermes";
-export type Kind = "native" | "hermes" | "flutter" | "archive";
+export type Kind = "native" | "hermes" | "flutter" | "archive" | "hex";
 export type Section = "checksec" | "overview" | "functions" | "strings" | "types" | "imports" | "exports" | "sections" | "contents" | "bytes" | "findings" | "xrefs" | "components" | "symbols" | "segments" | "relocations" | "libraries" | "commands" | "pool" | "modules";
 export type Mode = "disassembly" | "decompiled" | "graph";
 
@@ -25,6 +25,9 @@ export interface Source {
 }
 
 export interface File {
+  saved?: boolean;
+  edited?: boolean;
+  revision?: number;
   id: string;
   name: string;
   data: ArrayBuffer;
@@ -75,6 +78,7 @@ export interface Graph {
 }
 
 export interface Analysis {
+  restricted?: string;
   image?: Image;
   strings?: Promise<ArrayBuffer>;
   native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };

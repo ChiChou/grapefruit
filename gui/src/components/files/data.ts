@@ -11,9 +11,13 @@ export function useFiles() {
 export function useChanges() {
   const client = useQueryClient();
   useEffect(() => store.subscribe(({ name, id }) => {
-    if (name === "files") {
+    if (name === "files" || name === "removed") {
       void client.invalidateQueries({ queryKey: ["files"] });
       if (id) void client.invalidateQueries({ queryKey: ["file", id] });
+    }
+    if (name === "removed" && id) {
+      client.removeQueries({ predicate: (query) => query.queryKey.includes(id) });
+      client.removeQueries({ predicate: (query) => query.queryKey[0] === "file-transfer" && (query.state.data as { id?: string } | undefined)?.id === id });
     }
     if (name === "state") void client.invalidateQueries({ queryKey: ["file-state", id] });
   }), [client]);

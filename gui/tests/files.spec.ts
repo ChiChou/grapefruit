@@ -4,6 +4,18 @@ import { test, base, tool, tab, files } from "./fixtures/workspace.ts";
 
 test.setTimeout(45_000);
 
+test("Finder keeps its logical root when Android resolves a directory alias", async ({ page, backend }) => {
+  backend.canonicalHome = "/data/data/test.fixture";
+  await page.goto(base.replace("fruity", "droid"));
+  await files(page);
+  const finder = page.locator("[data-finder]");
+  await finder.getByRole("table").getByRole("button", { name: "Documents", exact: true }).click();
+  await expect.poll(() => backend.requests.some((request) => request.key === "fs.ls" && request.args[0] === "/home/Documents")).toBe(true);
+  await finder.getByRole("table").getByRole("button", { name: "Documents", exact: true }).click();
+  await expect.poll(() => backend.requests.some((request) => request.key === "fs.ls" && request.args[0] === "/home/Documents/Documents")).toBe(true);
+  await expect(page.getByText("Path is outside the current Finder root", { exact: false })).toHaveCount(0);
+});
+
 test("Android classes have no hierarchy action or deep-linked hierarchy view", async ({ page, backend }) => {
   await page.goto(base.replace("fruity", "droid") + "/classes/hierarchy");
   await tool(page, "Java Classes");

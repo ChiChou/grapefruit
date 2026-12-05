@@ -1,3 +1,4 @@
+import { CloseFile } from "../files/CloseFile";
 import { BinaryWorkspaces } from "./BinaryWorkspaces";
 import { AppIcon } from "@/components/shared/AppIcon";
 import { createContext, useContext, useEffect, useState } from "react";
@@ -61,6 +62,7 @@ export function Shell() {
   }, []);
   return (
     <Title.Provider value={setTitle}>
+      <CloseFile />
       <div inert={small} className="flex h-dvh min-w-[768px] flex-col overflow-hidden bg-background text-foreground">
         <header className="native-chrome relative flex h-10 shrink-0 items-center gap-3 border-b bg-sidebar px-3">
           <Link to="/" aria-label="Grapefruit" title={t("home")} className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"><img src={logo} alt="" className="h-5 w-5" /></Link>

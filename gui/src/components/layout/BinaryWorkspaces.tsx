@@ -1,3 +1,5 @@
+import { prepare } from "../files/CloseFile";
+import { retain, sync } from "@/lib/analysis/lifetime";
 import { useEffect, useState } from "react";
 import { Link, useMatch, useNavigate } from "react-router";
 import { FileCode, Package, Plus, X } from "lucide-react";
@@ -13,6 +15,8 @@ export function BinaryWorkspaces({ visible }: { visible: boolean }) {
   const navigate = useNavigate();
   const files = useFiles();
   const [opened, setOpened] = useState(restored);
+  useEffect(() => { if (active) retain(`binary:${active}`, active); }, [active]);
+  useEffect(() => { if (files.data) sync("binary:", [...new Set([...opened, ...(active ? [active] : [])])].map((id) => [id, id])); }, [opened, active, files.data]);
   useEffect(() => {
     if (!files.data) return;
     const known = new Set(files.data.map((file) => file.id));
@@ -23,7 +27,9 @@ export function BinaryWorkspaces({ visible }: { visible: boolean }) {
     });
   }, [active, files.data]);
   useEffect(() => { try { sessionStorage.setItem(storage, JSON.stringify(opened)); } catch { /* Storage is optional. */ } }, [opened]);
-  const close = (id: string) => {
+  const close = async (id: string) => {
+    const element = document.querySelector<HTMLElement>(`[data-file-id="${CSS.escape(id)}"]`);
+    if (!await prepare(id, element)) return;
     const next = opened.filter((value) => value !== id);
     setOpened(next);
     if (active === id) {

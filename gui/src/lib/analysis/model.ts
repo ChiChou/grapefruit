@@ -7,7 +7,9 @@ export function detect(name: string, data: ArrayBuffer): Kind {
   const base = name.split("/").pop()?.toLowerCase();
   if (base === "libapp.so" || base === "app" || base?.endsWith(".aot")) return "flutter";
   if (/\.(hbc|jsbundle)$/i.test(name)) return "hermes";
-  return "native";
+  const magic = bytes.length >= 4 ? new DataView(data).getUint32(0) : 0;
+  if ([0x7f454c46, 0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe, 0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca, 0x6465780a].includes(magic) || /\.(?:elf|so(?:\.\d+)*|dylib|dex|o|exe|dll)$/i.test(name)) return "native";
+  return "hex";
 }
 
 export function initial(): State {

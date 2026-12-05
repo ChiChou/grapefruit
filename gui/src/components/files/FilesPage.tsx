@@ -15,6 +15,7 @@ import { useFiles } from "./data";
 import { PageChrome } from "../layout/PageChrome";
 
 const tools = [
+  { kind: "hex", label: "binary_hex", hint: "binary_hex_hint" },
   { kind: "native", label: "binary_native", hint: "binary_native_hint" },
   { kind: "hermes", label: "binary_react", hint: "binary_react_hint" },
   { kind: "flutter", label: "binary_flutter", hint: "binary_flutter_hint" },
@@ -23,7 +24,8 @@ const tools = [
 
 export function FilesPage() {
   const { t } = useTranslation();
-  const { data: files = [], isLoading, error } = useFiles();
+  const { data: all = [], isLoading, error } = useFiles();
+  const files = all.filter((file) => file.saved !== false);
   const [pending, setPending] = useState<{ id: string; name: string }>();
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);

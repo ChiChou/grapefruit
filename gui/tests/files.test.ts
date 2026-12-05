@@ -222,7 +222,7 @@ it("file-wide views preserve the catalog selection", () => {
   assert.equal(state.section, "strings");
 });
 
-it("archive entries become independent saved files and reopen without duplication", async () => {
+it("archive entries become independent snapshots and reopen without duplication", async () => {
   const archive = await store.save("container.zip", Uint8Array.of(0x50, 0x4b, 3, 4).buffer, { type: "local" });
   const bytes = Uint8Array.of(0x7f, 69, 76, 70).buffer;
   const child = await store.entry(archive.id, "4", "lib/arm64/libtest.so", bytes);
@@ -232,5 +232,26 @@ it("archive entries become independent saved files and reopen without duplicatio
   assert.equal((await store.entry(archive.id, "4", "lib/arm64/libtest.so", bytes)).id, child.id);
   await store.remove(archive.id);
   assert.equal(new Uint8Array((await store.file(child.id))!.data)[0], 0x7f);
+  await store.remove(child.id);
+});
+
+it("retains uploads and explicit saves but discards temporary snapshots and their state", async () => {
+  const uploaded = await store.save("upload.bin", data, { type: "local" });
+  const temp = await store.save("remote.bin", data, { type: "session" });
+  assert.equal(uploaded.saved, true);
+  assert.equal(temp.saved, false);
+  await store.saveState(temp.id, { ...initial(), bookmarks: [{ section: "bytes", item: "0x0" }] });
+  await store.discard(uploaded.id);
+  assert.ok(await store.file(uploaded.id));
+  await store.discard(temp.id);
+  assert.equal(await store.file(temp.id), undefined);
+  await store.saveState(temp.id, { ...initial(), cursor: 9 });
+  assert.deepEqual(await store.state(temp.id), initial());
+  const child = await store.entry(uploaded.id, "child", "child.bin", data);
+  assert.equal(child.saved, false);
+  await store.keep(child.id);
+  await store.discard(child.id);
+  assert.equal((await store.file(child.id))?.saved, true);
+  await store.remove(uploaded.id);
   await store.remove(child.id);
 });

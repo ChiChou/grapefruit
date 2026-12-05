@@ -1,6 +1,6 @@
 import type { Image } from "../lief/types";
 
-export function index(data: ArrayBuffer, image: Image, signal: AbortSignal): Promise<ArrayBuffer> {
+export function index(data: ArrayBuffer, image: Image, signal: AbortSignal, persistent = true): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     let worker: Worker | undefined;
     const finish = (error?: Error, result?: ArrayBuffer) => {
@@ -14,7 +14,7 @@ export function index(data: ArrayBuffer, image: Image, signal: AbortSignal): Pro
         worker = new Worker(new URL("./strings.worker.ts", import.meta.url), { type: "module" });
         worker.onmessage = ({ data }) => { if (data.error) finish(new Error(data.error)); else if (data.result) finish(undefined, data.result); };
         worker.onerror = (event) => finish(new Error(event.message || "String scan failed"));
-        worker.postMessage({ data, image });
+        worker.postMessage({ data, image, persistent });
       } catch (error) { finish(error as Error); }
     }, 0);
     signal.addEventListener("abort", abort, { once: true });

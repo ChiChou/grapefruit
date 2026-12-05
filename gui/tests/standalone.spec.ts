@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { linkedElf } from "../scripts/fixtures/native";
 
-test("ELF contextual navigator keeps the memory map beside code and defaults to address-byte columns", async ({ page }, info) => {
+test("ELF left rail navigator keeps the memory map beside code and defaults to address-byte columns", async ({ page }, info) => {
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles({ name: "mobile.elf", mimeType: "application/octet-stream", buffer: Buffer.from(linkedElf()) });
   const linear = page.getByRole("region", { name: "Linear disassembly", exact: true });
@@ -10,6 +10,14 @@ test("ELF contextual navigator keeps the memory map beside code and defaults to 
   expect(columns[1]).toBeGreaterThan(columns[0]);
   expect(columns[2]).toBeGreaterThan(columns[1]);
   const category = page.getByRole("toolbar", { name: "Navigation category" });
+  await expect(category).toHaveAttribute("aria-orientation", "vertical");
+  const functions = await category.getByRole("button", { name: "Functions", exact: true }).boundingBox();
+  const overview = await category.getByRole("button", { name: "Overview", exact: true }).boundingBox();
+  expect(functions!.width).toBeGreaterThanOrEqual(44);
+  expect(functions!.height).toBeGreaterThanOrEqual(44);
+  expect(overview!.x).toBe(functions!.x);
+  expect(overview!.y).toBeGreaterThan(functions!.y);
+  expect((await category.boundingBox())!.x).toBe(0);
   await expect(page.getByRole("navigation", { name: "Analysis sidebar" })).toHaveCount(0);
   await category.getByRole("button", { name: "Memory map", exact: true }).click();
   await expect(page.getByRole("table", { name: "Segments", exact: true })).toBeVisible();

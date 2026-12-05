@@ -770,3 +770,104 @@ test("file analysis menus are scoped and support keyboard navigation", async ({ 
   await expect(bar).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Frida Console", exact: true })).toBeVisible();
 });
+
+test("APK file opens block only the browser while downloading", async ({ page }) => {
+  const { linkedElf } = await import("../scripts/fixtures/native");
+  let release!: () => void;
+  const transfer = new Promise<void>((resolve) => { release = resolve; });
+  let downloads = 0;
+  await page.route("**/api/download/**", async (route) => {
+    downloads++;
+    await transfer;
+    await route.fulfill({ body: Buffer.from(linkedElf()) });
+  });
+  await page.goto(base.replace("fruity", "droid"));
+  await tool(page, "Files");
+  await page.getByRole("tab", { name: "App install", exact: true }).click();
+  await page.getByRole("button", { name: "libfixture.so", exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Opening file…" })).toBeVisible();
+  expect(await page.getByRole("button", { name: "libfixture.so", exact: true }).evaluate((element) => !!element.closest("[inert]"))).toBe(true);
+  await expect(page.getByRole("navigation", { name: "Navigation", exact: true })).toBeVisible();
+  expect(downloads).toBe(1);
+  release();
+  await expect(page.getByRole("button", { name: "Analyze libfixture.so", exact: true })).toBeVisible();
+  await expect(page.getByText("Opening file…", { exact: true })).not.toBeVisible();
+});
+
+for (const encrypted of [false, true]) test(`Mach-O uses the shared workspace (${encrypted ? "encrypted" : "plain"})`, async ({ page }) => {
+  const { macho } = await import("../scripts/fixtures/native");
+  const data = macho(Uint8Array.of(0xc0, 3, 0x5f, 0xd6));
+  if (encrypted) {
+    const view = new DataView(data);
+    view.setUint32(16, 3, true); view.setUint32(20, 200, true);
+    view.setUint32(208, 0x2c, true); view.setUint32(212, 24, true);
+    view.setUint32(216, 0x1000, true); view.setUint32(220, 4, true); view.setUint32(224, 1, true);
+  }
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: Buffer.from(data) }));
+  await tool(page, "Loaded Modules");
+  await moduleAction(page, "Open for analysis");
+  const rail = page.getByRole("navigation", { name: "Navigation", exact: true });
+  await expect(rail.getByRole("button", { name: "Analyze Fixture", exact: true })).toBeVisible();
+  const menu = page.getByRole("menubar", { name: "File analysis menu" });
+  await expect(menu).toBeVisible();
+  if (encrypted) {
+    await expect(page.getByText(/^Encrypted Mach-O:/)).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Open decompiler view" })).toHaveCount(0);
+    await page.getByRole("toolbar", { name: "Navigation category" }).getByRole("button", { name: "Load commands", exact: true }).click();
+    await expect(page.getByRole("treeitem", { name: /ENCRYPTION_INFO_64/ })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "View", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Checksec", exact: true }).click();
+    await expect(page.getByText("Encryption declaration", { exact: true })).toBeVisible();
+    const capabilities = await page.evaluate(async (bytes) => {
+      const { open } = await import("/src/lib/analysis/native.ts");
+      const analysis = await open({ id: "encrypted-test", name: "encrypted", kind: "native", addedAt: 0, source: { type: "local" }, data: new Uint8Array(bytes).buffer }, new AbortController().signal, {});
+      try {
+        let blocked = false;
+        try { await analysis.disassemble({ id: "0x2000", name: "entry", address: 0x2000 }); } catch { blocked = true; }
+        return { blocked, strings: !!analysis.strings, references: !!analysis.references, graph: !!analysis.graph, linear: !!analysis.linear, decompile: !!analysis.decompile };
+      } finally { analysis.dispose(); }
+    }, Array.from(new Uint8Array(data)));
+    expect(capabilities).toEqual({ blocked: true, strings: false, references: false, graph: false, linear: false, decompile: false });
+  } else {
+    await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+  }
+});
+
+test("DEX uses the shared file navigator and independent code views", async ({ page }) => {
+  const { fileURLToPath } = await import("node:url");
+  await page.route("**/radare2.wasm", (route) => route.fulfill({ path: fileURLToPath(new URL("../../radare2.wasm", import.meta.url)) }));
+  await page.route("**/api/download/**", (route) => route.fulfill({ path: "scripts/fixtures/hello.dex" }));
+  await tool(page, "Loaded Modules");
+  await moduleAction(page, "Open for analysis");
+  await expect(page.getByRole("button", { name: "Analyze Fixture", exact: true })).toBeVisible();
+  await expect(page.getByRole("menubar", { name: "File analysis menu" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /Graph/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+});
+
+test("moving analysis to a new window closes and reclaims the original temporary workspace", async ({ page }) => {
+  const { linkedElf } = await import("../scripts/fixtures/native");
+  await page.route("**/api/download/**", (route) => route.fulfill({ body: Buffer.from(linkedElf()) }));
+  await tool(page, "Loaded Modules");
+  await moduleAction(page, "Open for analysis");
+  const bar = page.getByRole("menubar", { name: "File analysis menu" });
+  await expect(bar).toBeVisible();
+  await page.getByRole("button", { name: "Open graph view", exact: true }).click();
+  await expect(page.getByRole("tab", { name: /Graph/ })).toBeVisible();
+  const original = await page.locator("[data-file-id]").getAttribute("data-file-id");
+  await bar.getByRole("menuitem", { name: "File", exact: true }).click();
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("menuitem", { name: "Open in new window", exact: true }).click();
+  const moved = await popup;
+  await expect(moved).toHaveURL(/\/files\/.+/);
+  await expect(moved.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await expect(moved.getByRole("tab", { name: /Graph/ })).toBeVisible();
+  const id = new URL(moved.url()).pathname.split("/").at(-1);
+  expect(id).not.toBe(original);
+  await expect(bar).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async (id) => !!await (await import("/src/lib/analysis/store.ts")).file(id!), original)).toBe(false);
+  await moved.close();
+});

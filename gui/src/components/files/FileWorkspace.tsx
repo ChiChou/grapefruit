@@ -1,3 +1,4 @@
+import { canLeave } from "@/lib/close-document";
 import { Menubar } from "@base-ui/react/menubar";
 import { follow } from "@/lib/analysis/follow";
 import { useArtifactPanel, type ArtifactPanel } from "../layout/ArtifactPanels";
@@ -26,7 +27,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus, ArrowLeft, ArrowRight, Braces, Map, Layers, Hash, Library, Terminal, Database, Boxes, Info as InfoIcon, Binary, Pencil, Copy, Download, Ellipsis, ExternalLink, List, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Plus, ArrowLeft, ArrowRight, Braces, Map, Layers, Hash, Library, Terminal, Database, Boxes, Info as InfoIcon, Binary, Pencil, Copy, Save, Download, Ellipsis, ExternalLink, List, Loader2, RefreshCw, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { IDockviewPanelProps } from "dockview";
 import { Button } from "@/components/ui/button";
@@ -71,11 +72,13 @@ export function FileWorkspace({ id, embedded = false, onOpen, host }: { id: stri
   if (file.error || state.error) return <p role="alert" className="p-4 text-sm text-destructive">{file.error?.message || state.error?.message}</p>;
   if (file.isLoading || state.isLoading) return <Loading />;
   if (!file.data) return <div className="p-4 text-sm"><p>{t("file_missing")}</p><Link className="text-primary" target={embedded ? "_blank" : undefined} rel="noopener" to="/files">{t("file_workspaces")}</Link></div>;
-  const content = <Content file={file.data} state={state.data ?? initial()} embedded={embedded} panel={panel} onOpen={onOpen} />;
-  return panel ? createPortal(content, panel.stage) : content;
+  const content = <Content file={file.data} state={state.data ?? initial()} embedded={embedded} panel={panel} onOpen={onOpen} onClose={() => host?.close()} />;
+  return panel ? <><span hidden data-file-owner={id} />{createPortal(content, panel.stage)}</> : content;
 }
 
-function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPanel; file: File; state: State; embedded: boolean; onOpen(id: string, name: string): void }) {
+function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose(): void; panel?: ArtifactPanel; file: File; state: State; embedded: boolean; onOpen(id: string, name: string): void }) {
+  const [input, setInput] = useState(file);
+  useEffect(() => { setInput((old) => old.id === file.id && old.revision === file.revision ? old : file); }, [file]);
   const current = useRef(state);
   useEffect(() => { current.current = state; }, [state]);
   const { t } = useTranslation();
@@ -106,7 +109,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
   const commitBytes = kind === "archive" ? undefined : (patches: Patch[]) => store.patch(file.id, file.data.byteLength, patches);
   const codeOptions = { ...state, bytes: state.bytes ?? !embedded };
   const location = state.history[state.cursor] ?? { section: "overview" };
-  const contextual = analysis?.image?.info.format === "ELF";
+  const contextual = kind === "native" || kind === "hex";
   const sections = Object.keys(analysis?.lists ?? {}) as Section[];
   const catalogs: Section[] = sections.filter((entry) => entry !== "relocations" && entry !== "segments" && !isTableSection(entry));
   const selected = state.section ?? location.section;
@@ -120,8 +123,8 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
     setAnalysis(undefined);
     setError("");
     setLoading(true);
-    void store.state(file.id).then(async (saved) => {
-      const value = await open(file, kind, controller.signal, saved.names);
+    void store.state(input.id).then(async (saved) => {
+      const value = await open(input, kind, controller.signal, saved.names);
       const next = value.hydrate ? { ...value, lists: { ...value.lists, ...await value.hydrate() } } : value;
       if (controller.signal.aborted) return;
       const functions = [...(next.lists.functions ?? []), ...(next.lists.types ?? []).flatMap((type) => type.members ?? [])];
@@ -129,14 +132,14 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
       const selected = location?.section === "functions" ? functions.find((item) => item.id === location.item) : undefined;
       const item = selected ?? functions[0];
       if (item && !next.linear) await Promise.allSettled([
-        client.ensureQueryData({ queryKey: ["file-code", file.id, "linear", item.id, !!saved.bytes], queryFn: () => next.disassemble(item, { bytes: !!saved.bytes }), staleTime: Infinity }),
-        ...(item.address === undefined || !next.references ? [] : [client.ensureQueryData({ queryKey: ["file-address-refs", file.id, item.id], queryFn: () => next.references!(item, "functions"), staleTime: Infinity })]),
+        client.ensureQueryData({ queryKey: ["file-code", input.id, "linear", item.id, !!saved.bytes], queryFn: () => next.disassemble(item, { bytes: !!saved.bytes }), staleTime: Infinity }),
+        ...(item.address === undefined || !next.references ? [] : [client.ensureQueryData({ queryKey: ["file-address-refs", input.id, item.id], queryFn: () => next.references!(item, "functions"), staleTime: Infinity })]),
       ]);
       if (!controller.signal.aborted) setAnalysis(next);
     }).catch((error: unknown) => { if (!controller.signal.aborted) setError(String(error)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [file, kind, attempt, client]);
+  }, [input, kind, attempt, client]);
   const update = (next: State) => {
     if (panel) next = follow(next);
     current.current = next;
@@ -154,6 +157,8 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
     return region ? Number(region.address) + offset - region.offset : undefined;
   };
   const viewable = (next: Location) => {
+    if (kind === "hex") return next.section === "bytes" || next.section === "overview";
+    if (analysis?.restricted && ["functions", "strings", "findings", "xrefs"].includes(next.section)) return false;
     if (analysis?.image && next.section === "sections") return false;
     if (!next.item || ["functions", "bytes", "contents", "commands", "strings", "findings"].includes(next.section)) return true;
     const item = itemAt(next);
@@ -161,6 +166,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
   };
   const route = (next: Location) => {
     if (next.item && ["symbols", "imports", "exports"].includes(next.section) && analysis?.image) {
+      if (analysis.restricted) return;
       const item = itemAt(next);
       if (item?.address === undefined || item.address === 0 || !Number.isSafeInteger(item.address)) return;
       const region = analysis.image.sections.find((region) => region.file_size > 0 && item.address! >= Number(region.address) && item.address! - Number(region.address) < region.file_size && (analysis.image!.info.format !== "ELF" || !!((region.flags ?? 0) & 2)));
@@ -205,7 +211,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
   const disassembly = originalDisassembly && syncedAddress !== undefined ? { ...originalDisassembly, item: address(syncedAddress - syncedAddress % 4) } : originalDisassembly;
   const hexOffset = state.offset ?? (disassembly ? offsetAt(itemAt(disassembly)?.address ?? 0) : undefined) ?? 0;
   const disassemblyAddress = disassembly ? itemAt(disassembly)?.address : undefined;
-  const tabs = kind === "archive" ? savedTabs.filter((tab) => tab.section !== "overview") : disassembly ? [disassembly, ...(analysis?.linear ? [{ section: "bytes" as const, item: address(hexOffset) }] : []), ...savedTabs.filter((tab) => key(tab) !== "functions:disassembly" && (!analysis?.linear || tab.section !== "bytes"))] : [{ section: "overview" as const }, ...savedTabs];
+  const tabs = kind === "hex" ? [{ section: "bytes" as const, item: address(state.offset ?? 0) }] : kind === "archive" ? savedTabs.filter((tab) => tab.section !== "overview") : disassembly ? [disassembly, ...(analysis?.linear ? [{ section: "bytes" as const, item: address(hexOffset) }] : []), ...savedTabs.filter((tab) => key(tab) !== "functions:disassembly" && (!analysis?.linear || tab.section !== "bytes"))] : [{ section: "overview" as const }, ...savedTabs];
   const active = location.section === "overview" && !location.item && disassembly ? disassembly : tabs.find((tab) => key(tab) === key(location)) ?? tabs[0];
   const modeAt = (tab: Location): Mode => tab.mode ?? "disassembly";
   const switchMode = (tab: Location, mode: Mode) => navigate({ ...tab, mode });
@@ -230,15 +236,22 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
   const menuTrigger = "h-full px-2 text-xs outline-none hover:bg-accent focus-visible:bg-accent data-popup-open:bg-accent";
   const fileMenu = <DropdownMenu><DropdownMenuTrigger render={panel ? <button className={menuTrigger} /> : <Button size="icon-sm" variant="ghost" aria-label="More analysis actions" title="More analysis actions" />}>{panel ? "File" : <Ellipsis className="size-4" />}</DropdownMenuTrigger><DropdownMenuContent align={panel ? "start" : "end"} className="w-56">
           {!panel && bookmarksMenu}
-          {!panel && <DropdownMenuSub><DropdownMenuSubTrigger>Open as <span className="ml-auto mr-1 text-xs text-muted-foreground">{t(`file_kind_${kind}`)}</span></DropdownMenuSubTrigger><DropdownMenuSubContent>{(["native", "hermes", "flutter", "archive"] as Kind[]).map((value) => <DropdownMenuItem key={value} onClick={() => update({ ...initial(), kind: value })}>{t(`file_kind_${value}`)}</DropdownMenuItem>)}</DropdownMenuSubContent></DropdownMenuSub>}
+          {!panel && <DropdownMenuSub><DropdownMenuSubTrigger>Open as <span className="ml-auto mr-1 text-xs text-muted-foreground">{t(`file_kind_${kind}`)}</span></DropdownMenuSubTrigger><DropdownMenuSubContent>{(["native", "hermes", "flutter", "archive", "hex"] as Kind[]).map((value) => <DropdownMenuItem key={value} onClick={() => update({ ...initial(), kind: value })}>{t(`file_kind_${value}`)}</DropdownMenuItem>)}</DropdownMenuSubContent></DropdownMenuSub>}
           {file.source.type === "session" && <DropdownMenuItem disabled={busy} onClick={() => void refetch()}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} />{t("file_fetch_again")}</DropdownMenuItem>}
           <DropdownMenuSeparator />
+          {file.saved === false && <DropdownMenuItem onClick={() => void store.keep(file.id).then(() => toast.success("Saved to Binaries")).catch((error) => toast.error(String(error)))}><Save className="size-4" />Save to Binaries</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => download(file.data, file.name)}><Download className="size-4" />{t("download")}</DropdownMenuItem>
           {analysis?.export && <DropdownMenuSub><DropdownMenuSubTrigger>Export</DropdownMenuSubTrigger><DropdownMenuSubContent>
             <DropdownMenuItem disabled={exporting} onClick={() => void exportFile("disassembly")}>Disassembly (.asm)</DropdownMenuItem>
             <DropdownMenuItem disabled={exporting} onClick={() => void exportFile("decompiled")}>JavaScript (.js)</DropdownMenuItem>
           </DropdownMenuSubContent></DropdownMenuSub>}
-          {embedded && <DropdownMenuItem onClick={() => window.open(`/files/${file.id}`, "_blank", "noopener")}><ExternalLink className="size-4" />{t("file_new_window")}</DropdownMenuItem>}
+          {embedded && <DropdownMenuItem onClick={() => {
+            if (!canLeave(document.querySelector(`[data-file-id="${CSS.escape(file.id)}"]`))) return;
+            const popup = window.open("about:blank", "_blank");
+            if (!popup) { toast.error("Window blocked"); return; }
+            popup.opener = null;
+            void store.copy(file.id).then((next) => { popup.location.replace(`/files/${next.id}`); onClose(); }).catch((error) => { popup.close(); toast.error(String(error)); });
+          }}><ExternalLink className="size-4" />{t("file_new_window")}</DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>;
   const fileControls = <div role="group" aria-label="Analysis views" className={`flex shrink-0 items-center gap-1 ${embedded && !panel ? "ml-2 border-l pl-2" : "ml-auto"}`}>
         {panel ? <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Open view" title="Open view" />}><Plus className="size-4" /></DropdownMenuTrigger><DropdownMenuContent align="end">
@@ -299,21 +312,22 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
     return () => window.removeEventListener("keydown", openGo);
   }, [active?.section]);
   if (loading) return <Loading />;
-  const sidebar = <div className="flex h-full min-h-0 flex-col">
-        {panel && goOpen && <div className="border-b p-2"><Input autoFocus onFocus={(event) => event.target.select()} className="h-7 font-mono text-xs" aria-label={t("file_go")} placeholder={t("file_go")} value={go} onChange={(event) => setGo(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jump(); else if (event.key === "Escape") setGoOpen(false); }} onBlur={() => setGoOpen(false)} /></div>}
-        {contextual && <div role="toolbar" aria-label="Navigation category" className="flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-sidebar/50 px-2">
+  const categories = contextual && <div role="toolbar" aria-label="Navigation category" aria-orientation={embedded ? "horizontal" : "vertical"} className={embedded ? "flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-sidebar/50 px-2" : "flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/50 py-2"}>
           {[...catalogs.map((entry) => ({ value: entry, label: t(`file_section_${entry}`), icon: entry === "functions" ? Braces : catalogIcons[entry as keyof typeof catalogIcons] ?? Layers })), { value: "map", label: "Memory map", icon: Map }, { value: "overview", label: "Overview", icon: InfoIcon }].map(({ value, label, icon: Icon }) => {
             const active = value === (pane === "map" || pane === "overview" ? pane : section);
-            return <Button key={value} size="icon-sm" variant={active ? "secondary" : "ghost"} aria-label={label} title={label} aria-pressed={active} className={active ? "text-primary" : "text-muted-foreground"} onClick={() => {
+            return <Button key={value} size="icon-sm" variant={active ? "secondary" : "ghost"} aria-label={label} title={label} aria-pressed={active} className={`${embedded ? "" : "relative size-11 shrink-0 aria-pressed:bg-primary/15 aria-pressed:after:absolute aria-pressed:after:inset-y-2 aria-pressed:after:left-0 aria-pressed:after:w-0.5 aria-pressed:after:rounded-full aria-pressed:after:bg-primary"} ${active ? "text-primary" : "text-muted-foreground"}`} onClick={() => {
               const pane = value === "map" || value === "overview" ? value : "catalog";
               setPaneState(pane);
               update({ ...current.current, pane, ...(pane === "catalog" ? { section: value as Section } : {}) });
-            }}><Icon className="size-4" /></Button>;
+            }}><Icon className={embedded ? "size-4" : "size-5"} /></Button>;
           })}
-        </div>}
+        </div>;
+  const sidebar = <div className="flex h-full min-h-0 flex-col">
+        {panel && goOpen && <div className="border-b p-2"><Input autoFocus onFocus={(event) => event.target.select()} className="h-7 font-mono text-xs" aria-label={t("file_go")} placeholder={t("file_go")} value={go} onChange={(event) => setGo(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jump(); else if (event.key === "Escape") setGoOpen(false); }} onBlur={() => setGoOpen(false)} /></div>}
+        {embedded && categories}
         <ResizablePanelGroup autoSaveId={`binary-sidebar:${file.id}`} orientation="vertical" className="min-h-0 flex-1 bg-sidebar/30">
           <ResizablePanel id="catalog" defaultSize="68%" minSize="120px">
-        {pane === "overview" && analysis ? <div className="h-full overflow-auto [&_dl]:grid-cols-1 [&_dd]:mb-2 [&_dd]:min-w-0"><Info file={file} embedded={embedded} info={analysis.info} navigate={navigate} /></div> : pane === "map" && analysis?.image ? <MemoryMap heading={!contextual} image={analysis.image} navigate={navigate} select={setSelection} /> :
+        {(pane === "overview" || kind === "hex") && analysis ? <div className="h-full overflow-auto [&_dl]:grid-cols-1 [&_dd]:mb-2 [&_dd]:min-w-0"><Info file={file} embedded={embedded} info={analysis.info} navigate={navigate} /></div> : pane === "map" && analysis?.image ? <MemoryMap heading={!contextual} image={analysis.image} navigate={navigate} select={setSelection} /> :
             <div className="flex h-full min-w-0 flex-col">
               {analysis?.lists[section] && <><div className="flex shrink-0 items-center gap-1 border-b p-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" /><Input data-search
                 className="h-7 pl-7 pr-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" title="Clear search" className="absolute right-1 top-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground" onClick={(event) => { setSearch(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3" /></button>}</div></div>{section === "libraries" ? <div className="min-h-0 flex-1 overflow-auto">{items.length ? <ul aria-label="Libraries" className="divide-y divide-border/40">{items.map((item) => <li key={item.id} className="select-text break-all px-3 py-2 font-mono text-xs" title={item.name}>{item.name}</li>)}</ul> : <p role="status" className="p-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div> : section === "commands" ? <CommandTree items={items} /> : section === "contents" ? <ArchiveTree items={items} selected={active?.section === "contents" ? active.item : undefined} search={search} onSelect={(item) => preview({ section: "contents", item: item.id })} /> : <Listing canSelect={(item) => !!route({ section, item: item.id })} details={section === "xrefs" || section === "components"} items={items} selected={section === "functions" ? selectedFunction : active?.section === section ? active.item : undefined} onSelect={(item) => preview({ section, item: item.id })} />}</>}
@@ -322,7 +336,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
           {analysis?.references && <><ResizableHandle /><ResizablePanel id="references" defaultSize="32%" minSize="96px" maxSize="60%"><AddressXrefs file={file} analysis={analysis} item={selection ?? cursorItem} navigate={navigate} /></ResizablePanel></>}
         </ResizablePanelGroup>
   </div>;
-  return <div className="flex h-full min-h-0 flex-col @container" tabIndex={-1} onKeyDownCapture={(event) => {
+  return <div data-file-id={file.id} className="flex h-full min-h-0 flex-col @container" tabIndex={-1} onKeyDownCapture={(event) => {
     const target = event.target as HTMLElement;
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || target.closest("input, textarea, [contenteditable=true], [role=dialog], [role=menu]")) return;
     const saved = current.current.history[current.current.cursor];
@@ -337,6 +351,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
     }
   }}>
 
+    {analysis?.restricted && <p role="status" className="shrink-0 border-b px-3 py-2 text-xs text-muted-foreground">{analysis.restricted}</p>}
     {panel && createPortal(sidebar, panel.sidebar)}
     {panel && createPortal(<div className="flex h-full w-full items-center">
       <Menubar aria-label="File analysis menu" className="flex h-full w-full items-center">
@@ -367,6 +382,7 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
     {actionsHost && createPortal(fileControls, actionsHost)}
     {((embedded && !panel) || !tabs.length) && <div className="h-8 shrink-0 border-b">{controls}</div>}
     <div className="flex min-h-0 flex-1">
+    {!embedded && categories}
     {!embedded && !contextual && <nav aria-label="Analysis sidebar" className="flex w-14 shrink-0 flex-col items-center gap-1 border-r bg-sidebar/50 py-2 [&>button]:relative [&>button]:size-11 [&>button]:text-muted-foreground [&>button>svg]:size-5 [&>button[aria-pressed=true]]:bg-primary/15 [&>button[aria-pressed=true]]:text-primary [&>button[aria-pressed=true]]:after:absolute [&>button[aria-pressed=true]]:after:inset-y-2 [&>button[aria-pressed=true]]:after:left-0 [&>button[aria-pressed=true]]:after:w-0.5 [&>button[aria-pressed=true]]:after:rounded-full [&>button[aria-pressed=true]]:after:bg-primary">
       {analysis?.lists.functions && <Button variant="ghost" size="icon-sm" aria-label="Browse functions" title="Functions" aria-pressed={pane === "catalog" && section === "functions"} onClick={() => { setPane(pane === "catalog" && section === "functions" ? null : "catalog"); update({ ...current.current, section: "functions" }); }}><Braces className="size-4" /></Button>}
       {analysis?.image && <Button variant="ghost" size="icon-sm" aria-label="Memory map" title="Memory map" aria-pressed={pane === "map"} onClick={() => setPane(pane === "map" ? null : "map")}><Map className="size-4" /></Button>}
@@ -381,8 +397,8 @@ function Content({ file, state, embedded, onOpen, panel }: { panel?: ArtifactPan
       </ResizablePanel>
       <ResizableHandle /></>}
       <ResizablePanel id="documents" minSize="30%" className="min-w-0 overflow-hidden">
-        {error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button>{location.section === "bytes" && <Bytes file={file} onCommit={commitBytes} />}</div> : !analysis ? <p role="alert" className="p-4 text-sm text-destructive">Analysis unavailable</p> : !tabs.length ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Select an entry to preview</div> : <AnalysisTabs scope={`${file.id}:${kind}${panel ? ":linked" : ""}`} linked={!!panel} controls={panel ? fileControls : embedded ? undefined : controls} pinHex={!!analysis.linear} tabs={tabs} active={active} label={(tab) => {
-          if (tab.section === "bytes") return analysis.linear ? "Hex" : t("file_section_bytes");
+        {error ? <div role="alert" className="space-y-3 p-4 text-sm"><p className="text-destructive">{error}</p><Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>{t("reload")}</Button><Button variant="outline" size="sm" onClick={() => update({ ...initial(), kind: "hex" })}>Open in Hex</Button>{location.section === "bytes" && <Bytes file={file} onCommit={commitBytes} />}</div> : !analysis ? <p role="alert" className="p-4 text-sm text-destructive">Analysis unavailable</p> : !tabs.length ? <div className="flex h-full items-center justify-center text-sm text-muted-foreground">Select an entry to preview</div> : <AnalysisTabs scope={`${file.id}:${kind}${panel ? ":linked" : ""}`} linked={!!panel} controls={panel ? fileControls : embedded ? undefined : controls} pinHex={!!analysis.linear || kind === "hex"} tabs={tabs} active={active} label={(tab) => {
+          if (tab.section === "bytes") return analysis.linear || kind === "hex" ? "Hex" : t("file_section_bytes");
           if (tab.section === "checksec") return "Checksec";
           if (tab.section === "overview") return "Overview";
           const name = (tab.section === "findings" ? "Finding / " : "") + (itemAt(tab)?.name || (tab.item ? `${tab.section} #${tab.item}` : t(`file_section_${tab.section}`)));
@@ -415,7 +431,7 @@ function AddressXrefs({ file, analysis, item, navigate }: { file: File; analysis
 function Info({ file, embedded, info, navigate }: { file?: File; embedded?: boolean; info: Record<string, unknown>; navigate(location: Location): void }) {
   const labels: Record<string, string> = { format: "Format", version: "Bytecode version", sourceHash: "Source hash", fileLength: "Bytecode size", globalCodeIndex: "Entry function", functionCount: "Functions", stringCount: "Strings", identifierCount: "Identifiers", overflowStringCount: "Overflow strings", regExpCount: "Regular expressions", cjsModuleCount: "CommonJS modules", hasAsync: "Async functions", staticBuiltins: "Static builtins" };
   const value = (key: string, entry: unknown) => key === "fileLength" && typeof entry === "number" ? formatSize(entry) : typeof entry === "boolean" ? entry ? "Yes" : "No" : typeof entry === "number" ? entry.toLocaleString() : typeof entry === "object" ? JSON.stringify(entry, null, 2) : String(entry);
-  return <section className="p-4"><h2 className="mb-4 text-sm font-medium">Overview</h2><dl className="grid max-w-3xl grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2 text-xs">{file && <><div className="contents"><dt className="text-muted-foreground">File</dt><dd className="break-all font-mono">{file.name}</dd></div><div className="contents"><dt className="text-muted-foreground">Size</dt><dd>{formatSize(file.data.byteLength)}</dd></div>{file.source.session && <div className="contents"><dt className="text-muted-foreground">Source</dt><dd>{file.source.session.label}</dd></div>}{file.source.path && <div className="contents"><dt className="text-muted-foreground">Path</dt><dd className="break-all font-mono">{file.source.path}</dd></div>}{file.source.parent && <div className="contents"><dt className="text-muted-foreground">Container</dt><dd><Link target={embedded ? "_blank" : undefined} rel="noopener" className="underline" to={`/files/${file.source.parent}`}>Open container</Link></dd></div>}</>}{Object.entries(info).filter(([, entry]) => entry !== undefined && entry !== null && entry !== "").map(([name, entry]) => <div key={name} className="contents"><dt className="text-muted-foreground">{labels[name] ?? name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())}</dt><dd className="whitespace-pre-wrap break-all font-mono">{name === "globalCodeIndex" && typeof entry === "number" ? <button type="button" className="underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary" onClick={() => navigate({ section: "functions", item: String(entry) })}>#{entry}</button> : value(name, entry)}</dd></div>)}</dl></section>;
+  return <section className="p-4"><h2 className="mb-4 text-sm font-medium">Overview</h2><dl className="grid max-w-3xl grid-cols-[max-content_minmax(0,1fr)] gap-x-8 gap-y-2 text-xs">{file && <><div className="contents"><dt className="text-muted-foreground">File</dt><dd className="break-all font-mono">{file.name}</dd></div><div className="contents"><dt className="text-muted-foreground">Storage</dt><dd>{file.saved === false ? "Temporary" : "Saved to Binaries"}</dd></div><div className="contents"><dt className="text-muted-foreground">Size</dt><dd>{formatSize(file.data.byteLength)}</dd></div>{file.source.session && <div className="contents"><dt className="text-muted-foreground">Source</dt><dd>{file.source.session.label}</dd></div>}{file.source.path && <div className="contents"><dt className="text-muted-foreground">Path</dt><dd className="break-all font-mono">{file.source.path}</dd></div>}{file.source.parent && <div className="contents"><dt className="text-muted-foreground">Container</dt><dd><Link target={embedded ? "_blank" : undefined} rel="noopener" className="underline" to={`/files/${file.source.parent}`}>Open container</Link></dd></div>}</>}{Object.entries(info).filter(([, entry]) => entry !== undefined && entry !== null && entry !== "").map(([name, entry]) => <div key={name} className="contents"><dt className="text-muted-foreground">{labels[name] ?? name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase())}</dt><dd className="whitespace-pre-wrap break-all font-mono">{name === "globalCodeIndex" && typeof entry === "number" ? <button type="button" className="underline decoration-muted-foreground/50 underline-offset-2 hover:text-primary" onClick={() => navigate({ section: "functions", item: String(entry) })}>#{entry}</button> : value(name, entry)}</dd></div>)}</dl></section>;
 }
 
 function Detail({ view, switchMode, file, analysis, item, location, navigate, toolbar, options, configure, rename, minimap, onMinimap }: { view: Mode; switchMode(mode: Mode): void; onMinimap(state: MinimapState): void; options: State; configure(patch: Partial<State>): void; rename(item: Item, name: string): Promise<void>; toolbar: HTMLElement | null; file: File; analysis: Analysis; item: Item; location: Location; navigate(location: Location): void; minimap(viewport: { start: number; end: number } | undefined): void }) {

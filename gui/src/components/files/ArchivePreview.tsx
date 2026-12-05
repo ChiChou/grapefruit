@@ -1,3 +1,4 @@
+import { Opening } from "../shared/Opening";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -36,5 +37,5 @@ export function ArchivePreview({ archive, analysis, item, toolbar }: { archive: 
     catch (error) { toast.error(String(error)); }
     finally { setBusy(false); }
   };
-  return <FilePreview source={source} toolbar={toolbar} actions={(data) => executable(data) && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void open(data)}>{busy ? "Opening…" : "Open in Binary Inspector"}</Button>} />;
+  return <Opening busy={busy}><FilePreview source={source} toolbar={toolbar} actions={(data) => executable(data) && <Button size="sm" variant="ghost" disabled={busy} onClick={() => void open(data)}>{busy ? "Opening…" : "Open in Binary Inspector"}</Button>} /></Opening>;
 }

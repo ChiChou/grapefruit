@@ -15,6 +15,7 @@ function hex(item: Item) {
 
 export async function open(file: File, kind: Kind, signal: AbortSignal, names: Record<string, string> = {}): Promise<Analysis> {
   signal.throwIfAborted();
+  if (kind === "hex") return { info: { format: "Raw data" }, lists: {}, disassemble: async () => { throw new Error("Code analysis is unavailable for raw data"); }, dispose() {} };
   if (kind === "archive") return archive(file.data);
   const magic = new Uint8Array(file.data, 0, Math.min(4, file.data.byteLength));
   const dex = magic[0] === 0x64 && magic[1] === 0x65 && magic[2] === 0x78 && magic[3] === 0x0a;

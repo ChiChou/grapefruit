@@ -1,4 +1,8 @@
 {
+  "file_kind_hex": "十六进制",
+  "binary_hex": "十六进制查看器",
+  "binary_hex_hint": "以原始字节查看任意文件",
+
   "file_section_modules": "模块",
   "file_section_pool": "对象池",
   "file_section_symbols": "符号",

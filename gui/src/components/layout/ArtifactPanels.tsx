@@ -1,4 +1,4 @@
-import { canLeave } from "@/lib/close-document";
+import { prepare } from "../files/CloseFile";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { IDockviewPanelProps } from "dockview";
 import type { File } from "@/lib/analysis/types";
@@ -7,7 +7,7 @@ export interface ArtifactPanel {
   id: string;
   title: string;
   accent: string;
-  kind: "hermes" | "elf";
+  kind: "hermes" | "native";
   history: HTMLDivElement;
   actions: HTMLDivElement;
   sidebar: HTMLDivElement;
@@ -40,16 +40,15 @@ export function useArtifactPanel(file: File | undefined, api?: IDockviewPanelPro
   const host = useContext(ArtifactPanels);
   const register = host?.register;
   const id = file?.id, title = file?.name;
-  const elf = file?.kind === "native" && file.data.byteLength >= 4 && new DataView(file.data).getUint32(0) === 0x7f454c46;
-  const kind = elf ? "elf" as const : "hermes" as const;
-  const enabled = !!register && !!api && (file?.kind === "hermes" || elf);
+  const kind = file?.kind === "hermes" ? "hermes" as const : "native" as const;
+  const enabled = !!register && !!api && (file?.kind === "hermes" || file?.kind === "native" || file?.kind === "hex");
   const panel = useMemo(() => {
     if (!enabled || !api || !id || !title) return undefined;
     const sidebar = document.createElement("div"), stage = document.createElement("div"), history = document.createElement("div"), actions = document.createElement("div");
     history.className = "flex h-full w-full items-center";
     actions.className = "flex h-full w-full items-center";
     sidebar.className = stage.className = "h-full min-h-0 min-w-0";
-    return { id: api.id, title, kind, accent: accent(id), history, actions, sidebar, stage, api, close: () => { if (canLeave(stage)) api.close(); } };
+    return { id: api.id, title, kind, accent: accent(id), history, actions, sidebar, stage, api, close: () => { void prepare(id, stage).then((ok) => { if (ok) api.close(); }); } };
   }, [enabled, api, id, title, kind]);
   useEffect(() => panel && register?.(panel), [panel, register]);
   return panel;

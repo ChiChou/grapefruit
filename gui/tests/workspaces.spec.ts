@@ -271,3 +271,22 @@ test("native files retain renaming, opcode bytes, minimap rail and floating grap
   await openView(page, "Graph");
   await expect(page.getByRole("status", { name: "Graph zoom" })).toBeVisible();
 });
+
+
+test("raw files open in Hex and parser failures can switch to Hex persistently", async ({ page }) => {
+  await page.goto("/files");
+  await expect(page.getByRole("button", { name: /Hex viewer/ })).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles({ name: "data.bin", mimeType: "application/octet-stream", buffer: Buffer.from([1, 2, 3]) });
+  await expect(page.getByRole("tab", { name: "Hex", exact: true })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 03", exact: true })).toBeVisible();
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "broken.elf", mimeType: "application/octet-stream", buffer: Buffer.from([4, 5, 6]) });
+  await expect(page.getByRole("alert")).toContainText("Unable to parse executable");
+  await page.getByRole("button", { name: "Open in Hex", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Hex", exact: true })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 06", exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Hex", exact: true })).toBeVisible();
+  await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 06", exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});

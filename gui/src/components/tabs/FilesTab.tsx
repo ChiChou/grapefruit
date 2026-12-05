@@ -1,3 +1,5 @@
+import { Opening } from "../shared/Opening";
+import { useFileOpen } from "../files/FileActions";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { IDockviewPanelProps } from "dockview";
@@ -194,7 +196,8 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
             if (a.dir !== b.dir) return a.dir ? -1 : 1;
             return a.name.localeCompare(b.name);
           });
-          setFullCwd(context.path);
+          // Keep the tree's logical path: Android may resolve it through a symlink.
+          setFullCwd(clean(path));
           setCwdWritable(context.permissions.write);
           setItems(data);
           return true;
@@ -222,9 +225,14 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     [pid, device, fullCwd],
   );
 
+  const { open: openAnalysis, busy: opening } = useFileOpen();
   const handlePreview = useCallback(
     (fileName: string, type: string) => {
       const fullPath = `${fullCwd}/${fileName}`;
+      if (isDroid && activeTab === "bundle" && ["native", "hermes"].includes(type)) {
+        void openAnalysis(fileName, { path: fullPath });
+        return;
+      }
       const panelId = `preview-${type}-${fullPath}`;
 
       const componentMap: Record<string, string> = {
@@ -255,7 +263,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
         params: { path: fullPath, writable: cwdWritable, archive: type === "archive" },
       });
     },
-    [cwdWritable, fullCwd, openSingletonPanel],
+    [cwdWritable, fullCwd, openSingletonPanel, isDroid, activeTab, openAnalysis],
   );
 
   const handleRename = useCallback(
@@ -538,7 +546,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
     : items.filter((item) => !item.name.startsWith("."));
 
   return (
-    <>
+    <Opening busy={opening}>
       <input
         ref={fileInputRef}
         type="file"
@@ -566,7 +574,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
               </TabsTrigger>
               {!isDaemon && (
                 <TabsTrigger value="bundle" className="flex-1">
-                  {isDroid ? "APK" : t("bundle")}
+                  {isDroid ? "App install" : t("bundle")}
                 </TabsTrigger>
               )}
             </TabsList>
@@ -633,7 +641,7 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
                   {fullCwd && <FinderAddressBar
                     path={fullCwd}
                     root={activeRoot}
-                    rootLabel={activeTab === "home" ? t("home") : isDroid ? "APK" : t("bundle")}
+                    rootLabel={activeTab === "home" ? t("home") : isDroid ? "App install" : t("bundle")}
                     onNavigate={(path) => handleDirectorySelect(path, activeRoot ?? undefined)}
                   />}
                   <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -700,6 +708,6 @@ export function FilesTab({ params }: IDockviewPanelProps<FilesTabParams>) {
           </div>
         </DialogContent>
       </Dialog>
-    </>
+    </Opening>
   );
 }

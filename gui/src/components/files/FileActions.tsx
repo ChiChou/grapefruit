@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useSession } from "@/context/SessionContext";
@@ -10,12 +10,14 @@ import type { Source } from "@/lib/analysis/types";
 export function useFileOpen() {
   const { device, pid, identifier, platform, mode, bundle } = useSession();
   const { openFilePanel } = useDock();
+  const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   async function open(name: string, origin: { path?: string; capture?: number; entry?: string }, windowed = false) {
-    if (!device || !pid || !platform || !mode) return;
+    if (pending.current || !device || !pid || !platform || !mode) return;
     const popup = windowed ? window.open("about:blank", "_blank") : null;
     if (windowed && !popup) { toast.error("Window blocked"); return; }
     if (popup) { popup.opener = null; popup.document.title = name; }
+    pending.current = true;
     setBusy(true);
     try {
       const source: Source = { type: "session", ...origin, session: { device, pid, identifier, platform, mode, target: mode === "app" ? bundle! : String(pid), label: bundle || identifier || String(pid) } };
@@ -23,7 +25,7 @@ export function useFileOpen() {
       if (popup) popup.location.replace(`/files/${file.id}`);
       else openFilePanel({ id: `file-${file.id}`, component: "file", title: name, params: { id: file.id } });
     } catch (error) { popup?.close(); toast.error(String(error)); }
-    finally { setBusy(false); }
+    finally { pending.current = false; setBusy(false); }
   }
   return { open, busy };
 }
