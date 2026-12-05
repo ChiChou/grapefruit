@@ -1,3 +1,4 @@
+import { TableControls } from "@/components/shared/TableControls";
 import { useList } from "@/lib/use-list";
 import { control } from "@/lib/workspace";
 import { activate, fold } from "@/lib/keyboard";
@@ -299,7 +300,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
         modulePath={hookDialogTarget?.module ?? null}
         onConfirm={handleHookConfirm}
       />
-      <div className="flex min-h-10 shrink-0 items-center gap-2 border-b px-3 py-1.5">
+      <TableControls>
         <div className="relative min-w-0 max-w-md flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -326,7 +327,7 @@ export function ImportsListView({ path }: ImportsListViewProps) {
           <span>⤡</span>
           {t("collapse_all")}
         </button>
-      </div>
+      </TableControls>
 
       <div className="overflow-auto flex-1">
         <table className="w-full text-sm border-collapse">

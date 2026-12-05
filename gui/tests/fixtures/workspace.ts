@@ -1314,10 +1314,10 @@ export async function moduleAction(page: Page, action: string, name = "Fixture")
     exact: true,
   });
   await panel.getByRole("button", {
-    name: `Actions: ${name}`,
+    name,
     exact: true,
   }).click();
-  await page.getByRole("menuitem", { name: action, exact: true }).click();
+  await page.getByRole("region", { name: `Module ${name}`, exact: true }).getByRole("button", { name: action, exact: true }).click();
 }
 
 export const tab = (page: Page, name: string) =>

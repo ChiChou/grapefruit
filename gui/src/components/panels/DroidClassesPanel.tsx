@@ -1,7 +1,7 @@
 import { useList } from "@/lib/use-list";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search, ListTree, ChevronRight, ChevronDown, Folder, Braces } from "lucide-react";
+import { Search, ListTree, ChevronRight, ChevronDown, Folder, Braces, ArrowUpRight } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { PanelActions } from "@/components/shared/PanelActions";
 import { Button } from "@/components/ui/button";
@@ -50,11 +50,11 @@ export function DroidClassesPanel() {
     const update = search.trim() ? setCollapsed : setExpanded;
     update((old) => { const next = new Set(old); if (next.has(row.node.id)) next.delete(row.node.id); else next.add(row.node.id); return next; });
   };
-  const activate = (row: Row) => {
+  const activate = (row: Row, separate = false) => {
     if (row.node.children) { toggle(row); return; }
     const className = row.node.full;
     setSelected(className);
-    openFilePanel({ id: `javaclass_${className}`, component: "javaClassDetail", title: className, params: { className } });
+    openFilePanel({ id: `javaclass_${className}`, component: "javaClassDetail", title: className, params: { className, separate } });
   };
   return <div className="flex h-full min-h-0 flex-col">
     <PanelActions><Button size="icon-xs" variant={view === "tree" ? "secondary" : "ghost"} aria-label="Package tree" title="Package tree" aria-pressed={view === "tree"} onClick={() => {
@@ -89,15 +89,18 @@ export function DroidClassesPanel() {
         : <div role="presentation" style={{ height: virtualizer.getTotalSize(), position: "relative" }}>{virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index], branch = !!row.node.children;
           const Chevron = row.expanded ? ChevronDown : ChevronRight;
-          return <button key={item.key} type="button" data-nav-index={item.index} role={view === "tree" ? "treeitem" : undefined} aria-label={row.node.full} title={row.node.full}
+          return <div key={item.key} className="group absolute inset-x-0" style={{ height: item.size, transform: `translateY(${item.start}px)` }}>
+          <button type="button" data-nav-index={item.index} role={view === "tree" ? "treeitem" : undefined} aria-label={row.node.full} title={row.node.full}
             aria-level={view === "tree" ? row.depth : undefined} aria-expanded={row.expanded} aria-selected={view === "tree" ? selected === row.node.full : undefined}
             aria-posinset={view === "tree" ? row.position : undefined} aria-setsize={view === "tree" ? row.siblings : undefined}
-            className={`absolute inset-x-0 flex w-full items-center gap-1.5 pr-2 text-left text-xs outline-none hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${selected === row.node.full ? "bg-accent text-accent-foreground" : "text-foreground"}`}
-            style={{ height: item.size, transform: `translateY(${item.start}px)`, paddingLeft: 8 + (row.depth - 1) * 14 }} onClick={() => activate(row)}>
+            className={`flex h-full w-full items-center gap-1.5 pr-8 text-left text-xs outline-none hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring ${selected === row.node.full ? "bg-accent text-accent-foreground" : "text-foreground"}`}
+            style={{ paddingLeft: 8 + (row.depth - 1) * 14 }} onFocus={() => { if (!branch) activate(row); }} onClick={() => activate(row)}>
             {view === "tree" && (branch ? <Chevron className="size-3 shrink-0 text-muted-foreground" /> : <span className="w-3 shrink-0" />)}
             {branch ? <Folder className="size-3.5 shrink-0 text-muted-foreground" /> : <Braces className="size-3.5 shrink-0 text-muted-foreground" />}
             <span className="truncate font-mono">{row.node.name}</span>
-          </button>;
+          </button>
+          {!branch && <Button size="icon-xs" variant="ghost" className="absolute right-1 top-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Open ${row.node.full} in new tab`} title="Open in new tab" onClick={() => activate(row, true)}><ArrowUpRight className="size-3.5" /></Button>}
+          </div>;
         })}</div>}
     </div>
   </div>;

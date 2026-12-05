@@ -14,21 +14,26 @@ test(
     });
     await search.fill("Fixture");
     await moduleAction(page, "Exports");
-    await expect(tab(page, "Fixture: Exports")).toBeVisible();
+    const controls = page.getByRole("group", { name: "Module information", exact: true });
+    const selector = await controls.getByRole("button", { name: "Exports", exact: true }).boundingBox();
+    const filter = controls.getByRole("textbox", { name: "Search...", exact: true });
+    await expect(filter).toBeVisible();
+    const field = await filter.boundingBox();
+    expect(Math.abs(selector!.y + selector!.height / 2 - field!.y - field!.height / 2)).toBeLessThan(3);
+    await expect(page.getByRole("toolbar", { name: "Module actions", exact: true }).getByRole("button", { name: "Disassembly", exact: true })).toHaveCount(0);
+    await expect(tab(page, "Fixture")).toBeVisible();
     await expect(page).toHaveURL(base);
     await page.getByRole("button", { name: "0x1000", exact: true }).click();
     await expect(page.getByRole("region", { name: "Linear disassembly", exact: true }))
       .toBeVisible();
-    await expect(tab(page, "Fixture: Exports")).toBeVisible();
+    await expect(tab(page, "Fixture")).toBeVisible();
     await page.getByRole("button", { name: "Split right", exact: true })
       .click();
     await expect(page.locator(".dv-tabs-and-actions-container")).toHaveCount(2);
     await expect(page.getByText("entry", { exact: true }).first())
       .toBeVisible();
-    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole(
-      "button",
-      { name: "0x1000–0x2000", exact: true },
-    ).click();
+    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole("button", { name: "Fixture", exact: true }).click();
+    await page.getByRole("region", { name: "Module Fixture", exact: true }).getByRole("button", { name: "0x1000–0x2000", exact: true }).click();
     await expect(
       page.getByRole("gridcell", {
         name: "Hex byte 00001000: 41",
@@ -88,20 +93,20 @@ test(
       .click();
     await page.keyboard.press("ControlOrMeta+Alt+KeyW");
     await expect(tab(page, "Fixture: 0x1000")).toHaveCount(0);
-    await expect(tab(page, "Fixture: Exports")).toBeVisible();
+    await expect(tab(page, "Fixture")).toBeVisible();
     expect(backend.sessions).toHaveLength(1);
   },
 );
 
-test("module menus retain all analysis and download actions in compact panels", async ({ page }) => {
+test("module details expose analysis and download actions without a menu", async ({ page }) => {
   await tool(page, "Loaded Modules");
   const panel = page.getByRole("complementary", {
     name: "Loaded Modules",
     exact: true,
   });
-  await expect(panel.getByRole("button", { name: "/app/Fixture", exact: true }))
+  await expect(panel.getByText("/app/Fixture", { exact: true }))
     .toBeVisible();
-  await panel.getByRole("button", { name: "Actions: Fixture" }).click();
+  await panel.getByRole("button", { name: "Fixture", exact: true }).click();
   for (
     const name of [
       "Imports",
@@ -114,7 +119,7 @@ test("module menus retain all analysis and download actions in compact panels", 
       "Dump Decrypted",
     ]
   ) {
-    await expect(page.getByRole("menuitem", { name, exact: true }))
+    await expect(page.getByRole("region", { name: "Module Fixture", exact: true }).getByRole("button", { name, exact: true }))
       .toBeVisible();
   }
 });
@@ -132,9 +137,7 @@ test(
     await tool(page, "Loaded Modules");
     await expect(page.locator('[data-testid="module-header"]:visible'))
       .toHaveCount(0);
-    await page.getByRole("button", { name: "Actions: UIKitCore", exact: true })
-      .click();
-    await page.getByRole("menuitem", { name: "Runtime types", exact: true }).click();
+    await moduleAction(page, "Runtime types", "UIKitCore");
     const search = page.getByRole("textbox", {
       name: "Filter runtime types",
       exact: true,
@@ -159,7 +162,7 @@ test(
     await expect(tab(page, "UIFixtureClass00042")).toHaveCount(0);
     await page.getByRole("button", { name: "Open reflection in tab", exact: true }).click();
     await expect(tab(page, "UIFixtureClass00042")).toBeVisible();
-    await tab(page, "UIKitCore: Runtime types").click();
+    await tab(page, "UIKitCore").click();
     await expect(search).toHaveValue("Class00042");
     await page.setViewportSize({ width: 1024, height: 768 });
     await search.fill("");
@@ -686,7 +689,7 @@ test("ELF analysis uses a contextual navigator in the session rail", async ({ pa
   await expect(page.getByRole("tab", { name: "Hex", exact: true })).toHaveAttribute("aria-selected", "true");
   await rail.getByRole("button", { name: "Loaded Modules", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Loaded Modules", exact: true })).toBeVisible();
-  await expect(tab(page, "Fixture")).not.toBeVisible();
+  await expect(tab(page, "Fixture")).toBeVisible();
   await entry.click();
   await expect(category.getByRole("button", { name: "Memory map", exact: true })).toHaveAttribute("aria-pressed", "true");
   const history = page.getByRole("toolbar", { name: "Analysis history" });
@@ -870,4 +873,31 @@ test("moving analysis to a new window closes and reclaims the original temporary
   await expect(bar).toHaveCount(0);
   await expect.poll(() => page.evaluate(async (id) => !!await (await import("/src/lib/analysis/store.ts")).file(id!), original)).toBe(false);
   await moved.close();
+});
+
+test("module rows reuse details and keep information in one tab", async ({ page, backend }, info) => {
+  backend.modules = [{ name: "First", path: "/app/First", base: "0x1000", size: 4096 }, { name: "Second", path: "/app/Second", base: "0x2000", size: 4096 }];
+  await tool(page, "Loaded Modules");
+  const panel = page.getByRole("complementary", { name: "Loaded Modules", exact: true });
+  const first = panel.getByRole("button", { name: "First", exact: true });
+  await first.click();
+  const count = await page.locator(".dv-tab").count();
+  const detail = page.getByRole("region", { name: "Module First", exact: true });
+  for (const name of ["Imports", "Exports", "Sections", "Symbols"]) {
+    await detail.getByRole("button", { name, exact: true }).click();
+    await expect(page.locator(".dv-tab")).toHaveCount(count);
+  }
+  await first.focus();
+  await first.press("ArrowDown");
+  await expect(tab(page, "Second")).toBeVisible();
+  await expect(tab(page, "First")).toHaveCount(0);
+  await page.getByRole("button", { name: "Previous module", exact: true }).click();
+  await expect(tab(page, "First")).toBeVisible();
+  const action = panel.getByRole("button", { name: "Open Second in new tab", exact: true });
+  await action.focus();
+  await action.press("Enter");
+  await expect(tab(page, "First")).toBeVisible();
+  await expect(tab(page, "Second")).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^Actions:/ })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("module-detail.png") });
 });

@@ -54,7 +54,7 @@ const api = {
 };
 const session = { platform: "fruity", device: "fixture", identifier: "fixture", pid: 42, status: "ready", fruity: api, droid: null, socket: { id: "fixture" } } as unknown as React.ContextType<typeof SessionContext>;
 function App() {
-  const [tabs, setTabs] = useState<AddPanelOptions[]>([{ id: "binary:/app/Fixture:linear", component: "disassembly", title: "Fixture: Linear View", params: { address, view: "linear", panelId: "binary:/app/Fixture:linear" } }]);
+  const [tabs, setTabs] = useState<AddPanelOptions[]>([{ id: "binary:/app/Fixture:linear", component: "disassembly", title: "Fixture: Disassembly", params: { address, view: "linear", panelId: "binary:/app/Fixture:linear" } }]);
   const [active, setActive] = useState("binary:/app/Fixture:linear");
   const dock = useMemo(() => {
     const open = (tab: AddPanelOptions) => { setTabs((tabs) => tabs.some((item) => item.id === tab.id) ? tabs.map((item) => item.id === tab.id ? tab : item) : [...tabs, tab]); setActive(tab.id); };

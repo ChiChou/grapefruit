@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Code2, Copy, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Code2, Copy, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { ViewProps } from "@/lib/workspace";
 import { useDock } from "@/context/DockContext";
@@ -15,23 +15,40 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { JavaClassDetail, JavaClassConstants, JavaMethod } from "@agent/droid/modules/classes";
 
-export interface JavaClassDetailParams { className: string }
+export interface JavaClassDetailParams { className: string; history?: string[]; cursor?: number; separate?: boolean }
 type Section = "methods" | "fields" | "metadata";
 type Member = { id: string; name: string; type: string; detail: string; category: string; method?: JavaMethod; target?: string; isStatic?: boolean };
 const signature = (method: JavaMethod) => `${method.isStatic ? "static " : ""}${method.returnType} ${method.name}(${method.argumentTypes.join(", ")})`;
 
+type State = { section: Section; searches: Record<Section, string>; selected: Set<string>; scroll: number };
+
 export function DroidClassDetailTab({ params }: ViewProps<JavaClassDetailParams>) {
-  return <ClassDetail key={params.className} name={params.className} />;
+  const cache = useRef(new Map<string, State>());
+  const { api } = useDock();
+  const move = (cursor: number) => {
+    const className = params.history?.[cursor];
+    const panel = api?.getPanel("java-class-preview");
+    if (!className || !panel) return;
+    panel.api.updateParameters({ ...params, className, cursor });
+    panel.api.setTitle(className);
+  };
+  return <ClassDetail key={params.className} name={params.className} cache={cache.current} navigation={!params.separate && <>
+    <Button size="icon-xs" variant="ghost" aria-label="Previous class" title="Previous class" disabled={!params.cursor} onClick={() => move(params.cursor! - 1)}><ArrowLeft /></Button>
+    <Button size="icon-xs" variant="ghost" aria-label="Next class" title="Next class" disabled={(params.cursor ?? 0) >= (params.history?.length ?? 1) - 1} onClick={() => move(params.cursor! + 1)}><ArrowRight /></Button>
+  </>} />;
 }
 
-function ClassDetail({ name }: { name: string }) {
+function ClassDetail({ name, cache, navigation }: { name: string; cache: Map<string, State>; navigation: React.ReactNode }) {
   const { t } = useTranslation();
   const { openFilePanel } = useDock();
   const { appendCode } = useTransfer("DroidClassDetailTab");
-  const [section, setSection] = useState<Section>("methods");
-  const [searches, setSearches] = useState<Record<Section, string>>({ methods: "", fields: "", metadata: "" });
-  const [selected, setSelected] = useState(new Set<string>());
+  const saved = useRef(cache.get(name));
+  const [section, setSection] = useState<Section>(saved.current?.section ?? "methods");
+  const [searches, setSearches] = useState<Record<Section, string>>(saved.current?.searches ?? { methods: "", fields: "", metadata: "" });
+  const [selected, setSelected] = useState(saved.current?.selected ?? new Set<string>());
   const host = useRef<HTMLDivElement>(null);
+  const scroll = useRef(saved.current?.scroll ?? 0);
+  useLayoutEffect(() => { cache.set(name, { section, searches, selected, scroll: scroll.current }); });
   const search = searches[section];
   const info = useDroidQuery<JavaClassDetail>(["javaClassDetail", name], (api) => api.classes.inspect(name));
   const metadata = useDroidQuery<JavaClassConstants>(["javaClassConstants", name], (api) => api.classes.constants(name), { enabled: section === "metadata" });
@@ -54,7 +71,8 @@ function ClassDetail({ name }: { name: string }) {
   const chosen = methods.filter((member) => selected.has(member.id));
   const all = filtered.length > 0 && filtered.every((member) => selected.has(member.id));
   const some = filtered.some((member) => selected.has(member.id));
-  const virtual = useVirtualizer({ count: filtered.length, getScrollElement: () => host.current, estimateSize: () => 40, getItemKey: (index) => filtered[index].id, overscan: 8 });
+  const virtual = useVirtualizer({ count: filtered.length, getScrollElement: () => host.current, initialOffset: saved.current?.scroll ?? 0, estimateSize: () => 40, getItemKey: (index) => filtered[index].id, overscan: 8 });
+  useLayoutEffect(() => { if (!info.isLoading && host.current) host.current.scrollTop = scroll.current; }, [info.isLoading]);
   const keys = useList(host, { count: filtered.length, scroll: (index) => virtual.scrollToIndex(index) });
   const openClass = (className: string) => openFilePanel({ id: `javaclass_${className}`, component: "javaClassDetail", title: className, params: { className } });
   const toggle = (id: string) => setSelected((old) => { const next = new Set(old); if (next.has(id)) next.delete(id); else next.add(id); return next; });
@@ -71,6 +89,7 @@ function ClassDetail({ name }: { name: string }) {
   return <section aria-label={`Java class ${name}`} className="flex h-full min-h-0 flex-col">
     <header className="shrink-0 space-y-1.5 border-b px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
+        {navigation}
         <div className="min-w-0 flex-1 truncate font-mono text-sm" title={cls.name}><span className="text-muted-foreground">{cls.name.slice(0, dot + 1)}</span><span className="font-medium">{cls.name.slice(dot + 1)}</span></div>
         <Button size="icon-xs" variant="ghost" aria-label="Copy class name" title="Copy class name" onClick={() => void navigator.clipboard.writeText(cls.name).catch((error) => toast.error(String(error)))}><Copy className="size-3.5" /></Button>
       </div>
@@ -92,7 +111,7 @@ function ClassDetail({ name }: { name: string }) {
       <span>{chosen.length ? `${chosen.length} selected` : `${filtered.length} methods`}</span>
       {!!chosen.length && <><Button size="xs" variant="ghost" className="ml-auto" onClick={() => setSelected(new Set())}>Clear selection</Button><Button size="xs" variant="outline" onClick={() => appendCode(javaBatch(cls.name, chosen.map((member) => member.method!)))}><Code2 className="size-3" />Generate hooks ({chosen.length})</Button></>}
     </div>}
-    <div ref={host} {...keys} aria-label="Class member list" className="min-h-0 flex-1 overflow-auto">
+    <div ref={host} {...keys} onScroll={(event) => { scroll.current = event.currentTarget.scrollTop; cache.set(name, { section, searches, selected, scroll: scroll.current }); }} aria-label="Class member list" className="min-h-0 flex-1 overflow-auto">
       {loading ? <Loading /> : error ? <div role="alert" className="space-y-2 p-3 text-xs"><p className="text-destructive">{error.message}</p><Button size="xs" variant="outline" onClick={() => void metadata.refetch()}>Retry</Button></div> : !filtered.length ? <p role="status" className="p-4 text-center text-xs text-muted-foreground">{t("no_results")}</p> : <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {virtual.getVirtualItems().map((item) => {
           const member = filtered[item.index];

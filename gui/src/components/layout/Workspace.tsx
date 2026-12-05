@@ -83,13 +83,29 @@ function WorkspaceContent() {
     if (platform === "droid" && input.component === "classHierarchy") return;
     if (["traceSummary", "r2Search", "typeEditor"].includes(input.component)) return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
+    if (input.component === "javaClassDetail" && !input.params?.separate) {
+      const id = "java-class-preview";
+      const previous = dock?.getPanel(id)?.params;
+      const className = input.params?.className as string;
+      const history: string[] = previous?.history ?? [];
+      const cursor = previous?.cursor ?? history.length - 1;
+      const next = history[cursor] === className ? history : [...history.slice(0, cursor + 1), className];
+      input = { ...input, id, params: { ...input.params, history: next, cursor: history[cursor] === className ? cursor : next.length - 1 } };
+    }
+    if (input.component === "moduleDetail" && input.id === "module-preview") {
+      const previous = dock?.getPanel(input.id)?.params;
+      const history = previous?.history ?? [];
+      const cursor = previous?.cursor ?? history.length - 1;
+      const same = history[cursor]?.path === input.params?.mod.path;
+      input = { ...input, params: { ...input.params, history: same ? history : [...history.slice(0, cursor + 1), input.params?.mod], cursor: same ? cursor : cursor + 1 } };
+    }
     const options = input.component === "files" ? { ...input, id: "files_tab", params: { ...input.params, tree: false } } : input;
     if (options.component === "files") { selectTool("files"); if (typeof options.params?.path === "string") setFilePath(options.params.path); }
     if (["modules", "classes", "swift", "il2cpp", "urls", "extensions", "components", "hooks", "flutter", "react-native"].includes(options.component)) { selectTool(options.component); return; }
     selectArtifact(options.id);
     if (dock) {
       const existing = dock.getPanel(options.id);
-      if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
+      if (existing) { if (options.params) existing.api.updateParameters(options.params); if (options.title) existing.api.setTitle(options.title); existing.api.setActive(); }
       else dock.addPanel(options);
     } else pending.current.push(options);
     };
@@ -115,7 +131,7 @@ function WorkspaceContent() {
     if (!api.getPanel("home")) api.addPanel({ id: "home", component: "home", title: t("home"), inactive: api.panels.length > 0 });
     for (const options of pending.current.splice(0)) {
       const existing = api.getPanel(options.id);
-      if (existing) { if (options.params) existing.api.updateParameters(options.params); existing.api.setActive(); }
+      if (existing) { if (options.params) existing.api.updateParameters(options.params); if (options.title) existing.api.setTitle(options.title); existing.api.setActive(); }
       else api.addPanel(options);
     }
     const save = () => {

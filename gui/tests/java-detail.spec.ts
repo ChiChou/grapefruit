@@ -44,12 +44,12 @@ test("Java details filter signatures, preserve overload selection and load metad
   await expect(detail.getByText("@androidx.annotation.Nullable", { exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "com.example.Main$Listener", exact: true }).click();
   await expect(tab(page, "com.example.Main$Listener")).toBeVisible();
-  await tab(page, "com.example.Main").click();
+  await page.getByRole("button", { name: "Previous class", exact: true }).click();
   await detail.getByRole("button", { name: /^Methods/ }).click();
   await expect(detail.getByRole("button", { name: "Generate hooks (2)", exact: true })).toBeVisible();
   await detail.getByRole("button", { name: "java.lang.Runnable", exact: true }).click();
   await expect(tab(page, "java.lang.Runnable")).toBeVisible();
-  await tab(page, "com.example.Main").click();
+  await page.getByRole("button", { name: "Previous class", exact: true }).click();
   await page.screenshot({ path: info.outputPath("java-class-detail.png") });
 });
 

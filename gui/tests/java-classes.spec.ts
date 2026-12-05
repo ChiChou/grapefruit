@@ -63,3 +63,30 @@ test("large Java class sets render only visible rows in either view", async ({ p
   await panel.getByRole("textbox").fill("no-such-class");
   await expect(panel.getByRole("status")).toContainText("No results");
 });
+
+test("class rows reuse details, preserve navigation state and explicitly open separate tabs", async ({ page, backend }) => {
+  backend.javaClasses = ["com.example.First", "com.example.Second"];
+  backend.javaDetail = { methods: [{ name: "run", returnType: "void", argumentTypes: [], isStatic: false }] };
+  await page.goto(base.replace("fruity", "droid"));
+  await tool(page, "Java Classes");
+  const panel = page.getByRole("complementary", { name: "Java Classes", exact: true });
+  await panel.getByRole("button", { name: "Package tree", exact: true }).click();
+  const first = panel.getByRole("button", { name: "com.example.First", exact: true });
+  await first.click();
+  const search = page.getByRole("textbox", { name: "Filter class members" });
+  await search.fill("run");
+  await first.focus();
+  await first.press("ArrowDown");
+  await expect(tab(page, "com.example.Second")).toBeVisible();
+  await expect(tab(page, "com.example.First")).toHaveCount(0);
+  await expect(search).toHaveValue("");
+  await page.getByRole("button", { name: "Previous class", exact: true }).click();
+  await expect(search).toHaveValue("run");
+  await page.getByRole("button", { name: "Next class", exact: true }).click();
+  const action = panel.getByRole("button", { name: "Open com.example.First in new tab", exact: true });
+  await action.focus();
+  await action.press("Enter");
+  await expect(tab(page, "com.example.First")).toBeVisible();
+  await expect(tab(page, "com.example.Second")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Previous class", exact: true })).toHaveCount(0);
+});

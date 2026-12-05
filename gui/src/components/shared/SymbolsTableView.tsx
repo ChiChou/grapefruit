@@ -1,3 +1,4 @@
+import { TableControls } from "@/components/shared/TableControls";
 import { useColumnSizing } from "@/lib/use-column-sizing";
 import { useList } from "@/lib/use-list";
 import { control } from "@/lib/workspace";
@@ -379,14 +380,14 @@ export function SymbolsTableView({
         modulePath={modulePath ?? null}
         onConfirm={handleHookConfirm}
       />
-      <div className="flex min-h-10 shrink-0 items-center gap-3 border-b px-3 py-1.5">
+      <TableControls>
         <div className="relative min-w-0 max-w-md flex-1">
           <Search className="absolute left-2 top-2 size-3.5 text-muted-foreground" />
           <Input data-search aria-label={t("search")} placeholder={t("search")} value={globalFilter} onChange={(e) => setGlobalFilter(e.target.value)} className="h-7 pl-7 text-xs" />
         </div>
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{rows.length.toLocaleString()} / {data.length.toLocaleString()}</span>
         {selectable && selectedCount > 0 && <Button size="xs" variant="ghost" className="ml-auto" onClick={handleBatchGenerateCode}><Code className="size-3.5" />{t("hook_batch_generate")} / {selectedCount}</Button>}
-      </div>
+      </TableControls>
       <div ref={tableContainerRef} {...keys} className="min-h-0 overflow-auto flex-1">
         <table
           className="w-full text-sm border-collapse"

@@ -67,10 +67,8 @@ test(
     await page.getByRole("button", { name: "Split right", exact: true })
       .click();
     await tool(page, "Loaded Modules");
-    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole(
-      "button",
-      { name: "0x1000–0x2000", exact: true },
-    ).click();
+    await page.getByRole("complementary", { name: "Loaded Modules" }).getByRole("button", { name: "Fixture", exact: true }).click();
+    await page.getByRole("region", { name: "Module Fixture", exact: true }).getByRole("button", { name: "0x1000–0x2000", exact: true }).click();
     await expect(
       page.getByRole("gridcell", {
         name: "Hex byte 00001000: 41",
@@ -377,7 +375,7 @@ test("modules show loading and retain results while refreshing", async ({ page, 
   await expect(modules.getByRole("status")).toBeVisible();
   await expect(modules.getByText("No results found")).toHaveCount(0);
   initial.resolve();
-  const module = modules.getByRole("button", { name: "/app/Fixture", exact: true });
+  const module = modules.getByText("/app/Fixture", { exact: true });
   await expect(module).toBeVisible();
   const refresh = Promise.withResolvers<void>();
   backend.waits["symbol.modules"] = refresh.promise;

@@ -86,7 +86,7 @@ test("resolved references, nearby connectors and function actions navigate code 
   await expect(page.locator('[data-address="0x100000418"]')).toContainText("handler");
   await load.getByRole("button", { name: /0x100001120/ }).click();
   await expect(page.getByRole("textbox", { name: "Memory address" })).toHaveValue("0x100001120");
-  await page.getByRole("tab", { name: "Fixture: Linear View" }).click();
+  await page.getByRole("tab", { name: "Fixture: Disassembly" }).click();
   await page.locator('[data-address="0x100000428"]').getByRole("button").first().click();
   await page.getByRole("region", { name: "Linear disassembly" }).press("Space");
   await expect(page.getByRole("tab", { name: "dispatch: Graph" })).toBeVisible();
@@ -97,10 +97,10 @@ test("resolved references, nearby connectors and function actions navigate code 
   await page.getByRole("tabpanel", { name: "handler: Graph" }).getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.getByRole("tab", { name: "dispatch: Graph" })).toBeVisible();
   await expect(graph.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("tab", { name: "Fixture: Linear View" }).click();
+  await page.getByRole("tab", { name: "Fixture: Disassembly" }).click();
   await page.locator('[data-address="0x100000418"]').getByRole("button", { name: /^0x100000500/ }).click();
   await expect(page.locator('[data-address="0x100000500"]')).toBeVisible();
-  await page.getByRole("tabpanel", { name: "Fixture: Linear View" }).getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("tabpanel", { name: "Fixture: Disassembly" }).getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.locator('[data-address="0x100000400"]')).toBeVisible();
   await page.evaluate(() => document.documentElement.classList.add("dark"));
   await page.screenshot({ path: info.outputPath("linear-dark.png") });
@@ -129,7 +129,7 @@ test("toolbar follows scrolling and opens the visible function with discoverable
   await expect(page.getByLabel("Current location")).toHaveText("0x100000500 · handler");
   await page.getByRole("button", { name: "Graph Space", exact: true }).click();
   await expect(page.getByRole("tab", { name: "handler: Graph" })).toBeVisible();
-  await page.getByRole("tab", { name: "Fixture: Linear View" }).click();
+  await page.getByRole("tab", { name: "Fixture: Disassembly" }).click();
   await page.getByRole("button", { name: "Decompile D", exact: true }).click();
   await expect(page.getByRole("tab", { name: "handler: Decompiler" })).toBeVisible();
 });
@@ -146,7 +146,7 @@ test("Space returns to the selected instruction and the graph covers the known f
   await expect(graph.locator('[data-instruction="0x100000430"]')).toBeVisible();
   await expect(graph.locator('[data-instruction="0x100000500"]')).toHaveCount(0);
   await page.keyboard.press("Space");
-  const linear = page.getByRole("tabpanel", { name: "Fixture: Linear View" });
+  const linear = page.getByRole("tabpanel", { name: "Fixture: Disassembly" });
   await expect(linear).toBeVisible();
   await expect(linear.getByLabel("Current location")).toContainText("0x100000428");
   await page.keyboard.press("Space");
@@ -197,7 +197,7 @@ test("location dropdown and G validate module-scoped absolute and relative hex j
 
 test("repeated graph round trips preserve the cursor after scrolling and loading context", async ({ page }) => {
   await page.goto("/tests/fixtures/disasm.html");
-  const linear = page.getByRole("tabpanel", { name: "Fixture: Linear View" });
+  const linear = page.getByRole("tabpanel", { name: "Fixture: Disassembly" });
   const scroll = linear.getByRole("region", { name: "Linear disassembly" });
   await expect(linear.getByLabel("Current location")).toContainText("0x100000400");
   await scroll.hover(); await page.mouse.wheel(0, 5 * 22);
