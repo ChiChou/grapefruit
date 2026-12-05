@@ -8,3 +8,4 @@ publish = false
 [dependencies]
 ddc-dex.workspace = true
 ddc-dec.workspace = true
+serde_json = "1"

@@ -292,3 +292,12 @@ test("semicolon saves live instruction comments across reloads", async ({ page }
   await page.reload();
   await expect(linear.locator('[data-address="0x100000400"]')).toContainText("live instruction note");
 });
+
+
+test("live disassembly explains slow initial and instruction loading", async ({ page }) => {
+  await page.goto("/tests/fixtures/disasm.html?slow");
+  await expect(page.getByRole("status")).toContainText("Loading live disassembly");
+  await expect(page.getByRole("status")).toContainText("Reading and decoding instructions");
+  await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
+  await expect(page.getByRole("status").filter({ hasText: "Reading and decoding" })).toHaveCount(0);
+});

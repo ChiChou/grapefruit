@@ -32,6 +32,9 @@ api.get("/version", async (c) => {
   return c.json({
     frida: await getVersion(env.frida === 16 ? "frida16" : "frida"),
     igf: version,
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
   });
 });
 
@@ -54,17 +57,5 @@ api.route("/", mcpRoutes);
 
 app.route("/api", api);
 app.all("/api/*", (c) => c.notFound());
-
-// Serve the version-pinned radare2 WASM build retained for DEX analysis.
-app.get("/radare2.wasm", async (c) => {
-  const wasmPath = await asset("radare2.wasm");
-  const data = await readFile(wasmPath);
-  return c.body(data, 200, {
-    "Content-Type": "application/wasm",
-    "Cache-Control": "public, max-age=31536000, immutable",
-    "Content-Length": String(data.byteLength),
-    "X-R2-Version": "6.1.2.fe5b097.r3-dex",
-  });
-});
 
 export default app;

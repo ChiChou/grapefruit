@@ -108,7 +108,7 @@ export const views = {
     expression: ExpressionTab,
     objcRuntime: (props: React.ComponentProps<typeof ObjCRuntimeTab>) => <ReflectionBrowser><ObjCRuntimeTab {...props} /></ReflectionBrowser>,
     swiftBrowser: (props: React.ComponentProps<typeof SwiftBrowserTab>) => <ReflectionBrowser><SwiftBrowserTab {...props} /></ReflectionBrowser>,
-    swiftRuntime: SwiftRuntimeTab,
+    swiftRuntime: (props: React.ComponentProps<typeof SwiftRuntimeTab>) => <SwiftRuntimeTab key={props.params.typeId} {...props} />,
     userdefaults: FruityUserDefaultsTab,
     disassembly: DisassemblyTab,
     nsurl: FruityNSURLTab,

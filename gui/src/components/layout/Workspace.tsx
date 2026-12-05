@@ -83,6 +83,9 @@ function WorkspaceContent() {
     if (platform === "droid" && input.component === "classHierarchy") return;
     if (["traceSummary", "r2Search", "typeEditor"].includes(input.component)) return;
     if (["memory", "disassembly", "xrefGraph", "reactNative", "reactNativeConsole", "flutterEngine"].includes(input.component)) input = { ...input, params: { ...input.params, workspacePid: lastPid.current } };
+    if (["classDetail", "swiftRuntime", "il2cppClassDetail"].includes(input.component) && !input.params?.separate) {
+      input = { ...input, id: `${input.component}-preview` };
+    }
     if (input.component === "javaClassDetail" && !input.params?.separate) {
       const id = "java-class-preview";
       const previous = dock?.getPanel(id)?.params;

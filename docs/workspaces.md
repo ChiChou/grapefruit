@@ -142,7 +142,6 @@ session, or **Open in new window** to inspect it separately.
 
 Snapshots are stored in this browser's IndexedDB, including their source target,
 path, and fetch time. Analysis remains available after the target disconnects.
-**Fetch again** saves a new snapshot; a failed fetch preserves the original.
 Archive members open as snapshots with a link to their parent container. Download
 exports the original bytes, while function export saves the displayed code.
 
@@ -205,16 +204,11 @@ little-endian SLEIGH languages for these families, with mobile compiler ABIs.
 Its generic decompiler is shared across architectures; processor tables are
 selected by `scripts/build-kuna.ts`.
 
-The retained radare2 build serves the DEX/Dalvik workflow; its static plugins
-are selected in `scripts/r2-plugins.cfg`. Native pseudo-C comes from Kuna, DEX
-uses DDC, and Hermes uses hermes-decomp. LIEF supplies native container metadata
-and dae supplies Flutter snapshot context, all in browser WASM.
-
-When changing the radare2 profile, bump the build revision in
-`scripts/build-r2-wasm.ts` and the browser cache version in
-`gui/src/lib/r2/worker.ts`. CI keys include the profile, so cached full builds
-cannot replace the reduced bundle. Both package workflows verify the retained
-architectures and bytecode engines before packaging.
+DEX uses DDC for its initial class/method catalog, on-demand Dalvik decoding,
+control-flow graphs, references and Java decompilation. Instruction decoding is
+deferred until a method is visible; reference indexing is deferred until requested.
+Native pseudo-C comes from Kuna, Hermes uses hermes-decomp, LIEF supplies native
+container metadata, and dae supplies Flutter snapshot context, all in browser WASM.
 
 ## Verification
 

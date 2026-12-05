@@ -46,6 +46,7 @@ const api = {
       return { address: item.address, name: symbols.find((s) => s.address === item.address)?.name ?? null, value: item.size && offset >= 0 && offset + item.size <= memory.byteLength ? `0x${view.getBigUint64(offset, true).toString(16)}` : undefined, text: offset === 0x1120 ? "hello from memory" : undefined };
     }),
     dump: async (at: string, size: number) => {
+      if (params.has("slow")) await new Promise((resolve) => setTimeout(resolve, 600));
       const offset = Number(BigInt(at) - base); reads.push({ address: at, size });
       if (offset < 0 || offset >= memory.byteLength) throw new Error("Outside segment");
       return memory.slice(offset, Math.min(offset + size, memory.byteLength));

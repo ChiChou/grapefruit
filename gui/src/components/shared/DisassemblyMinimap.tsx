@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 interface MinimapSection {
   name: string;
@@ -14,21 +14,12 @@ interface MinimapFunction {
 }
 
 interface Props {
-  cacheKey?: string;
-  cmd: (command: string) => Promise<string>;
-  isReady: boolean;
+  sections: MinimapSection[];
+  functions: MinimapFunction[];
   orientation?: "horizontal" | "vertical";
   currentAddr?: string;
   viewport?: { start: number; end: number };
-  functions?: Array<{ addr: string; name: string; size: number }>;
   onSeek?: (addr: string, fnName?: string) => void;
-}
-
-const cache = new Map<string, { sections: MinimapSection[]; functions: MinimapFunction[] }>();
-
-function parseAddr(s: string): number {
-  if (s.startsWith("0x")) return parseInt(s, 16);
-  return parseInt(s, 10);
 }
 
 function readCssVar(name: string, fallback: string): string {
@@ -36,67 +27,9 @@ function readCssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 }
 
-export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vertical", currentAddr, viewport, functions: propFns, onSeek }: Props) {
-  const [sections, setSections] = useState<MinimapSection[]>(() => cacheKey ? cache.get(cacheKey)?.sections ?? [] : []);
-  const [fnList, setFnList] = useState<MinimapFunction[]>(() => cacheKey ? cache.get(cacheKey)?.functions ?? [] : []);
+export function DisassemblyMinimap({ sections, functions: fns, orientation = "vertical", currentAddr, viewport, onSeek }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const externalFns = useMemo<MinimapFunction[] | null>(() => {
-    if (!propFns?.length) return null;
-    return propFns.map((f) => ({
-      addr: parseAddr(f.addr),
-      size: f.size,
-      name: f.name,
-    }));
-  }, [propFns]);
-
-  const fns = externalFns ?? fnList;
-
-  useEffect(() => {
-    if (!isReady) return;
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const cmds = [cmd("iSj")];
-        if (!externalFns) cmds.push(cmd("aflj"));
-        const results = await Promise.all(cmds);
-
-        if (cancelled) return;
-        let nextSections = cacheKey ? cache.get(cacheKey)?.sections ?? [] : [];
-        let nextFunctions = cacheKey ? cache.get(cacheKey)?.functions ?? [] : [];
-        try {
-          const arr = JSON.parse(results[0]);
-          nextSections = (Array.isArray(arr) ? arr : [])
-            .filter((s: any) => s.size > 0)
-            .map((s: any) => ({
-              name: s.name ?? "",
-              vaddr: s.vaddr ?? 0,
-              size: s.size ?? 0,
-              perm: s.perm ?? "",
-            }));
-          setSections(nextSections);
-        } catch {}
-
-        if (!externalFns && results[1]) {
-          try {
-            const arr = JSON.parse(results[1]);
-            nextFunctions = (Array.isArray(arr) ? arr : []).map((f: any) => ({
-              addr: f.offset ?? f.addr ?? 0,
-              size: f.size ?? 0,
-              name: f.name ?? "",
-            }));
-            setFnList(nextFunctions);
-          } catch {}
-        }
-        if (cacheKey) cache.set(cacheKey, { sections: nextSections, functions: nextFunctions });
-      } catch {}
-    })();
-
-    return () => { cancelled = true; };
-  }, [cacheKey, cmd, isReady, externalFns]);
-
   const range = useMemo(() => {
     if (sections.length === 0) return null;
     let lo = Infinity;
@@ -110,7 +43,7 @@ export function DisassemblyMinimap({ cacheKey, cmd, isReady, orientation = "vert
 
   const currentOffset = useMemo(() => {
     if (!currentAddr) return null;
-    const n = parseAddr(currentAddr);
+    const n = Number(currentAddr);
     return Number.isFinite(n) ? n : null;
   }, [currentAddr]);
 

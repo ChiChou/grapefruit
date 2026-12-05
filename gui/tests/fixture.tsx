@@ -42,7 +42,7 @@ export function mount(view: "home" | "plist" | "file" | "source", id = "") {
     return <DockContext.Provider value={{ api: null, openSingletonPanel: open, openFilePanel: open, resetLayout: () => {} }}>
       <span hidden data-testid="fixture-route">{location.pathname}{location.search}</span>
       <div className="flex h-full"><ActivityBar selected={tool} visible select={setTool} /><div className="w-72"><ToolPanel tool={tool} /></div><div className="min-w-0 flex-1">
-        {view === "home" ? <><button onClick={() => { detected = true; }}>Load runtimes</button><HomeTab /><output>{panel}</output><RuntimeGate runtime="flutter"><span>Flutter mounted</span></RuntimeGate></> : view === "file" || view === "source" ? <>{view === "source" && <Fetch />}{file && <FileWorkspace key={file} id={file} embedded onOpen={(id) => setFile(id)} />}</> : <PlistTreeView expanded={false} data={{ UILaunchScreen: {}, Empty: [], Nested: { options: [] }, Values: [1, false, "text"] }} />}
+        {view === "home" ? <><button onClick={() => { detected = true; }}>Load runtimes</button><HomeTab /><output>{panel}</output><RuntimeGate runtime="flutter"><span>Flutter mounted</span></RuntimeGate></> : view === "file" || view === "source" ? <>{view === "source" && <Fetch />}{file && <FileWorkspace key={file} id={file} embedded />}</> : <PlistTreeView expanded={false} data={{ UILaunchScreen: {}, Empty: [], Nested: { options: [] }, Values: [1, false, "text"] }} />}
       </div></div>
     </DockContext.Provider>;
   }

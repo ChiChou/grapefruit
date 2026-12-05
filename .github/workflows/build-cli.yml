@@ -33,7 +33,7 @@ jobs:
       - uses: ./.github/actions/setup
 
       - name: Install Rust WASI target
-        run: rustup target add wasm32-wasip1 --toolchain stable
+        run: rustup target add wasm32-wasip1 wasm32-unknown-unknown --toolchain stable
 
       - name: Cache offline decompilers
         id: decompilers
@@ -50,6 +50,17 @@ jobs:
           npm run build:kuna
           npm run build:ddc
 
+      - name: Build browser analysis engines
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build
+          node scripts/setup-wasi.ts
+          npm run build:disasm
+          npm run build:lief
+          npm run build:hermes
+          npm run build:flutter
+          npm run build:image-codecs
+
       - name: Fetch pinned signature database
         run: npm run fetch:signatures
 
@@ -59,8 +70,8 @@ jobs:
           npm ci --prefix agent
           npm ci --prefix gui
 
-      - name: Check radare2 WASI plugins
-        run: npm run check:r2-wasm -- radare2.wasm externals/radare/r2flutter/test/bins/android/first/libapp.so
+      - name: Check DEX analysis
+        run: npm run check:dex
 
       - name: Check offline decompilers
         run: npm run check:decompilers
@@ -73,7 +84,6 @@ jobs:
             agent/dist
             agent/types
             gui/dist
-            radare2.wasm
             signatures/signatures.db
 
   build:

@@ -21,5 +21,5 @@ export function RemoteFileTab({ params, api }: IDockviewPanelProps<RemoteParams>
   useEffect(() => { if (query.data && !params.fileId) api.updateParameters({ fileId: query.data.id }); }, [query.data, params.fileId, api]);
   if (query.error && !id) return <p role="alert" className="p-4 text-sm text-destructive">{query.error.message}</p>;
   if (!id) return <div className="flex h-full items-center justify-center"><Loader2 className="h-4 w-4 animate-spin" /></div>;
-  return <FileWorkspace key={id} id={id} host={api} embedded onOpen={(fileId, name) => { api.updateParameters({ fileId }); api.setTitle(name); }} />;
+  return <FileWorkspace key={id} id={id} host={api} embedded />;
 }

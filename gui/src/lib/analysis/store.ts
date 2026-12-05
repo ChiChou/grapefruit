@@ -21,12 +21,23 @@ function changed(name: string, id?: string) {
 
 function open() {
   return database ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("igf-files", 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("files", { keyPath: "id" });
-      request.result.createObjectStore("state");
+    const request = indexedDB.open("igf-files", 2);
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true; database = undefined;
+      reject(new Error("Reload other Grapefruit tabs to update local storage, then reload this tab."));
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("files")) db.createObjectStore("files", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("state")) db.createObjectStore("state");
+      if (!db.objectStoreNames.contains("analysis")) db.createObjectStore("analysis", { keyPath: ["file", "key"] }).createIndex("file", "file");
+    };
+    request.onsuccess = () => {
+      if (blocked) { request.result.close(); return; }
+      request.result.onversionchange = () => { request.result.close(); database = undefined; };
+      resolve(request.result);
+    };
     request.onerror = () => { database = undefined; reject(request.error); };
   });
 }
@@ -90,7 +101,7 @@ export const file = (id: string) => read<File>("files", id);
 export async function patch(id: string, size: number, patches: Patch[]) {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("files", "readwrite");
+    const tx = db.transaction(["files", "analysis"], "readwrite");
     const files = tx.objectStore("files");
     const request = files.get(id);
     let failure: unknown;
@@ -99,6 +110,7 @@ export async function patch(id: string, size: number, patches: Patch[]) {
         const file = request.result as File | undefined;
         if (!file || file.data.byteLength !== size) throw new Error("File changed or was removed. Reload before editing again.");
         const data = apply(new Uint8Array(file.data), patches).buffer;
+        clearCache(tx, id);
         files.put({ ...file, data, edited: true, revision: (file.revision ?? 0) + 1, kind: detect(file.name, data) });
       } catch (error) { failure = error; tx.abort(); }
     };
@@ -138,11 +150,11 @@ export async function discard(id: string) {
   const db = await open();
   let removed = false;
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["files", "state"], "readwrite");
+    const tx = db.transaction(["files", "state", "analysis"], "readwrite");
     const files = tx.objectStore("files"), request = files.get(id);
     request.onsuccess = () => {
       if (request.result?.saved !== false) return;
-      files.delete(id); tx.objectStore("state").delete(id); removed = true;
+      files.delete(id); tx.objectStore("state").delete(id); clearCache(tx, id); removed = true;
     };
     tx.oncomplete = () => resolve();
     tx.onabort = () => reject(tx.error);
@@ -170,7 +182,8 @@ export async function list(): Promise<Metadata[]> {
 export async function remove(id: string) {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(["files", "state"], "readwrite");
+    const tx = db.transaction(["files", "state", "analysis"], "readwrite");
+    clearCache(tx, id);
     tx.objectStore("files").delete(id);
     tx.objectStore("state").delete(id);
     tx.oncomplete = () => resolve();
@@ -218,4 +231,37 @@ export async function entry(parent: string, entry: string, path: string, data: A
   const next: File = { saved: false, id, name, data: data.slice(0), kind: detect(name, data), source: { type: "archive", parent, entry, path }, addedAt: Date.now() };
   await write("files", next);
   return next;
+}
+
+function clearCache(tx: IDBTransaction, id: string) {
+  const request = tx.objectStore("analysis").index("file").openKeyCursor(IDBKeyRange.only(id));
+  request.onsuccess = () => {
+    const cursor = request.result;
+    if (!cursor) return;
+    tx.objectStore("analysis").delete(cursor.primaryKey);
+    cursor.continue();
+  };
+}
+
+export async function cached<T>(id: string, key: string): Promise<T | undefined> {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction("analysis").objectStore("analysis").get([id, key]);
+    request.onsuccess = () => resolve(request.result?.value);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+export async function cache(file: File, key: string, value: unknown) {
+  const db = await open();
+  return new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(["files", "analysis"], "readwrite");
+    const request = tx.objectStore("files").get(file.id);
+    request.onsuccess = () => {
+      const current = request.result as File | undefined;
+      if (current && (current.revision ?? 0) === (file.revision ?? 0)) tx.objectStore("analysis").put({ file: file.id, key, value });
+    };
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+  });
 }

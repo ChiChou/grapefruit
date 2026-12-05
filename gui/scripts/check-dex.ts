@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { run } from "../src/lib/decompiler/runtime.ts";
+
+const wasm = await WebAssembly.compile(await readFile(new URL("../public/ddc/ddc.wasm", import.meta.url)));
+const data = Uint8Array.from(await readFile(new URL("fixtures/hello.dex", import.meta.url))).buffer;
+const index = JSON.parse(await run(wasm, {}, { data, target: "dex", address: "0x0", operation: "index" }));
+assert.equal(index.classes.length, 2);
+const greeter = index.classes.find((entry: { name: string }) => entry.name.endsWith("Greeter"));
+assert(greeter);
+const greet = index.methods.find((entry: { name: string }) => entry.name === "greet");
+assert(greet);
+assert.equal(greet.descriptor, "()Ljava/lang/String;");
+const body = greeter.methods.find((entry: { id: number }) => entry.id === greet.id);
+assert.equal(body.address, 0x1f8);
+assert(body.instructions.length > 0);
+assert(body.instructions.some((entry: { text: string }) => entry.text.startsWith("const-string v")));
+assert(body.instructions.some((entry: { text: string }) => /invoke-.*Ljava\/lang\/StringBuilder;->/.test(entry.text)));
+assert(body.instructions.every((entry: { targets: unknown; fallsThrough: unknown }) => Array.isArray(entry.targets) && typeof entry.fallsThrough === "boolean"));
+assert(body.instructions.some((entry: { reference?: { kind: string } }) => entry.reference?.kind === "string"));
+const catalog = JSON.parse(await run(wasm, {}, { data, target: "dex", address: "0x0", operation: "catalog" }));
+assert(catalog.classes.every((cls: { methods: { instructions: unknown[] }[] }) => cls.methods.every((method) => method.instructions.length === 0)));
+const deferred = JSON.parse(await run(wasm, {}, { data, target: "dex", address: "0x1f8", operation: "method:0x1f8" }));
+assert.deepEqual(deferred.instructions, body.instructions);
+assert.equal(deferred.size, body.size);
+console.log(`DEX catalog: ${JSON.stringify(catalog).length} bytes; full index: ${JSON.stringify(index).length} bytes`);
+const java = await run(wasm, {}, { data, target: "dex", address: `0x${body.address.toString(16)}` });
+assert.match(java, /return "hi " \+ this.name;/);
+async function instructions(units: number[]) {
+  const modified = data.slice(0);
+  const view = new DataView(modified);
+  view.setUint32(body.address - 4, units.length, true);
+  units.forEach((unit, i) => view.setUint16(body.address + i * 2, unit, true));
+  const result = JSON.parse(await run(wasm, {}, { data: modified, target: "dex", address: "0x0", operation: "index" }));
+  return result.classes.find((entry: { id: number }) => entry.id === greeter.id).methods.find((entry: { id: number }) => entry.id === greet.id).instructions;
+}
+const conditional = await instructions([0x0038, 3, 0x000e, 0x000e]);
+assert.equal(conditional[0].text, "if-eqz v0, :0003");
+assert.deepEqual(conditional[0].targets, [3]);
+assert.equal(conditional[0].fallsThrough, true);
+assert.equal(conditional[1].fallsThrough, false);
+const packed = await instructions([0x002b, 4, 0, 0x000e, 0x0100, 1, 0, 0, 3, 0]);
+assert.equal(packed.length, 2);
+assert.deepEqual(packed[0].targets, [3]);
+assert.equal(packed[0].text, "packed-switch v0, :0004");
+await assert.rejects(run(wasm, {}, { data: new ArrayBuffer(16), target: "dex", address: "0x0", operation: "index" }));
+console.log("DEX Rust/WASM: class and method identities, decoded references, decompilation, invalid input passed");

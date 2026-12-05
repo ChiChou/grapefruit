@@ -46,6 +46,8 @@ export interface Item {
   size?: number;
   detail?: string;
   members?: Item[];
+  flags?: number;
+  classInfo?: { superclass: string; fields: { name: string; type: string; flags: number }[] };
   properties?: Record<string, string | number>;
   fields?: { name: string; offset: number; source: string }[];
   links?: { label: string; location: Location }[];
@@ -82,7 +84,8 @@ export interface Analysis {
   restricted?: string;
   image?: Image;
   strings?: Promise<ArrayBuffer>;
-  native?: { cmd(command: string): Promise<string>; rename(item: Item, name: string): Promise<void> };
+  bytecode?: boolean;
+  rename?(item: Item, name: string): Promise<void>;
   hermes?: { functions: HBCFunction[]; strings: HBCString[] };
   language?: "c" | "java" | "javascript";
   info: Record<string, unknown>;
@@ -99,7 +102,7 @@ export interface Analysis {
   graph?: (item: Item) => Promise<Graph | null>;
   referenceKey?: string;
   references?(item: Item, section: Section): Promise<Item[]>;
-  uses?: (item: Item) => { section: Section; item: Item }[];
+  uses?: (item: Item) => { section: Section; item: Item }[] | Promise<{ section: Section; item: Item }[]>;
   export?: (mode: "disassembly" | "decompiled") => Promise<string>;
   extract?: (item: Item) => Promise<ArrayBuffer>;
   dispose(): void;

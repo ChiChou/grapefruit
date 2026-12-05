@@ -9,10 +9,9 @@ PROJECT_DIR="$(mktemp -d /tmp/igf-tests.XXXXXX)" npm test
 The API suites are separated by feature. Their device identifiers are distinct so
 concurrent test files cannot clear each other's records.
 
-The live r2 memory tests run the real `radare2.wasm` against controlled ARM64
-memory pages; they need no connected device. Build the asset with
-`npm run build:r2-wasm` before running them. The suite is explicitly skipped when
-the asset is absent, including in the lightweight coverage job.
+`npm run check:dex` exercises DDC metadata, deferred method decoding, branches,
+references and decompilation against bundled DEX fixtures. Build the asset with
+`npm run build:ddc` first.
 
 ## Connected iOS device
 

@@ -1,5 +1,5 @@
 import { Opening } from "../shared/Opening";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronRight,
@@ -112,22 +112,33 @@ function ApkSelector({
   apks,
   selected,
   onSelect,
+  panel,
 }: {
+  panel: string;
   apks: ApkInfo[];
   selected: string;
   onSelect: (path: string) => void;
 }) {
   return (
-    <div className="overflow-auto h-full">
-      {apks.map((apk) => (
+    <div role="tablist" aria-label="APK files" className="flex shrink-0 items-center gap-1 overflow-x-auto border-b bg-sidebar/40 px-2 py-1.5" onKeyDown={(event) => {
+      const index = apks.findIndex((apk) => apk.path === selected);
+      const next = event.key === "ArrowRight" ? (index + 1) % apks.length : event.key === "ArrowLeft" ? (index - 1 + apks.length) % apks.length : event.key === "Home" ? 0 : event.key === "End" ? apks.length - 1 : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      onSelect(apks[next].path);
+      (event.currentTarget.querySelectorAll('[role="tab"]')[next] as HTMLButtonElement)?.focus();
+    }}>
+      {apks.map((apk, index) => (
         <button
           key={apk.path}
           type="button"
-          className={`flex items-center gap-2 w-full py-2 px-3 text-left text-sm ${
-            selected === apk.path
-              ? "bg-amber-100 dark:bg-amber-900"
-              : "hover:bg-accent"
-          }`}
+          role="tab"
+          id={`${panel}-tab-${index}`}
+          aria-controls={panel}
+          aria-selected={selected === apk.path}
+          tabIndex={selected === apk.path ? 0 : -1}
+          title={apk.name}
+          className={`flex h-8 max-w-80 shrink-0 items-center gap-2 rounded-md border px-3 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected === apk.path ? "border-border bg-background text-foreground shadow-sm" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground"}`}
           onClick={() => onSelect(apk.path)}
         >
           <Package className="h-4 w-4 shrink-0 text-amber-600" />
@@ -427,41 +438,20 @@ export function ApkBrowserTab() {
     void open(fileName, { path: effectiveApk, entry }, windowed);
   };
 
+  const panel = useId();
   if (listError || error) return <div role="alert" className="flex h-full flex-col items-center justify-center gap-2 p-3 text-xs text-destructive">
     <span>{(listError ?? error)?.message}</span>
     <Button size="xs" variant="ghost" disabled={listBusy || isFetching} onClick={() => void (listError ? retryList() : refetch())}>{t("retry")}</Button>
   </div>;
 
-  const hasMultipleApks = apks && apks.length > 1;
 
   return (
-    <Opening busy={busy}><ResizablePanelGroup
-      orientation="horizontal"
-      autoSaveId="apk-browser-split"
-    >
-      {hasMultipleApks && (
-        <>
-          <ResizablePanel defaultSize="15%" minSize="10%" maxSize="30%">
-            <div className="h-full flex flex-col">
-              <div className="px-3 py-2 text-xs font-medium text-muted-foreground border-b">
-                {t("apk_list")}
-              </div>
-              <ApkSelector
-                apks={apks}
-                selected={effectiveApk || ""}
-                onSelect={(path) => {
-                  setSelectedApk(path);
-                  setCurrentPath("");
-                  setExpanded(new Set());
-                }}
-              />
-            </div>
-          </ResizablePanel>
-          <ResizableHandle withHandle />
-        </>
-      )}
+    <Opening busy={busy}><div className="flex h-full min-h-0 flex-col">
+      {!!apks?.length && <ApkSelector apks={apks} panel={panel} selected={effectiveApk || ""} onSelect={(path) => { setSelectedApk(path); setCurrentPath(""); setExpanded(new Set()); }} />}
+      <div id={panel} role="tabpanel" aria-labelledby={`${panel}-tab-${Math.max(0, apks?.findIndex((apk) => apk.path === effectiveApk) ?? 0)}`} className="min-h-0 flex-1">
+      <ResizablePanelGroup orientation="horizontal" autoSaveId="apk-browser-columns-v2">
       <ResizablePanel
-        defaultSize={hasMultipleApks ? "25%" : "20%"}
+        defaultSize="25%"
         minSize="10%"
         maxSize="50%"
       >
@@ -494,7 +484,7 @@ export function ApkBrowserTab() {
         </div>
       </ResizablePanel>
       <ResizableHandle withHandle />
-      <ResizablePanel defaultSize={hasMultipleApks ? "60%" : "80%"}>
+      <ResizablePanel defaultSize="75%">
         <ZipFileTable
           items={dirItems}
           isLoading={isLoading}
@@ -504,6 +494,6 @@ export function ApkBrowserTab() {
           onOpen={handleOpen}
         />
       </ResizablePanel>
-    </ResizablePanelGroup></Opening>
+    </ResizablePanelGroup></div></div></Opening>
   );
 }

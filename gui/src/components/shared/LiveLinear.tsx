@@ -1,3 +1,4 @@
+import { AnalysisLoading } from "./AnalysisLoading";
 import { Dialog, DialogContent, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -174,7 +175,8 @@ export function Linear({ address, bounds, selected, origin, notes, bytes, symbol
     if (viewport.size > 0) onMinimap?.({ bounds: { start: mapStart, end: mapEnd, name: mapName }, ops: window.ops, top, count: visibleCount });
   }, [mapStart, mapEnd, mapName, window.ops, top, visibleCount, viewport.size, onMinimap]);
   return <ContextMenu.Root><div className="flex h-full min-h-0 min-w-0">
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="relative flex min-w-0 flex-1 flex-col">
+      {busy && <div className={window.ops.length ? "pointer-events-none absolute bottom-3 left-1/2 z-20 -translate-x-1/2" : "pointer-events-none absolute inset-0 z-20"}><AnalysisLoading compact={!!window.ops.length} label={window.ops.length ? "Loading more instructions…" : "Reading and decoding instructions…"} detail={!window.ops.length ? address : undefined} /></div>}
       <ContextMenu.Trigger ref={root} onContextMenu={(event) => { const row = (event.target as Element).closest("[data-address]"); if (row) onSelect(row.getAttribute("data-address")!); }} role="region" aria-label="Linear disassembly" aria-busy={busy} tabIndex={0} className="syntax min-h-0 min-w-0 flex-1 overflow-auto font-mono text-[13px] outline-none" style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
         onScroll={(event) => {
           const element = event.currentTarget;

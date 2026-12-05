@@ -1,3 +1,4 @@
+import { AnalysisLoading } from "./AnalysisLoading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLive } from "@/lib/disasm/live";
 import { useSymbols } from "@/lib/disasm/use-symbols";
@@ -116,7 +117,7 @@ export function LiveDisassembly({ address, name, initialMode = "linear", bytes =
   };
   if (!address) return <div className="p-4 text-muted-foreground">Select an address to disassemble.</div>;
   if (query.error) return <div role="alert" className="p-4 text-destructive">{query.error.message}<Button onClick={() => query.refetch()}>Retry</Button></div>;
-  if (!result) return <div className="p-4 text-muted-foreground">Loading ARM64 analysis…</div>;
+  if (!result) return <AnalysisLoading label={query.fetchStatus === "idle" ? "Waiting for the live session…" : "Loading live disassembly…"} detail={cursor} />;
   return <div className="flex flex-col h-full min-h-0" onKeyDown={(event) => {
     if (jumpOpen || (event.target as Element).closest("input, textarea, [contenteditable=true], .monaco-editor")) return;
     if (event.key.toLowerCase() === "g" && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); event.stopPropagation(); setJumpOpen(true); return; }
@@ -140,10 +141,11 @@ export function LiveDisassembly({ address, name, initialMode = "linear", bytes =
         <Button size="sm" variant="ghost" title="Decompile selected function (D)" onClick={() => openFunction("decompiler", active)}>Decompile <kbd className="ml-1 text-muted-foreground text-xs">D</kbd></Button>
       </div>}
     </div>
+    {pendingView && <div className="shrink-0 border-b"><AnalysisLoading compact label={pendingView === "graph" ? "Preparing function graph…" : "Preparing decompilation…"} detail={functionAddress} /></div>}
     <div className="flex-1 min-h-0 overflow-hidden">
       {mode === "linear" && <LiveLinear key={`${result.identity}:${cursor}:${query.dataUpdatedAt}:${request ?? ""}:${jumpKey}`} address={result.base} bounds={result.bounds} selected={active} origin={result.origin} notes={notes} onComment={async (address, comment) => { const offset = (BigInt(address) - result.origin).toString(16); const note = { ...(notes[offset] ?? { name: "" }), comment }; await store.write("annotations", JSON.stringify([result.identity, offset]), note); setNotes((value) => ({ ...value, [offset]: note })); }} bytes={bytes} symbol={symbols.index.name} functions={symbols.index.functions} onViewport={trackViewport} onSelect={setSelected} onFollow={(ref) => void follow(ref)} onFunction={openFunction} onView={openView} />}
       {mode === "hex" && <MemoryPreviewTab key={hexAddress} params={{ address: hexAddress, size: 256 }} />}
-      {(mode === "graph" || mode === "decompiler") && (fn.error ? <div role="alert" className="p-3 text-xs text-destructive">{fn.error.message}</div> : !fn.data ? <div className="p-3 text-xs text-muted-foreground">Loading function…</div> : mode === "graph" ? <CFGView key={request} {...cfg} fnName={fn.data.name} onAddress={navigate} selected={selected} onSelect={setSelected} /> : <Decompiler commentKey={JSON.stringify([result.identity, (BigInt(fn.data.base) - result.origin).toString(16)])} load={load} resolveSymbol={(name) => decompiledNames.current.get(name)} onAddress={navigate} />)}
+      {(mode === "graph" || mode === "decompiler") && (fn.error ? <div role="alert" className="p-3 text-xs text-destructive">{fn.error.message}</div> : !fn.data ? <AnalysisLoading label="Analyzing function…" detail={functionAddress} /> : mode === "graph" ? <CFGView key={request} {...cfg} fnName={fn.data.name} onAddress={navigate} selected={selected} onSelect={setSelected} /> : <Decompiler commentKey={JSON.stringify([result.identity, (BigInt(fn.data.base) - result.origin).toString(16)])} load={load} resolveSymbol={(name) => decompiledNames.current.get(name)} onAddress={navigate} />)}
       {mode === "sections" && <div className="p-3 text-xs font-mono overflow-auto h-full">{result.image ? <>
         <p>{result.image.format} · ARM64 · loaded at {hex(result.origin)}</p>
         {result.image.identity && <p>Image ID: {result.image.identity}</p>}

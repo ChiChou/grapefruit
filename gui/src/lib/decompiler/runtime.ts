@@ -15,7 +15,7 @@ export async function run(module: WebAssembly.Module, bundle: Record<string, str
   const stdout: string[] = [];
   const stderr: string[] = [];
   const isa = input.thumb || input.target === "thumb" ? "thumb" : input.base && input.target === "arm" ? "arm" : "auto";
-  const args = input.target === "dex" ? ["igf-ddc", input.address] : [
+  const args = input.target === "dex" ? ["igf-ddc", input.operation ?? input.address] : [
     "igf-kuna", input.base ? "raw" : "file", input.target,
     input.base ?? "0x0", input.address, isa,
   ];

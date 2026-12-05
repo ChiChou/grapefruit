@@ -4,7 +4,7 @@
 
 - Node.js >= 22.18.0 with npm
 - Rust stable (1.91.1 or later), managed by rustup, with `rustup target add wasm32-wasip1 --toolchain stable`
-- A Unix shell, `make`, `patch`, and `zip` for building the radare2 WASM runtime from source
+- CMake, Ninja, and WASI SDK 29 for the native metadata engine (setup downloads the SDK when needed)
 - A device running [frida-server](https://frida.re/docs/installation/) connected via USB or network
 - iOS or Android target device/emulator
 
@@ -19,7 +19,7 @@ cd grapefruit
 npm run setup
 ```
 
-Each workspace has its own `package.json`. The root `setup` script installs dependencies for the root, `agent/`, and `gui/`, builds the pinned radare2 WASM runtime for the remaining DEX workflow. Native executable, Hermes, and Flutter inspectors use separate browser WASM engines. The radare2 build downloads and caches its pinned wasi-sdk when necessary. Setup also builds the pinned Kuna and DDC WASI adapters and downloads the checksum-pinned native signature SQLite database before building the GUI.
+Each workspace has its own `package.json`. The root `setup` script installs all dependencies and builds the browser WASM engines: LIEF, native disassembly, Hermes, Flutter, image codecs, Kuna and DDC. It downloads WASI SDK 29 when needed and fetches the checksum-pinned native signature database before building the GUI.
 
 To rebuild the offline decompilers separately:
 
@@ -67,7 +67,7 @@ is pinned to Exarmo; Intel live disassembly is unsupported. Live hex, loaded
 modules, memory maps, and binary overview use the agent APIs.
 Overview hashes and entropy cover the explicitly labeled memory sample, not the
 entire on-disk binary. The live radare2 backend and its Search/Type Editor tools have been removed.
-Only the remaining DEX workflow uses the browser radare2 worker.
+DEX uses DDC for metadata, Dalvik decoding and Java decompilation.
 
 ```sh
 npm run build:disasm
@@ -127,8 +127,8 @@ storage is local to the current origin and profile; clearing site data removes i
 | `npm run test:coverage`      | Run tests with LCOV coverage output           |
 | `npm run test:coverage:text` | Run tests with text coverage summary          |
 | `npm run build:disasm`      | Build the Rust ARM64 WASI analysis engine     |
-| `npm run build:r2-wasm`      | Build pinned radare2 WASM for DEX |
-| `npm run check:r2-wasm`      | Smoke-test the retained DEX decoder      |
+| `npm run build:ddc` | Build the DDC DEX engine |
+| `npm run check:dex` | Check DEX indexing, deferred decoding and decompilation |
 | `npm run build:cli`          | Build a single executable for the current platform |
 | `npm run build:npm`          | Build npm distribution package                |
 
@@ -190,9 +190,9 @@ Outputs to `build/Release/`:
 
 Release CI runs this command with Node.js 26 on native Linux, Windows, and Apple Silicon macOS runners. The local build process:
 
-1. Builds or reuses the pinned radare2 WASM asset retained for DEX
+1. Uses the built browser WASM assets
 2. Bundles the server and JavaScript dependencies into a single CommonJS entry with `tsdown`
-3. Embeds the GUI (including LIEF, Hermes, Flutter, and code-analysis WASM assets), agent, Drizzle migrations, skills, radare2 WASM, and native addons as SEA assets
+3. Embeds the GUI (including LIEF, Hermes, Flutter, and code-analysis WASM assets), agent, Drizzle migrations, skills, and native addons as SEA assets
 4. Builds the executable directly with `node --build-sea`
 5. Signs the result on macOS
 
@@ -263,7 +263,7 @@ Frida server or Apple signing identity.
 
 ## Development Tips
 
-- `npm run dev:both` starts the backend on port 31337 and the Vite frontend on Vite's printed local URL. The frontend proxies `/api`, `/socket.io/`, and `/radare2.wasm` to the backend.
+- `npm run dev:both` starts the backend on port 31337 and the Vite frontend on Vite's printed local URL. The frontend proxies `/api` and `/socket.io/` to the backend.
 - When working on the agent only, use `npm run watch:fruity` or `npm run watch:droid` for live rebuilds.
 - Agent RPC can be tested directly with Frida CLI:
   ```bash

@@ -4,6 +4,7 @@ import { follow } from "@/lib/analysis/follow";
 import { useArtifactPanel, type ArtifactPanel } from "../layout/ArtifactPanels";
 import { Checksec } from "./Checksec";
 import { Strings } from "./Strings";
+import { PackageTree } from "./PackageTree";
 import { CommandTree } from "./CommandTree";
 import type { Patch } from "@/lib/hex-edit";
 import { ArchivePreview } from "./ArchivePreview";
@@ -24,14 +25,15 @@ import { findings, type Finding } from "@/lib/analysis/findings";
 import { Code } from "../shared/Code";
 import { plain } from "@/lib/syntax/highlight";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Plus, ArrowLeft, ArrowRight, Braces, Map, Layers, Hash, Library, Terminal, Database, Boxes, Info as InfoIcon, Binary, Pencil, Copy, Save, Download, Ellipsis, ExternalLink, List, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Plus, ArrowLeft, ArrowRight, Braces, Shapes, Map, Layers, Hash, Library, Terminal, Database, Boxes, Info as InfoIcon, Binary, Pencil, Copy, Save, Download, Ellipsis, ExternalLink, List, Loader2, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import type { IDockviewPanelProps } from "dockview";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { ResizablePanel, ResizablePanelGroup, ResizableHandle } from "@/components/ui/resizable";
 import { CFGView } from "@/components/shared/CFGView";
@@ -39,31 +41,29 @@ import { useTitle } from "../layout/Shell";
 import * as store from "@/lib/analysis/store";
 import { open } from "@/lib/analysis/adapters";
 import { bookmark, initial, visit, reuse, address, same, documents, dismiss, key } from "@/lib/analysis/model";
-import { fetchFile } from "@/lib/analysis/source";
 import type { Analysis, File, Item, Kind, Location, Mode, Section, State } from "@/lib/analysis/types";
 import { formatSize } from "@/lib/explorer";
 import { useChanges, download } from "./data";
 import { Bytes, Listing } from "./Listing";
 
 const tableSections = ["sections", "strings", "imports", "exports", "findings"] as const satisfies readonly Section[];
-const catalogIcons = { symbols: Hash, libraries: Library, commands: Terminal, pool: Database, modules: Boxes, types: Braces, segments: Layers } as const;
+const catalogIcons = { symbols: Hash, libraries: Library, commands: Terminal, pool: Database, modules: Boxes, types: Shapes, segments: Layers } as const;
 const isTableSection = (section: Section): section is typeof tableSections[number] => (tableSections as readonly Section[]).includes(section);
 
 export function FilePage() {
   const { id = "" } = useParams();
-  const navigate = useNavigate();
-  return <FileWorkspace key={id} id={id} onOpen={(id) => navigate(`/files/${id}`)} />;
+  return <FileWorkspace key={id} id={id} />;
 }
 
 export function FileTab({ params, api }: IDockviewPanelProps<{ id: string }>) {
-  return <FileWorkspace key={params.id} id={params.id} host={api} embedded onOpen={(id, name) => { api.updateParameters({ id }); api.setTitle(name); }} />;
+  return <FileWorkspace key={params.id} id={params.id} host={api} embedded />;
 }
 
 function Loading() {
   return <div role="status" aria-label="Analyzing" className="flex h-full items-center justify-center gap-2 text-xs text-muted-foreground"><Loader2 className="size-4 animate-spin" /><span>Analyzing</span></div>;
 }
 
-export function FileWorkspace({ id, embedded = false, onOpen, host }: { id: string; host?: IDockviewPanelProps["api"]; embedded?: boolean; onOpen(id: string, name: string): void }) {
+export function FileWorkspace({ id, embedded = false, host }: { id: string; host?: IDockviewPanelProps["api"]; embedded?: boolean }) {
   const { t } = useTranslation();
   const file = useQuery({ queryKey: ["file", id], queryFn: () => store.file(id), staleTime: Infinity });
   const state = useQuery({ queryKey: ["file-state", id], queryFn: () => store.state(id), staleTime: Infinity });
@@ -72,11 +72,11 @@ export function FileWorkspace({ id, embedded = false, onOpen, host }: { id: stri
   if (file.error || state.error) return <p role="alert" className="p-4 text-sm text-destructive">{file.error?.message || state.error?.message}</p>;
   if (file.isLoading || state.isLoading) return <Loading />;
   if (!file.data) return <div className="p-4 text-sm"><p>{t("file_missing")}</p><Link className="text-primary" target={embedded ? "_blank" : undefined} rel="noopener" to="/files">{t("file_workspaces")}</Link></div>;
-  const content = <Content file={file.data} state={state.data ?? initial()} embedded={embedded} panel={panel} onOpen={onOpen} onClose={() => host?.close()} />;
+  const content = <Content file={file.data} state={state.data ?? initial()} embedded={embedded} panel={panel} onClose={() => host?.close()} />;
   return panel ? <><span hidden data-file-owner={id} />{createPortal(content, panel.stage)}</> : content;
 }
 
-function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose(): void; panel?: ArtifactPanel; file: File; state: State; embedded: boolean; onOpen(id: string, name: string): void }) {
+function Content({ file, state, embedded, onClose, panel }: { onClose(): void; panel?: ArtifactPanel; file: File; state: State; embedded: boolean }) {
   const [input, setInput] = useState(file);
   useEffect(() => { setInput((old) => old.id === file.id && old.revision === file.revision ? old : file); }, [file]);
   const current = useRef(state);
@@ -100,7 +100,6 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
   const [searches, setSearches] = useState<Record<string, string>>({});
   const [go, setGo] = useState("");
   const [goOpen, setGoOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [mapState, setMapState] = useState<MinimapState>();
@@ -131,7 +130,7 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
       const location = saved.history[saved.cursor];
       const selected = location?.section === "functions" ? functions.find((item) => item.id === location.item) : undefined;
       const item = selected ?? functions[0];
-      if (item && !next.linear) await Promise.allSettled([
+      if (item && !next.linear && !next.bytecode) await Promise.allSettled([
         client.ensureQueryData({ queryKey: ["file-code", input.id, "linear", item.id, !!saved.bytes], queryFn: () => next.disassemble(item, { bytes: !!saved.bytes }), staleTime: Infinity }),
         ...(item.address === undefined || !next.references ? [] : [client.ensureQueryData({ queryKey: ["file-address-refs", input.id, item.id], queryFn: () => next.references!(item, "functions"), staleTime: Infinity })]),
       ]);
@@ -162,7 +161,7 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
     if (analysis?.image && next.section === "sections") return false;
     if (!next.item || ["functions", "bytes", "contents", "commands", "strings", "findings"].includes(next.section)) return true;
     const item = itemAt(next);
-    return !!(item?.properties || item?.members?.length || item?.links?.length);
+    return !!(item?.classInfo || item?.properties || item?.members?.length || item?.links?.length);
   };
   const route = (next: Location) => {
     if (next.item && ["symbols", "imports", "exports"].includes(next.section) && analysis?.image) {
@@ -237,21 +236,20 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
   const fileMenu = <DropdownMenu><DropdownMenuTrigger render={panel ? <button className={menuTrigger} /> : <Button size="icon-sm" variant="ghost" aria-label="More analysis actions" title="More analysis actions" />}>{panel ? "File" : <Ellipsis className="size-4" />}</DropdownMenuTrigger><DropdownMenuContent align={panel ? "start" : "end"} className="w-56">
           {!panel && bookmarksMenu}
           {!panel && <DropdownMenuSub><DropdownMenuSubTrigger>Open as <span className="ml-auto mr-1 text-xs text-muted-foreground">{t(`file_kind_${kind}`)}</span></DropdownMenuSubTrigger><DropdownMenuSubContent>{(["native", "hermes", "flutter", "archive", "hex"] as Kind[]).map((value) => <DropdownMenuItem key={value} onClick={() => update({ ...initial(), kind: value })}>{t(`file_kind_${value}`)}</DropdownMenuItem>)}</DropdownMenuSubContent></DropdownMenuSub>}
-          {file.source.type === "session" && <DropdownMenuItem disabled={busy} onClick={() => void refetch()}><RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} />{t("file_fetch_again")}</DropdownMenuItem>}
-          <DropdownMenuSeparator />
+          {!panel && <DropdownMenuSeparator />}
           {file.saved === false && <DropdownMenuItem onClick={() => void store.keep(file.id).then(() => toast.success("Saved to Binaries")).catch((error) => toast.error(String(error)))}><Save className="size-4" />Save to Binaries</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => download(file.data, file.name)}><Download className="size-4" />{t("download")}</DropdownMenuItem>
           {analysis?.export && <DropdownMenuSub><DropdownMenuSubTrigger>Export</DropdownMenuSubTrigger><DropdownMenuSubContent>
             <DropdownMenuItem disabled={exporting} onClick={() => void exportFile("disassembly")}>Disassembly (.asm)</DropdownMenuItem>
             <DropdownMenuItem disabled={exporting} onClick={() => void exportFile("decompiled")}>JavaScript (.js)</DropdownMenuItem>
           </DropdownMenuSubContent></DropdownMenuSub>}
-          {embedded && <DropdownMenuItem onClick={() => {
+          {embedded && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => {
             if (!canLeave(document.querySelector(`[data-file-id="${CSS.escape(file.id)}"]`))) return;
             const popup = window.open("about:blank", "_blank");
             if (!popup) { toast.error("Window blocked"); return; }
             popup.opener = null;
             void store.copy(file.id).then((next) => { popup.location.replace(`/files/${next.id}`); onClose(); }).catch((error) => { popup.close(); toast.error(String(error)); });
-          }}><ExternalLink className="size-4" />{t("file_new_window")}</DropdownMenuItem>}
+          }}><ExternalLink className="size-4" />{t("file_new_window")}</DropdownMenuItem></>}
         </DropdownMenuContent></DropdownMenu>;
   const fileControls = <div role="group" aria-label="Analysis views" className={`flex shrink-0 items-center gap-1 ${embedded && !panel ? "ml-2 border-l pl-2" : "ml-auto"}`}>
         {panel ? <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Open view" title="Open view" />}><Plus className="size-4" /></DropdownMenuTrigger><DropdownMenuContent align="end">
@@ -273,7 +271,7 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
 
   async function rename(item: Item, name: string) {
     try {
-      await analysis?.native?.rename(item, name);
+      await analysis?.rename?.(item, name);
       update({ ...state, names: { ...state.names, [item.id]: name } });
       await Promise.all([client.invalidateQueries({ queryKey: ["file-code", file.id] }), client.invalidateQueries({ queryKey: ["file-graph", file.id] })]);
     } catch (error) { toast.error(String(error)); }
@@ -284,12 +282,6 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
     try { download(await analysis.export(mode), `${file.name.replace(/\.[^.]+$/, "")}.${mode === "disassembly" ? "asm" : "js"}`); }
     catch (error) { toast.error(String(error)); }
     finally { setExporting(false); }
-  }
-  async function refetch() {
-    setBusy(true);
-    try { const next = await fetchFile(file.name, file.source); onOpen(next.id, next.name); }
-    catch (error) { toast.error(String(error)); }
-    finally { setBusy(false); }
   }
   function jump() {
     const query = go.trim().toLowerCase();
@@ -312,16 +304,16 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
     return () => window.removeEventListener("keydown", openGo);
   }, [active?.section]);
   if (loading) return <Loading />;
-  const categories = contextual && <div role="toolbar" aria-label="Navigation category" aria-orientation={embedded ? "horizontal" : "vertical"} className={embedded ? "flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-sidebar/50 px-2" : "flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/50 py-2"}>
-          {[...catalogs.map((entry) => ({ value: entry, label: t(`file_section_${entry}`), icon: entry === "functions" ? Braces : catalogIcons[entry as keyof typeof catalogIcons] ?? Layers })), { value: "map", label: "Memory map", icon: Map }, { value: "overview", label: "Overview", icon: InfoIcon }].map(({ value, label, icon: Icon }) => {
+  const categories = contextual && <TooltipProvider><div role="toolbar" aria-label="Navigation category" aria-orientation={embedded ? "horizontal" : "vertical"} className={embedded ? "flex h-9 shrink-0 items-center gap-1 overflow-x-auto border-b bg-sidebar/50 px-2" : "flex w-14 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r bg-sidebar/50 py-2"}>
+          {[...catalogs.map((entry) => ({ value: entry, label: analysis?.bytecode && entry === "types" ? "Class tree" : analysis?.bytecode && entry === "functions" ? "Methods" : t(`file_section_${entry}`), icon: entry === "functions" ? Braces : catalogIcons[entry as keyof typeof catalogIcons] ?? Layers })), ...(analysis?.image ? [{ value: "map", label: "Memory map", icon: Map }] : []), { value: "overview", label: "Overview", icon: InfoIcon }].map(({ value, label, icon: Icon }) => {
             const active = value === (pane === "map" || pane === "overview" ? pane : section);
-            return <Button key={value} size="icon-sm" variant={active ? "secondary" : "ghost"} aria-label={label} title={label} aria-pressed={active} className={`${embedded ? "" : "relative size-11 shrink-0 aria-pressed:bg-primary/15 aria-pressed:after:absolute aria-pressed:after:inset-y-2 aria-pressed:after:left-0 aria-pressed:after:w-0.5 aria-pressed:after:rounded-full aria-pressed:after:bg-primary"} ${active ? "text-primary" : "text-muted-foreground"}`} onClick={() => {
+            return <Tooltip key={value}><TooltipTrigger render={<button type="button" aria-label={label} aria-pressed={active} className={`${buttonVariants({ size: "icon-sm", variant: active ? "secondary" : "ghost" })} ${embedded ? "" : "relative size-11 shrink-0 aria-pressed:bg-primary/15 aria-pressed:after:absolute aria-pressed:after:inset-y-2 aria-pressed:after:left-0 aria-pressed:after:w-0.5 aria-pressed:after:rounded-full aria-pressed:after:bg-primary"} ${active ? "text-primary" : "text-muted-foreground"}`} onClick={() => {
               const pane = value === "map" || value === "overview" ? value : "catalog";
               setPaneState(pane);
               update({ ...current.current, pane, ...(pane === "catalog" ? { section: value as Section } : {}) });
-            }}><Icon className={embedded ? "size-4" : "size-5"} /></Button>;
+            }} />}><Icon className={embedded ? "size-4" : "size-5"} /></TooltipTrigger><TooltipContent side={embedded ? "bottom" : "right"}>{label}</TooltipContent></Tooltip>;
           })}
-        </div>;
+        </div></TooltipProvider>;
   const sidebar = <div className="flex h-full min-h-0 flex-col">
         {panel && goOpen && <div className="border-b p-2"><Input autoFocus onFocus={(event) => event.target.select()} className="h-7 font-mono text-xs" aria-label={t("file_go")} placeholder={t("file_go")} value={go} onChange={(event) => setGo(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") jump(); else if (event.key === "Escape") setGoOpen(false); }} onBlur={() => setGoOpen(false)} /></div>}
         {embedded && categories}
@@ -330,7 +322,7 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
         {(pane === "overview" || kind === "hex") && analysis ? <div className="h-full overflow-auto [&_dl]:grid-cols-1 [&_dd]:mb-2 [&_dd]:min-w-0"><Info file={file} embedded={embedded} info={analysis.info} navigate={navigate} /></div> : pane === "map" && analysis?.image ? <MemoryMap heading={!contextual} image={analysis.image} navigate={navigate} select={setSelection} /> :
             <div className="flex h-full min-w-0 flex-col">
               {analysis?.lists[section] && <><div className="flex shrink-0 items-center gap-1 border-b p-2"><div className="relative min-w-0 flex-1"><Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" /><Input data-search
-                className="h-7 pl-7 pr-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" title="Clear search" className="absolute right-1 top-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground" onClick={(event) => { setSearch(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3" /></button>}</div></div>{section === "libraries" ? <div className="min-h-0 flex-1 overflow-auto">{items.length ? <ul aria-label="Libraries" className="divide-y divide-border/40">{items.map((item) => <li key={item.id} className="select-text break-all px-3 py-2 font-mono text-xs" title={item.name}>{item.name}</li>)}</ul> : <p role="status" className="p-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div> : section === "commands" ? <CommandTree items={items} /> : section === "contents" ? <ArchiveTree items={items} selected={active?.section === "contents" ? active.item : undefined} search={search} onSelect={(item) => preview({ section: "contents", item: item.id })} /> : <Listing canSelect={(item) => !!route({ section, item: item.id })} details={section === "xrefs" || section === "components"} items={items} selected={section === "functions" ? selectedFunction : active?.section === section ? active.item : undefined} onSelect={(item) => preview({ section, item: item.id })} />}</>}
+                className="h-7 pl-7 pr-7 text-xs" placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" title="Clear search" className="absolute right-1 top-1 flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground" onClick={(event) => { setSearch(""); event.currentTarget.parentElement?.querySelector("input")?.focus(); }}><X className="size-3" /></button>}</div></div>{section === "libraries" ? <div className="min-h-0 flex-1 overflow-auto">{items.length ? <ul aria-label="Libraries" className="divide-y divide-border/40">{items.map((item) => <li key={item.id} className="select-text break-all px-3 py-2 font-mono text-xs" title={item.name}>{item.name}</li>)}</ul> : <p role="status" className="p-3 text-xs text-muted-foreground">{t("no_results")}</p>}</div> : section === "commands" ? <CommandTree items={items} /> : section === "contents" ? <ArchiveTree items={items} selected={active?.section === "contents" ? active.item : undefined} search={search} onSelect={(item) => preview({ section: "contents", item: item.id })} /> : analysis?.bytecode && section === "types" ? <PackageTree items={analysis.lists.types ?? []} search={search} selected={selectedFunction} onSelect={(item) => preview({ section: "functions", item: item.id })} /> : <Listing canSelect={(item) => !!route({ section, item: item.id })} details={section === "xrefs" || section === "components"} items={items} selected={section === "functions" ? selectedFunction : active?.section === section ? active.item : undefined} onSelect={(item) => preview({ section, item: item.id })} />}</>}
             </div>}
           </ResizablePanel>
           {analysis?.references && <><ResizableHandle /><ResizablePanel id="references" defaultSize="32%" minSize="96px" maxSize="60%"><AddressXrefs file={file} analysis={analysis} item={selection ?? cursorItem} navigate={navigate} /></ResizablePanel></>}
@@ -413,7 +405,7 @@ function Content({ file, state, embedded, onOpen, onClose, panel }: { onClose():
       </ResizablePanel>
     </ResizablePanelGroup>
     {analysis?.linear && <aside aria-label="Binary minimap" className="flex w-20 shrink-0 self-stretch">{mapState && <LiveMinimap {...mapState} onSeek={(item) => navigate({ section: "functions", item, mode: "disassembly" })} />}</aside>}
-    {analysis?.native && <DisassemblyMinimap cacheKey={file.id} cmd={analysis.native.cmd} isReady currentAddr={disassemblyAddress === undefined ? undefined : address(disassemblyAddress)} viewport={minimapViewport} onSeek={(item) => navigate({ section: "functions", item, mode: "disassembly" })} />}
+    {analysis?.bytecode && <DisassemblyMinimap sections={(analysis.lists.sections ?? []).map((s) => ({ name: s.name, vaddr: s.address ?? 0, size: s.size ?? 0, perm: "r--" }))} functions={(analysis.lists.functions ?? []).filter((f) => f.address !== undefined).map((f) => ({ addr: f.address!, size: f.size ?? 0, name: f.name }))} currentAddr={disassemblyAddress === undefined ? undefined : address(disassemblyAddress)} viewport={minimapViewport} onSeek={(item) => navigate({ section: "functions", item, mode: "disassembly" })} />}
     </div>
     {!embedded && status && createPortal(<footer aria-label="Binary status" className="flex h-6 shrink-0 items-center gap-4 px-3 text-[10px] text-muted-foreground"><span className="truncate">{file.name}</span><span>{formatSize(file.data.byteLength)}</span><span className="ml-auto flex items-center gap-4">{active?.section === "functions" ? <>{analysis?.graph && <span><kbd>Space</kbd> {modeAt(active) !== "disassembly" ? "Linear" : "Graph"}</span>}{analysis?.decompile && <span><kbd>D</kbd> Decompile</span>}<span><kbd>G</kbd> Go to address</span></> : active?.section === "strings" && analysis?.strings && !analysis.lists.strings ? <span>Double-click: Open bytes</span> : null}<span>{String(analysis?.info.arch ?? kind)}</span></span>{currentAddress !== undefined && <span className="font-mono text-foreground">{address(currentAddress)}</span>}<span>Snapshot</span></footer>, status)}
   </div>;
@@ -443,6 +435,7 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
   const [runtime] = useState(() => crypto.randomUUID());
   const follow = (value: number) => {
     if (!Number.isSafeInteger(value) || value < 0) { toast.error("Address is outside the supported range"); return; }
+    if (analysis.bytecode) { navigate({ section: "functions", item: address(value), mode: "disassembly" }); return; }
     const region = analysis.image && [...analysis.image.sections, ...analysis.image.segments].find((s) => value >= Number(s.address) && value - Number(s.address) < s.file_size);
     if (!region) { toast.error("Address is outside the file-backed image"); return; }
     if (region.permissions.includes("x")) navigate({ section: "functions", item: address(value), mode: "disassembly" });
@@ -451,11 +444,12 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
   const mode = view;
   const finding = location.section === "findings" ? item as Finding : undefined;
   const referenceItem = finding ? analysis.lists.strings?.find((value) => value.id === finding.source.item) ?? item : item;
-  const binary = location.section === "functions" && mode === "disassembly" && !!(analysis.native || analysis.image);
+  const binary = location.section === "functions" && mode === "disassembly" && !!(analysis.bytecode || analysis.image);
   const code = useQuery({ queryKey: ["file-code", file.id, runtime, item.id, mode, options.bytes], queryFn: ({ signal }) => mode === "decompiled" && analysis.decompile ? analysis.decompile(item, signal) : analysis.disassemble(item, { bytes: options.bytes }), enabled: location.section === "functions" && mode !== "graph" && !binary, gcTime: 0, staleTime: Infinity });
   const graph = useQuery({ queryKey: ["file-graph", file.id, runtime, item.id], queryFn: () => analysis.graph!(item), enabled: location.section === "functions" && mode === "graph" && !!analysis.graph, gcTime: 0, staleTime: Infinity });
   const edges = useMemo(() => graph.data?.edges.map((edge) => ({ ...edge, type: edge.type ?? "unconditional" })) ?? [], [graph.data]);
   const refs = useQuery({ queryKey: ["file-refs", file.id, runtime, location.section, item.id], queryFn: () => analysis.references!(referenceItem, finding ? "strings" : location.section), enabled: !!analysis.references && ["strings", "findings"].includes(location.section), gcTime: 0, staleTime: Infinity });
+  const uses = useQuery({ queryKey: ["file-uses", file.id, runtime, item.id], queryFn: () => analysis.uses!(item), enabled: !!analysis.uses && location.section === "functions" && usesOpen, staleTime: Infinity });
   const codeText = useMemo(() => plain(code.data ?? ""), [code.data]);
   const text = location.section === "functions" ? codeText : location.section === "strings" ? item.name : finding ? finding.value : item.detail ?? item.name;
   const references = analysis.references && <div className="flex shrink-0 flex-col border-t" style={{ height: 34 + Math.min(refs.data?.length ?? 0, 7) * 30 + (refs.error ? 32 : 0) }}><div className="px-3 py-2 text-[11px] text-muted-foreground">{t("file_references")} / {refs.data?.length ?? "…"}</div>{refs.error && <p role="alert" className="px-3 pb-2 text-xs text-destructive">{refs.error.message}</p>}{!!refs.data?.length && <Listing items={refs.data} onSelect={(ref) => navigate({ section: "functions", item: ref.id })} />}</div>;
@@ -465,9 +459,9 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
     {renameOpen && <RenameDialog open onOpenChange={setRenameOpen} currentName={(renameTarget ?? item).name} address={address((renameTarget ?? item).address ?? 0)} onRename={(name) => void rename(renameTarget ?? item, name)} />}
     {toolbar && createPortal(<div className="flex items-center gap-1 text-xs">
       {analysis.hermes && location.section === "functions" && mode === "disassembly" && <Button variant="ghost" size="icon-xs" title="Instruction addresses" aria-label="Instruction addresses" aria-pressed={addresses} onClick={() => setAddresses((value) => !value)}><List className="size-3.5" /></Button>}
-      {binary && analysis.linear ? <Button size="icon-xs" variant="ghost" title="Opcode bytes" aria-label="Opcode bytes" aria-pressed={!!options.bytes} onClick={() => configure({ bytes: !options.bytes })}><Binary className="size-3.5" /></Button> : ((analysis.native || analysis.image) || mode !== "graph" || location.section !== "functions") && <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label="Document actions" title="Document actions" />}><Ellipsis className="size-3.5" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="min-w-52 whitespace-nowrap">
+      {binary && analysis.linear ? <Button size="icon-xs" variant="ghost" title="Opcode bytes" aria-label="Opcode bytes" aria-pressed={!!options.bytes} onClick={() => configure({ bytes: !options.bytes })}><Binary className="size-3.5" /></Button> : ((analysis.bytecode || analysis.image) || mode !== "graph" || location.section !== "functions") && <DropdownMenu><DropdownMenuTrigger render={<Button size="icon-xs" variant="ghost" aria-label="Document actions" title="Document actions" />}><Ellipsis className="size-3.5" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="min-w-52 whitespace-nowrap">
         {binary && <DropdownMenuCheckboxItem checked={!!options.bytes} onCheckedChange={(bytes) => configure({ bytes })}>Opcode bytes</DropdownMenuCheckboxItem>}
-        {(analysis.native || analysis.image) && location.section === "functions" && <DropdownMenuItem onClick={() => { setRenameTarget(undefined); setRenameOpen(true); }}><Pencil className="size-4" />Rename function</DropdownMenuItem>}
+        {(analysis.bytecode || analysis.image) && location.section === "functions" && <DropdownMenuItem onClick={() => { setRenameTarget(undefined); setRenameOpen(true); }}><Pencil className="size-4" />Rename function</DropdownMenuItem>}
         {!binary && !(mode === "graph" && location.section === "functions") && <><DropdownMenuItem onClick={() => void navigator.clipboard.writeText(text).catch((error) => toast.error(String(error)))}><Copy className="size-4" />{t("copy")}</DropdownMenuItem><DropdownMenuItem onClick={() => download(text, `${file.name}-${item.id}.txt`)}><Download className="size-4" />{t("file_export")}</DropdownMenuItem></>}
       </DropdownMenuContent></DropdownMenu>}
     </div>, toolbar)}
@@ -485,6 +479,6 @@ function Detail({ view, switchMode, file, analysis, item, location, navigate, to
       {item.members?.map((member) => <button type="button" key={member.id} className="block w-full px-4 py-1 text-left font-mono text-xs hover:bg-accent" onClick={() => navigate({ section: "functions", item: member.id })}>{member.name}</button>)}
     </div>}
     </div>
-    {location.section === "functions" && analysis.uses && <details open={usesOpen} onToggle={(event) => setUsesOpen(event.currentTarget.open)} className="shrink-0 border-t text-xs"><summary className="cursor-pointer px-3 py-2 text-muted-foreground">Uses / {analysis.uses(item).length}</summary>{usesOpen && <div className="max-h-48 overflow-auto">{analysis.uses(item).map((link) => <button key={`${link.section}:${link.item.id}`} type="button" className="flex w-full min-w-0 items-center gap-3 px-3 py-1 text-left hover:bg-accent" onClick={() => navigate({ section: link.section, item: link.item.id })}><span className="shrink-0 text-[10px] text-muted-foreground">{link.section === "strings" ? link.item.detail : "function"} #{link.item.id}</span><span className="truncate font-mono">{link.item.name}</span></button>)}</div>}</details>}
+    {location.section === "functions" && analysis.uses && <details open={usesOpen} onToggle={(event) => setUsesOpen(event.currentTarget.open)} className="shrink-0 border-t text-xs"><summary className="cursor-pointer px-3 py-2 text-muted-foreground">Uses / {uses.data?.length ?? "…"}</summary>{usesOpen && <div className="max-h-48 overflow-auto">{uses.error && <p role="alert" className="px-3 py-2 text-destructive">{uses.error.message}</p>}{(uses.data ?? []).map((link) => <button key={`${link.section}:${link.item.id}`} type="button" className="flex w-full min-w-0 items-center gap-3 px-3 py-1 text-left hover:bg-accent" onClick={() => navigate({ section: link.section, item: link.item.id })}><span className="shrink-0 text-[10px] text-muted-foreground">{link.section === "strings" ? link.item.detail : "function"} #{link.item.id}</span><span className="truncate font-mono">{link.item.name}</span></button>)}</div>}</details>}
   </div>;
 }

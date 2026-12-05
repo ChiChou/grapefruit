@@ -4,6 +4,7 @@ export interface Input {
   data: ArrayBuffer;
   target: Target | "dex";
   address: string;
+  operation?: "index" | "catalog" | `method:${string}`;
   base?: string;
   thumb?: boolean;
 }

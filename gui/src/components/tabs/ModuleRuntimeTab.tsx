@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Package } from "lucide-react";
 
 import { RuntimeExplorerBar } from "@/components/shared/RuntimeBrowserBar";
 import { ReflectionResults } from "@/components/shared/ReflectionBrowser";
@@ -17,7 +16,7 @@ interface Params {
   path: string;
 }
 
-type Filter = "all" | SwiftKind;
+type Filter = SwiftKind;
 type Row = {
   id: string;
   name: string;
@@ -29,7 +28,6 @@ type Row = {
 };
 
 const labels: Record<Filter, string> = {
-  all: "All types",
   class: "Classes",
   struct: "Structs",
   enum: "Enums",
@@ -39,7 +37,7 @@ const labels: Record<Filter, string> = {
 export function ModuleRuntimeTab({ params }: ViewProps<Params>) {
   const { openFilePanel } = useDock();
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("class");
   const scroll = useRef<HTMLDivElement>(null);
   const swift = useFruityQuery(["swift", "types", params.path], (api) => api.swift.types(params.path));
   const objc = useFruityQuery(["classes", "module", params.path], (api) => api.classdump.entriesForModule(params.path));
@@ -71,7 +69,7 @@ export function ModuleRuntimeTab({ params }: ViewProps<Params>) {
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((item) =>
-      (filter === "all" || (filter === "class" ? item.kind === "class" || item.kind === "objc" : item.kind === filter)) &&
+      (filter === "class" ? item.kind === "class" || item.kind === "objc" : item.kind === filter) &&
       (!query || `${item.module ?? ""}.${item.name} ${item.objc?.name ?? ""} ${item.protocol?.name ?? ""}`.toLowerCase().includes(query))
     );
   }, [filter, rows, search]);
@@ -83,11 +81,11 @@ export function ModuleRuntimeTab({ params }: ViewProps<Params>) {
   const openSwift = (item: SwiftType) => openFilePanel({ id: `swift:${item.id}`, component: "swiftRuntime", title: item.name, params: { typeId: item.id } });
   const openObjC = (item: ClassSummary) => openFilePanel({ id: `class_${item.name}`, component: "classDetail", title: item.displayName, params: { className: item.name } });
   const openProtocol = (item: ProtocolSummary) => openFilePanel({ id: `protocol_${item.name}`, component: "protocolDetail", title: item.displayName, params: { name: item.name } });
-  const moduleName = params.path.slice(params.path.lastIndexOf("/") + 1);
+
 
   return <div className="flex h-full min-h-0 flex-col overflow-hidden">
     <ReflectionResults>
-    <RuntimeExplorerBar modules={<div title={params.path} className="flex h-7 max-w-28 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs"><Package className="size-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{moduleName}</span></div>} filter={filter} filters={(Object.keys(labels) as Filter[]).map((value) => ({ value, label: labels[value] }))} onFilterChange={setFilter} search={search} onSearchChange={setSearch} placeholder="Filter runtime types" />
+    <RuntimeExplorerBar modules={null} filter={filter} filters={(Object.keys(labels) as Filter[]).map((value) => ({ value, label: labels[value] }))} onFilterChange={setFilter} search={search} onSearchChange={setSearch} placeholder="Filter runtime types" />
     <div ref={scroll} {...keys} className="min-h-0 flex-1 overflow-auto">
       {pending ? <div className="space-y-2 p-3">{Array.from({ length: 18 }).map((_, index) => <Skeleton key={index} className="h-5" style={{ width: `${45 + index * 17 % 50}%` }} />)}</div>
         : error ? <p role="alert" className="p-3 text-xs text-destructive">{error.message}</p>

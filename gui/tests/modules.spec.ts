@@ -839,7 +839,6 @@ for (const encrypted of [false, true]) test(`Mach-O uses the shared workspace ($
 
 test("DEX uses the shared file navigator and independent code views", async ({ page }) => {
   const { fileURLToPath } = await import("node:url");
-  await page.route("**/radare2.wasm", (route) => route.fulfill({ path: fileURLToPath(new URL("../../radare2.wasm", import.meta.url)) }));
   await page.route("**/api/download/**", (route) => route.fulfill({ path: "scripts/fixtures/hello.dex" }));
   await tool(page, "Loaded Modules");
   await moduleAction(page, "Open for analysis");

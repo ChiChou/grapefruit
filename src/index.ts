@@ -20,7 +20,7 @@ import { mcp } from "./routes/mcp.ts";
 
 {
   function serveWeb(root: string) {
-    for (const path of ["/assets/*", "/kuna/*", "/ddc/*", "/hermes/*", "/flutter/*", "/lief/*"]) {
+    for (const path of ["/assets/*", "/licenses.json", "/disasm/*", "/image-codecs/*", "/kuna/*", "/ddc/*", "/hermes/*", "/flutter/*", "/lief/*"]) {
       app.use(path, serveStatic({ root }));
     }
     app.use("/*", serveStatic({ root, path: "index.html" }));

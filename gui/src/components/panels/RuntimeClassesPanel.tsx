@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Search } from "lucide-react";
+import { Search, ArrowUpRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { PanelActions } from "@/components/shared/PanelActions";
@@ -28,6 +29,9 @@ export function RuntimeClassesPanel({ runtime }: { runtime: "objc" | "swift" }) 
   }, [classes, search]);
   const virtual = useVirtualizer({ count: rows.length, getScrollElement: () => scroll.current, estimateSize: () => 32, overscan: 8 });
   const keys = useList(scroll, { count: rows.length, scroll: (index) => virtual.scrollToIndex(index) });
+  const open = (item: typeof rows[number], separate = false) => openFilePanel(runtime === "objc"
+    ? { id: `class_${item.id}`, component: "classDetail", title: item.name, params: { className: item.id, separate } }
+    : { id: `swift:${item.id}`, component: "swiftRuntime", title: item.name, params: { typeId: item.id, separate } });
   const explorer = () => openFilePanel({
     id: runtime === "objc" ? "objc-runtime" : "swift-browser",
     component: runtime === "objc" ? "objcRuntime" : "swiftBrowser",
@@ -55,9 +59,10 @@ export function RuntimeClassesPanel({ runtime }: { runtime: "objc" | "swift" }) 
         : !rows.length ? <p className="p-3 text-xs text-muted-foreground">No classes found</p>
         : <div className="relative" style={{ height: virtual.getTotalSize() }}>{virtual.getVirtualItems().map((row) => {
           const item = rows[row.index];
-          return <button key={item.id} type="button" data-nav-index={row.index} title={item.qualified} className="absolute left-0 right-0 truncate px-3 text-left font-mono text-xs hover:bg-muted/50 focus-visible:bg-muted/50" style={{ height: row.size, transform: `translateY(${row.start}px)` }} onClick={() => openFilePanel(runtime === "objc"
-            ? { id: `class_${item.id}`, component: "classDetail", title: item.name, params: { className: item.id } }
-            : { id: `swift:${item.id}`, component: "swiftRuntime", title: item.name, params: { typeId: item.id } })}>{item.name}</button>;
+          return <div key={item.id} className="group absolute left-0 right-0 flex items-center hover:bg-muted/50 focus-within:bg-muted/50" style={{ height: row.size, transform: `translateY(${row.start}px)` }}>
+            <button type="button" data-nav-index={row.index} title={item.qualified} className="h-full min-w-0 flex-1 truncate px-3 text-left font-mono text-xs" onFocus={() => open(item)} onClick={() => open(item)}>{item.name}</button>
+            <Button size="icon-xs" variant="ghost" className="mr-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" aria-label={`Open ${item.name} in new tab`} title="Open in new tab" onClick={() => open(item, true)}><ArrowUpRight /></Button>
+          </div>;
         })}</div>}
     </div>
     <div className="flex h-9 shrink-0 items-stretch border-t text-xs text-muted-foreground">

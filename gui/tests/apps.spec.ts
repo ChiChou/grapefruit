@@ -11,6 +11,7 @@ test("Apps switches label position and persists icon size at 2K", async ({ page 
   await expect(toolbar).toBeVisible();
   expect((await toolbar.boundingBox())!.x).toBeGreaterThanOrEqual(240);
   await expect(page.getByLabel("Device details")).toHaveCSS("font-size", "12px");
+  await expect(page.locator('a[data-nav-index="3"]')).toHaveAttribute("href", "/workspace/fruity/fixture/app/test.app.3");
   const row = page.getByRole("link", { name: "Long app name with several words test.app.0" });
   await expect(row).toBeVisible();
   const icon = await row.locator("img").boundingBox();

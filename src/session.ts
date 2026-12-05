@@ -45,7 +45,11 @@ export async function resolveAppPid(
     if (!app.pid) throw new Error(`Application ${bundleId} is no longer running`);
     return app.pid;
   }
-  if (action !== "launch" && app.pid > 0) return app.pid;
+  if (action !== "launch" && app.pid > 0) {
+    if (platform !== "fruity") return app.pid;
+    const frontmost = await device.getFrontmostApplication();
+    if (frontmost?.pid === app.pid) return app.pid;
+  }
   if (action === "launch" && app.pid > 0) await device.kill(app.pid);
 
   const devParams = await device.querySystemParameters();

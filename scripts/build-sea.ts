@@ -54,9 +54,6 @@ async function main() {
   await mkdir(seaDir, { recursive: true });
   await mkdir(releaseDir, { recursive: true });
 
-  await access(path.join(root, "radare2.wasm")).catch(() => {
-    throw new Error("radare2.wasm is missing; run npm run build:r2-wasm first");
-  });
   run([process.execPath, path.join(root, "gui", "scripts", "check-assets.ts"), path.join(root, "gui", "dist")], root);
   run(npm("exec", "--", "tsdown", "--config", "tsdown.sea.config.ts"), root);
 
@@ -65,8 +62,7 @@ async function main() {
   const appFiles = (
     await Promise.all(roots.map((dir) => files(path.join(root, dir))))
   )
-    .flat()
-    .concat(path.join(root, "radare2.wasm"));
+    .flat();
 
   const relative = appFiles.map((file) =>
     path.relative(root, file).split(path.sep).join("/"),

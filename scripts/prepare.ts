@@ -46,8 +46,7 @@ run([process.execPath, "scripts/build-kuna.ts"]);
 run([process.execPath, "scripts/build-ddc.ts"]);
 run([process.execPath, "scripts/build-image-codecs.ts"]);
 
-// Remaining DEX analysis runtime
-run([process.execPath, "scripts/build-r2-wasm.ts"]);
+run([process.execPath, "scripts/setup-wasi.ts"]);
 run([process.execPath, "scripts/build-lief.ts"]);
 run([process.execPath, "scripts/build-hermes.ts"]);
 run([process.execPath, "scripts/build-flutter.ts"]);

@@ -17,9 +17,6 @@ async function catalog(page: Page, name: "Types" | "References" | "Components") 
   await page.getByRole("button", { name: `Browse ${name.toLowerCase()}`, exact: true }).click();
 }
 
-test.beforeEach(async ({ context }) => {
-  await context.route("**/radare2.wasm", (route) => route.fulfill({ contentType: "application/wasm", path: fileURLToPath(new URL("../../radare2.wasm", import.meta.url)) }));
-});
 
 test("keeps the application frame mounted across target selection and file analysis", async ({ page }) => {
   await page.goto("/");
@@ -63,6 +60,8 @@ test("keeps the application frame mounted across target selection and file analy
 });
 
 test("opens DEX in the same workspace and decompiles the selected method", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => { if (/radare2|\/r2\//.test(request.url())) requests.push(request.url()); });
   await page.goto("/files");
   await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
   await expect(page).toHaveURL(/\/files\/.+/);
@@ -74,6 +73,27 @@ test("opens DEX in the same workspace and decompiles the selected method", async
   await expect(page.locator("pre[data-language=java]")).toContainText("class Greeter");
   await expect(page.locator("pre .hljs-string").first()).toBeVisible();
   await expect(page.locator("pre:visible")).toContainText('return "hi " + this.name;');
+  await openView(page, "Graph");
+  await expect(page.locator("svg").filter({ hasText: "return" }).first()).toBeVisible();
+  const result = await page.evaluate(async () => {
+    const { open } = await import("/src/lib/analysis/dex.ts");
+    const { file: load } = await import("/src/lib/analysis/store.ts");
+    const file = await load(location.pathname.split("/").at(-1)!);
+    const analysis = await open(file!, new AbortController().signal);
+    const method = analysis.lists.functions!.find((item) => item.name.endsWith(".greet"))!;
+    const refs = await analysis.uses!(method);
+    const literal = refs.find((ref) => ref.section === "strings")!;
+    return { count: analysis.lists.types!.length, address: method.address,
+      callers: (await analysis.references!(literal.item, "strings")).map((item) => item.id),
+      method: method.id, imports: analysis.lists.imports!.length,
+      code: await analysis.disassemble(method, { bytes: true }) };
+  });
+  expect(result.count).toBe(2);
+  expect(result.address).toBe(0x1f8);
+  expect(result.callers).toContain(result.method);
+  expect(result.imports).toBeGreaterThan(0);
+  expect(result.code).toContain("const-string");
+  expect(requests).toEqual([]);
 });
 
 test("shows a usable error without losing navigation for malformed files", async ({ page }) => {
@@ -98,7 +118,7 @@ test("opens Hermes through the same code and references operations", async ({ pa
   await expect(page.getByLabel("Cross references").getByText("Xrefs", { exact: true })).toBeVisible();
 });
 
-test("fetches into the session, opens a saved copy separately, and refetches a new snapshot", async ({ page, context }) => {
+test("fetches into the session and opens an independent snapshot without a refetch action", async ({ page, context }) => {
   await context.route("**/api/download/fixture/42?*", (route) => route.fulfill({ contentType: "application/octet-stream", body: binary }));
   await page.goto("/files");
   await page.evaluate(async () => { const { mount } = await import("/tests/fixture.tsx"); mount("source"); });
@@ -115,16 +135,9 @@ test("fetches into the session, opens a saved copy separately, and refetches a n
   await popup.reload();
   await expect(popup.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await more(popup);
-  await popup.getByRole("menuitem", { name: "Fetch again" }).click();
-  await expect(popup.getByText("Could not fetch return42.elf (410)")).toBeVisible();
+  await expect(popup.getByRole("menuitem", { name: /Fetch again/i })).toHaveCount(0);
   await expect(popup).toHaveURL(original);
-  await context.unroute("**/api/download/fixture/42?*");
-  await context.route("**/api/download/fixture/42?*", (route) => route.fulfill({ contentType: "application/octet-stream", body: binary }));
-  await more(popup);
-  await popup.getByRole("menuitem", { name: "Fetch again" }).click();
-  await expect(popup).not.toHaveURL(original);
   await expect(popup.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
   await popup.close();
 });
 
@@ -241,13 +254,13 @@ test("native files retain renaming, opcode bytes, minimap rail and floating grap
   await expect(page.getByRole("textbox", { name: "Go to symbol / address" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("textbox", { name: "Go to symbol / address" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Document actions", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Rename function", exact: true }).click();
+  await page.getByRole("button", { name: "Rename function entry", exact: true }).click();
   await page.getByRole("dialog").getByRole("textbox").fill("answer");
   await page.getByRole("dialog").getByRole("button", { name: "Rename", exact: true }).click();
   await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Document actions", exact: true }).click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Opcode bytes", exact: true })).toHaveAttribute("aria-checked", "true");
+  const opcode = page.getByRole("button", { name: "Opcode bytes", exact: true });
+  if (await opcode.getAttribute("aria-pressed") !== "true") await opcode.click();
+  await expect(opcode).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-instruction-bytes]").first()).toBeVisible();
   await page.keyboard.press("Escape");
@@ -289,4 +302,76 @@ test("raw files open in Hex and parser failures can switch to Hex persistently",
   await expect(page.getByRole("tab", { name: "Hex", exact: true })).toBeVisible();
   await expect(page.getByRole("gridcell", { name: "Hex byte 00000002: 06", exact: true })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("DEX reload reuses its catalog and temp deletion reclaims analysis", async ({ page }) => {
+  await page.addInitScript(() => {
+    const Original = Worker;
+    (window as any).dexOps = [];
+    window.Worker = class extends Original {
+      postMessage(message: any, options?: any) {
+        if (message?.target === "dex") (window as any).dexOps.push(message.operation ?? "decompile");
+        super.postMessage(message, options);
+      }
+    };
+  });
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
+  await expect(page.getByLabel("Dalvik disassembly").first()).toContainText("return");
+  expect(await page.evaluate(() => (window as any).dexOps)).toContain("catalog");
+  await page.reload();
+  await expect(page.getByLabel("Dalvik disassembly").first()).toContainText("return");
+  expect(await page.evaluate(() => (window as any).dexOps)).not.toContain("catalog");
+  const cleanup = await page.evaluate(async () => {
+    const store = await import("/src/lib/analysis/store.ts");
+    const original = await store.file(location.pathname.split("/").at(-1)!);
+    const temp = await store.copy(original!.id);
+    await store.cache(temp, "test", { decoded: true });
+    const before = await store.cached(temp.id, "test");
+    await store.discard(temp.id);
+    await store.cache(temp, "late-result", { decoded: true });
+    return { before, after: await store.cached(temp.id, "test"), late: await store.cached(temp.id, "late-result"), file: await store.file(temp.id) };
+  });
+  expect(cleanup.before).toEqual({ decoded: true });
+  expect(cleanup.after).toBeUndefined();
+  expect(cleanup.late).toBeUndefined();
+  expect(cleanup.file).toBeUndefined();
+});
+
+test("Dalvik renders conditional branch wires and follows their targets", async ({ page }) => {
+  const { readFile } = await import("node:fs/promises");
+  const bytes = Buffer.from(await readFile("scripts/fixtures/hello.dex"));
+  bytes.writeUInt32LE(4, 0x1f8 - 4);
+  [0x0038, 3, 0x000e, 0x000e].forEach((value, i) => bytes.writeUInt16LE(value, 0x1f8 + i * 2));
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles({ name: "branches.dex", mimeType: "application/octet-stream", buffer: bytes });
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toBeVisible();
+  await page.keyboard.press("g");
+  await page.getByRole("textbox", { name: "Go to symbol / address" }).fill("0x1f8");
+  await page.getByRole("textbox", { name: "Go to symbol / address" }).press("Enter");
+  const wire = page.getByLabel("Dalvik branch connectors").locator('[data-branch-target="0x1fe"]');
+  await expect(wire).toHaveAttribute("stroke-dasharray", "4 3");
+  await wire.focus();
+  await wire.press("Enter");
+  await expect(page.getByLabel("Dalvik disassembly").locator('button[data-address="0x1fe"]')).toHaveClass(/bg-accent/);
+});
+
+test("DEX class tree opens method leaves without class tabs", async ({ page }) => {
+  await page.goto("/files");
+  await page.locator('input[type="file"]').setInputFiles("scripts/fixtures/hello.dex");
+  await expect(page.getByLabel("Dalvik disassembly").first()).toContainText("return");
+  const navigation = page.getByRole("toolbar", { name: "Navigation category" });
+  const classes = navigation.getByRole("button", { name: "Class tree", exact: true });
+  await page.mouse.move(600, 400);
+  await classes.hover();
+  await expect(page.locator('[data-slot="tooltip-content"]')).toHaveText("Class tree");
+  await expect(navigation.getByRole("button", { name: "Memory map" })).toHaveCount(0);
+  await classes.click();
+  await page.getByRole("textbox", { name: "Search...", exact: true }).fill("Greeter");
+  const tree = page.getByRole("tree", { name: "DEX packages" });
+  await expect(tree.getByRole("treeitem", { name: "Greeter", exact: true })).toBeVisible();
+  await expect(tree.getByLabel("Field", { exact: true })).toBeVisible();
+  await tree.getByRole("treeitem", { name: /Greeter.greet/ }).click();
+  await expect(page.getByRole("tab", { name: "Disassembly", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "Greeter", exact: true })).toHaveCount(0);
 });

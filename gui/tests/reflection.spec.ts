@@ -51,3 +51,18 @@ test(
     await expect(page.getByRole("tab", { name: "Methods 2", exact: true })).toBeVisible();
   },
 );
+
+ test("ObjC class selection reuses a preview and allows a separate tab", async ({ page }) => {
+  await tool(page, "Objective-C Classes");
+  const panel = page.getByRole("complementary", { name: "Objective-C Classes", exact: true });
+  await panel.getByRole("button", { name: "FixtureClass0000", exact: true }).click();
+  await expect(tab(page, "FixtureClass0000")).toBeVisible();
+  await panel.getByRole("button", { name: "FixtureClass0001", exact: true }).click();
+  await expect(tab(page, "FixtureClass0001")).toBeVisible();
+  await expect(tab(page, "FixtureClass0000")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Open FixtureClass0001 in new tab", exact: true }).click();
+  await expect(tab(page, "FixtureClass0001")).toHaveCount(2);
+  await panel.getByRole("button", { name: "FixtureClass0000", exact: true }).focus();
+  await expect(tab(page, "FixtureClass0000")).toBeVisible();
+  await expect(tab(page, "FixtureClass0001")).toHaveCount(1);
+});
