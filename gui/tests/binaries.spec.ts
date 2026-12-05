@@ -4,7 +4,7 @@ import { hermes } from "../scripts/fixtures/hermes";
 
 const native = Buffer.from(elf(183, Uint8Array.of(0x40, 0x05, 0x80, 0x52, 0xc0, 0x03, 0x5f, 0xd6), true));
 
-test("Binaries has independent tool launchers and a persistent recent-file layout", async ({ page }, info) => {
+test("Binaries has independent tool launchers and a persistent recent-file list", async ({ page }, info) => {
   await page.goto("/files");
   const chrome = page.getByRole("navigation", { name: "Workspace navigation" });
   await expect(chrome.getByRole("link", { name: "Session", exact: true })).toBeVisible();
@@ -21,19 +21,20 @@ test("Binaries has independent tool launchers and a persistent recent-file layou
   await page.locator('input[type="file"]').setInputFiles({ name: "Calculator", mimeType: "application/octet-stream", buffer: native });
   await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
   await chrome.getByRole("link", { name: "Binaries", exact: true }).click();
-  await page.getByRole("button", { name: "Grid view", exact: true }).click();
-  await expect(page.locator("article")).toHaveCount(2);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Grid view", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("searchbox", { name: "Search recent binaries…" }).fill("Calculator");
-  await expect(page.locator("article")).toHaveCount(1);
-  await page.getByRole("searchbox", { name: "Search recent binaries…" }).clear();
-  await page.screenshot({ path: info.outputPath("binary-library-grid.png") });
-  await page.getByRole("button", { name: "Table view", exact: true }).click();
+  await expect(page.getByRole("table")).toContainText("captured-bytecode.bin");
   await expect(page.getByRole("table")).toContainText("Calculator");
+  await expect(page.getByRole("searchbox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Grid view", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.screenshot({ path: info.outputPath("binary-library-table.png") });
   await page.getByRole("button", { name: "Delete captured-bytecode.bin", exact: true }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("captured-bytecode.bin");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("table")).toContainText("captured-bytecode.bin");
+  await page.getByRole("button", { name: "Delete captured-bytecode.bin", exact: true }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByRole("link", { name: "captured-bytecode.bin", exact: true })).toHaveCount(0);
   await page.getByRole("table").getByRole("link", { name: "Calculator", exact: true }).click();
   await expect(page.getByRole("region", { name: "Linear disassembly", exact: true })).toContainText("ret");
