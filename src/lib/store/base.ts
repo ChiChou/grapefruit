@@ -48,23 +48,8 @@ export class BaseLogStore<TTable extends LogTable> {
   ): TTable["$inferSelect"][] {
     const { limit = defaultLimit, offset = 0, since, filters } = options;
 
-    const conditions: SQL[] = [
-      eq(this.table.deviceId, this.deviceId),
-      eq(this.table.identifier, this.identifier),
-    ];
-
-    if (since) {
-      conditions.push(gt(this.table.timestamp, since));
-    }
-
-    if (filters) {
-      for (const filter of this.extraFilters) {
-        const value = filters[filter.queryParam];
-        if (value !== undefined) {
-          conditions.push(eq(filter.column, value));
-        }
-      }
-    }
+    const conditions = this.conditions(filters);
+    if (since) conditions.push(gt(this.table.timestamp, since));
 
     return db
       .select()
@@ -76,7 +61,7 @@ export class BaseLogStore<TTable extends LogTable> {
       .all() as TTable["$inferSelect"][];
   }
 
-  count(filters?: Record<string, string | number | boolean>): number {
+  private conditions(filters?: Record<string, string | number | boolean | undefined>) {
     const conditions: SQL[] = [
       eq(this.table.deviceId, this.deviceId),
       eq(this.table.identifier, this.identifier),
@@ -91,10 +76,14 @@ export class BaseLogStore<TTable extends LogTable> {
       }
     }
 
+    return conditions;
+  }
+
+  count(filters?: Record<string, string | number | boolean>): number {
     const result = db
       .select({ count: countFn() })
       .from(this.table)
-      .where(and(...conditions))
+      .where(and(...this.conditions(filters)))
       .get();
 
     return result?.count ?? 0;
@@ -102,12 +91,7 @@ export class BaseLogStore<TTable extends LogTable> {
 
   rm(): void {
     db.delete(this.table)
-      .where(
-        and(
-          eq(this.table.deviceId, this.deviceId),
-          eq(this.table.identifier, this.identifier),
-        ),
-      )
+      .where(and(...this.conditions()))
       .run();
   }
 }

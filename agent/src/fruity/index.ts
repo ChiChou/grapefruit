@@ -3,8 +3,7 @@ import ObjC from "frida-objc-bridge";
 import { init as setupExceptionHandler } from "@/common/exception.js";
 import { init as enableLifeCycleHook } from "./observers/lifecycle.js";
 import { interfaces, invoke } from "./registry.js";
-import * as pins from "./pins.js";
-import type { PinRule } from "@/common/pins.js";
+import { restore, snapshot } from "./pins.js";
 
 import "@/common/encode-arraybuffer.js";
 
@@ -14,12 +13,7 @@ setImmediate(enableLifeCycleHook);
 if (ObjC.available && ObjC.classes.UIApplication) {
   // disable autolock
   ObjC.schedule(ObjC.mainQueue, () => {
-    try {
-      ObjC.classes.UIApplication.sharedApplication()?.setIdleTimerDisabled_(
-        ptr(1),
-      );
-    } finally {
-    }
+    ObjC.classes.UIApplication.sharedApplication()?.setIdleTimerDisabled_(ptr(1));
   });
 }
 
@@ -38,10 +32,6 @@ rpc.exports = {
     }
   },
   interfaces,
-  restore(rules: PinRule[]) {
-    pins.restore(rules);
-  },
-  snapshot() {
-    return pins.snapshot();
-  },
+  restore,
+  snapshot,
 };

@@ -13,15 +13,9 @@ export function createRegistry<
   }
 
   function interfaces() {
-    function* gen() {
-      for (const [ns, iface] of Object.entries(route)) {
-        for (const method of Object.keys(iface)) {
-          yield `${ns}.${method}`;
-        }
-      }
-    }
-
-    return Array.from(gen());
+    return Object.entries(route).flatMap(([ns, iface]) =>
+      Object.keys(iface).map((method) => `${ns}.${method}`),
+    );
   }
 
   return { invoke, interfaces };

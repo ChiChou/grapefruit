@@ -317,27 +317,6 @@ function createProxy<T extends object>(executor: Executor): T {
   });
 }
 
-function createThrowingProxy<T extends object>(
-  expectedPlatform: Platform,
-  actualPlatform: Platform,
-): T {
-  const message = `Cannot use ${expectedPlatform} API when connected to ${actualPlatform} platform`;
-  return new Proxy({} as T, {
-    get() {
-      return new Proxy(
-        {},
-        {
-          get() {
-            return () => {
-              throw new Error(message);
-            };
-          },
-        },
-      );
-    },
-  });
-}
-
 export interface PlatformAPIs {
   fruity: AsyncFruityRPC;
   droid: AsyncDroidRPC;
@@ -354,15 +333,11 @@ export function createAPI(
 ): PlatformAPIs {
   const executor = createExecutor(socket);
 
-  if (platform === "fruity") {
-    return {
-      fruity: createProxy<AsyncFruityRPC>(executor),
-      droid: createThrowingProxy<AsyncDroidRPC>("droid", "fruity"),
-    };
-  } else {
-    return {
-      fruity: createThrowingProxy<AsyncFruityRPC>("fruity", "droid"),
-      droid: createProxy<AsyncDroidRPC>(executor),
-    };
+  function endpoint<T extends object>(expected: Platform): T {
+    return createProxy<T>(expected === platform ? executor : () => {
+      throw new Error(`Cannot use ${expected} API when connected to ${platform} platform`);
+    });
   }
+
+  return { fruity: endpoint("fruity"), droid: endpoint("droid") };
 }
