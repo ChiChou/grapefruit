@@ -1,6 +1,6 @@
 import { accessSync, constants } from "node:fs";
 import { delimiter, extname, join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 
 export function npm(...args: string[]) {
   const cli = process.env.npm_execpath;
@@ -47,4 +47,10 @@ export function need(name: string) {
   const file = tool(name);
   if (file) return file;
   throw new Error(`Unable to find ${name} on PATH`);
+}
+
+export function rustc() {
+  return execFileSync(need("rustup"), ["which", "--toolchain", "stable", "rustc"], {
+    encoding: "utf8",
+  }).trim();
 }

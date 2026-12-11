@@ -1,22 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { npm } from "./lib.ts";
+import { npm, run } from "./lib.ts";
 
 const root = join(import.meta.dirname, "..");
-
-function run(cmd: string[], cwd = root) {
-  const [command, ...args] = cmd;
-  const result = spawnSync(command, args, {
-    cwd,
-    stdio: "inherit",
-    shell: false,
-  });
-
-  if (result.error) throw result.error;
-  if (result.status) {
-    throw new Error(`${cmd.join(" ")} exited with code ${result.status}`);
-  }
-}
 
 function prebuild(pkg: string) {
   run(
@@ -31,24 +16,27 @@ function prebuild(pkg: string) {
 }
 
 // ensure submodules are initialized
-run(["git", "submodule", "update", "--init", "--recursive"]);
+run(["git", "submodule", "update", "--init", "--recursive"], root);
 
 // all workspace dependencies
-run(npm("install"));
+run(npm("install"), root);
 prebuild("frida");
 prebuild("frida16");
 run(npm("install"), join(root, "agent"));
 run(npm("install", "--ignore-scripts"), join(root, "gui"));
 
-run([process.execPath, "scripts/signatures.ts"]);
-run([process.execPath, "scripts/build-disasm.ts"]);
-run([process.execPath, "scripts/build-kuna.ts"]);
-run([process.execPath, "scripts/build-ddc.ts"]);
-run([process.execPath, "scripts/build-image-codecs.ts"]);
-
-run([process.execPath, "scripts/setup-wasi.ts"]);
-run([process.execPath, "scripts/build-lief.ts"]);
-run([process.execPath, "scripts/build-hermes.ts"]);
-run([process.execPath, "scripts/build-flutter.ts"]);
+for (const script of [
+  "signatures.ts",
+  "build-disasm.ts",
+  "build-kuna.ts",
+  "build-ddc.ts",
+  "build-image-codecs.ts",
+  "setup-wasi.ts",
+  "build-lief.ts",
+  "build-hermes.ts",
+  "build-flutter.ts",
+]) {
+  run([process.execPath, `scripts/${script}`], root);
+}
 
 run(npm("run", "build"), join(root, "gui"));

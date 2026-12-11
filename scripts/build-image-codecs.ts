@@ -1,16 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { need } from "./lib.ts";
+import { need, rustc } from "./lib.ts";
 
 const root = join(import.meta.dirname, "..");
 const source = join(root, "externals", "image-codecs");
 const output = join(root, "gui", "public", "image-codecs");
-const rustc = execFileSync(
-  need("rustup"),
-  ["which", "--toolchain", "stable", "rustc"],
-  { encoding: "utf8" },
-).trim();
 
 execFileSync(
   need("rustup"),
@@ -27,7 +22,7 @@ execFileSync(
   {
     cwd: source,
     stdio: "inherit",
-    env: { ...process.env, RUSTC: rustc },
+    env: { ...process.env, RUSTC: rustc() },
   },
 );
 

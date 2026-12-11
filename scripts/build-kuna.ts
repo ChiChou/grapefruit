@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { copyFile, cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { need } from "./lib.ts";
+import { need, rustc } from "./lib.ts";
 
 const root = join(import.meta.dirname, "..");
 const source = join(root, ".kuna", "source");
@@ -12,7 +12,7 @@ const engine = join(source, "decompiler");
 const processors = ["x86", "ARM", "AARCH64"];
 
 function run(args: string[], cwd = engine) {
-  execFileSync(args[0], args.slice(1), { cwd, stdio: "inherit", env: { ...process.env, CARGO_BUILD_JOBS: "2", RUSTC: execFileSync(need("rustup"), ["which", "--toolchain", "stable", "rustc"], { encoding: "utf8" }).trim() } });
+  execFileSync(args[0], args.slice(1), { cwd, stdio: "inherit", env: { ...process.env, CARGO_BUILD_JOBS: "2", RUSTC: rustc() } });
 }
 
 await mkdir(join(root, ".kuna"), { recursive: true });

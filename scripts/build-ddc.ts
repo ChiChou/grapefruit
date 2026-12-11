@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { copyFile, cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { need } from "./lib.ts";
+import { need, rustc } from "./lib.ts";
 
 const root = join(import.meta.dirname, "..");
 const source = join(root, ".ddc", "source");
@@ -11,7 +11,7 @@ const output = join(root, "gui", "public", "ddc");
 function run(args: string[], cwd = source) {
   execFileSync(args[0], args.slice(1), { cwd, stdio: "inherit", env: {
     ...process.env, CARGO_BUILD_JOBS: "2", CARGO_PROFILE_RELEASE_DEBUG: "0", CARGO_PROFILE_RELEASE_LTO: "false",
-    RUSTC: execFileSync(need("rustup"), ["which", "--toolchain", "stable", "rustc"], { encoding: "utf8" }).trim(),
+    RUSTC: rustc(),
   } });
 }
 await mkdir(join(root, ".ddc"), { recursive: true });

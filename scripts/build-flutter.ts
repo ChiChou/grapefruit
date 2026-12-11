@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cp, copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { need } from "./lib.ts";
+import { need, rustc } from "./lib.ts";
 
 const root = join(import.meta.dirname, "..");
 const cache = join(root, ".flutter");
@@ -26,7 +26,7 @@ const crate = join(root, "externals/flutter");
 const sdk = process.env.WASI_SDK || join(root, "wasi", `wasi-sdk-29.0-${process.arch === "arm64" ? "arm64" : "x86_64"}-${process.platform === "darwin" ? "macos" : "linux"}`);
 execFileSync(need("cargo"), ["build", "--locked", "--release", "--target", "wasm32-wasip1"], {
   cwd: crate, stdio: "inherit",
-  env: { ...process.env, WASI_SDK_PATH: sdk, RUSTC: execFileSync(need("rustup"), ["which", "--toolchain", "stable", "rustc"], { encoding: "utf8" }).trim(), RUSTFLAGS: "-C link-arg=-zstack-size=16777216" },
+  env: { ...process.env, WASI_SDK_PATH: sdk, RUSTC: rustc(), RUSTFLAGS: "-C link-arg=-zstack-size=16777216" },
 });
 const output = join(root, "gui/public/flutter");
 await mkdir(output, { recursive: true });
