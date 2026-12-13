@@ -47,7 +47,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "./src"),
-      "@agent": path.resolve(import.meta.dirname, "..", "agent", "types"),
+      "@agent": path.resolve(import.meta.dirname, "..", "agent", "src", "contracts"),
     },
   },
 });

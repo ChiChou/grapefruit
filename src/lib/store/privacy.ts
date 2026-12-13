@@ -1,18 +1,11 @@
+import type { PrivacyInput } from "../../rpc/events.ts";
 import { privacy } from "../schema.ts";
 import { db } from "./db.ts";
 import { BaseLogStore } from "./base.ts";
 
 export type PrivacyRecord = typeof privacy.$inferSelect;
 
-export interface PrivacyInput {
-  category: string;
-  severity: string;
-  symbol: string;
-  dir: string;
-  line?: string;
-  extra?: Record<string, unknown>;
-  backtrace?: string[];
-}
+export type { PrivacyInput } from "../../rpc/events.ts";
 
 export class PrivacyStore extends BaseLogStore<typeof privacy> {
   constructor(deviceId: string, identifier: string) {

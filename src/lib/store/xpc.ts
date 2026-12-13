@@ -1,17 +1,11 @@
+import type { XPCSocketEvent } from "../../rpc/events.ts";
 import { xpcLogs } from "../schema.ts";
 import { db } from "./db.ts";
 import { BaseLogStore } from "./base.ts";
 
 export type XPCRecord = typeof xpcLogs.$inferSelect;
 
-export interface XPCEvent {
-  event: "received" | "sent";
-  dir: "<" | ">";
-  name?: string;
-  peer?: number;
-  message?: { type?: string } & Record<string, unknown>;
-  backtrace?: string[];
-}
+export type XPCEvent = XPCSocketEvent;
 
 export class XPCStore extends BaseLogStore<typeof xpcLogs> {
   constructor(deviceId: string, identifier: string) {

@@ -5,7 +5,7 @@ import { styleText } from "node:util";
 import { asset } from "./lib/assets.ts";
 import type { Writer } from "./lib/log.ts";
 import type { NSURLEvent } from "./lib/store/nsurl.ts";
-import type { XPCEvent } from "./lib/store/xpc.ts";
+import type { XPCSocketEvent, HttpEvent as HttpMessage } from "./rpc/events.ts";
 import type { BaseMessage } from "@agent/common/hooks/context";
 import type { JNIEvent } from "@agent/droid/hooks/jni";
 import type { PrivacyInput } from "./lib/store/privacy.ts";
@@ -133,7 +133,7 @@ export function setup(
       }
 
       case "http": {
-        const event = payload as HttpEvent;
+        const event = payload as HttpEvent & HttpMessage;
 
         if (
           (event.type === "responseBody" ||
@@ -206,7 +206,7 @@ export function setup(
       case "xpc": {
         const { subject: _, ...event } = payload as {
           subject: string;
-        } & XPCEvent;
+        } & XPCSocketEvent;
         socket.emit("xpc", event);
         stores.xpc.append(event);
         break;

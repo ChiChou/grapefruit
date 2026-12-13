@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 import { useRepl } from "@/context/useRepl";
 import { useEffect, useState, useRef } from "react";
 import { t } from "i18next";
@@ -22,7 +23,7 @@ import { CodeScratchPadTab } from "../tabs/CodeScratchPadTab";
 export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: { storageKey: string; collapsed: boolean; onExpand: () => void; onToggle: () => void }) {
   const { focusRequest } = useRepl();
   const lastFocus = useRef(focusRequest);
-  const { fruity, droid, platform, status, socket, device, identifier } =
+  const { fruity, droid, platform, status, socket, backend, device, identifier } =
     useSession();
   const [activeTab, setActiveTab] = useState<string>(() => {
     try {
@@ -78,11 +79,12 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
   }, [agentLogHistory]);
 
   useEffect(() => {
+    if (status !== Status.Ready) return;
     const syslogApi = platform === Platform.Droid ? droid : fruity;
-    syslogApi?.syslog.start();
+    syslogApi?.syslog.start().catch(console.error);
 
     return () => {
-      syslogApi?.syslog.stop();
+      if (socket?.connected) syslogApi?.syslog.stop().catch(console.error);
     };
   }, [fruity, droid, platform, status, socket]);
 
@@ -165,7 +167,7 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
         <LogPanel
           ref={syslogRef}
           downloadUrl={`/api/logs/${device}/${identifier}/syslog?download=1`}
-          onClear={() => socket?.emit("clearLog", "syslog", () => {})}
+          onClear={() => backend?.logs.clear("syslog").catch((err) => toast.error(err.message))}
         />
       </TabsContent>
       <TabsContent
@@ -185,7 +187,7 @@ export function BottomPanelView({ storageKey, collapsed, onExpand, onToggle }: {
         <LogPanel
           ref={logRef}
           downloadUrl={`/api/logs/${device}/${identifier}/agent?download=1`}
-          onClear={() => socket?.emit("clearLog", "agent", () => {})}
+          onClear={() => backend?.logs.clear("agent").catch((err) => toast.error(err.message))}
         />
       </TabsContent>
       <TabsContent

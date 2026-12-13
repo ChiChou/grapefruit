@@ -1,0 +1,34 @@
+export type { RemoteRPC } from "../common/registry.js";
+
+export type RPCRoute = {
+  hierarchy: typeof import("./modules/hierarchy.js");
+  ui: typeof import("./modules/ui.js");
+  activities: typeof import("./modules/activities.js");
+  apk: typeof import("./modules/apk.js");
+  app: typeof import("./modules/app.js");
+  checksec: typeof import("./modules/checksec/index.js");
+  classes: typeof import("./modules/classes.js");
+  device: typeof import("./modules/device.js");
+  fs: typeof import("./modules/fs.js");
+  flutter: typeof import("./modules/flutter.js");
+  hook: typeof import("./hooks/index.js");
+  keystore: typeof import("./modules/keystore.js");
+  lsof: typeof import("./modules/lsof.js");
+  manifest: typeof import("./modules/manifest.js");
+  provider: typeof import("./modules/provider.js");
+  resources: typeof import("./modules/resources.js");
+  rn: typeof import("./modules/rn.js");
+  receivers: typeof import("./modules/receivers.js");
+  services: typeof import("./modules/services.js");
+  webview: typeof import("./modules/webview.js");
+  pins: typeof import("./pins.js");
+  il2cpp: typeof import("../common/il2cpp.js");
+  info: typeof import("../common/info.js");
+  memory: typeof import("../common/memory.js");
+  native: typeof import("../common/hooks/native.js");
+  sqlite: typeof import("../common/sqlite.js");
+  symbol: typeof import("../common/symbol.js");
+  script: typeof import("../common/script.js");
+  syslog: typeof import("../common/syslog.js");
+  crypto: typeof import("../common/hooks/crypto-data.js");
+};

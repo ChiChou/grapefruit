@@ -11,9 +11,7 @@
     /* Path aliases */
     "paths": {
       "@/*": ["./src/*"],
-      "@agent/*": ["../agent/types/*"],
-      "@/common/*": ["../agent/types/common/*"],
-      "@/fruity/*": ["../agent/types/fruity/*"],
+      "@agent/*": ["../agent/src/contracts/*"],
     },
 
     /* Bundler mode */
@@ -32,8 +30,5 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "references": [
-    { "path": "../agent/tsconfig.types.json" }
-  ],
   "include": ["src"]
 }

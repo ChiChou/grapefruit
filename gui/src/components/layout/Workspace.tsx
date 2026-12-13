@@ -36,7 +36,7 @@ function WorkspaceContent() {
   const { focusRequest, runRequest } = useRepl();
   const lastFocus = useRef(focusRequest);
   const lastRun = useRef(runRequest?.id);
-  const { bundle, device, mode, pid, platform, fruity, droid } = useSession();
+  const { bundle, device, mode, pid, platform, fruity, droid, ui } = useSession();
   const { target, "*": route = "" } = useParams();
   const base = `/workspace/${platform}/${device}/${mode}/${encodeURIComponent(target!)}`;
   const { search } = useLocation();
@@ -55,6 +55,11 @@ function WorkspaceContent() {
   const [bottomPanelVisible, setBottomPanelVisible] = useState(() => localStorage.getItem(`${storageKey}:output`) === "true");
   const [palette, setPalette] = useState(false);
   const [dock, setDock] = useState<DockviewApi | null>(null);
+  useEffect(() => {
+    if (!ui) return;
+    ui.workspace.activePanel = () => dock?.activePanel?.id ?? null;
+    return () => { ui.workspace.activePanel = () => null; };
+  }, [ui, dock]);
   const [maximized, setMaximized] = useState(false);
   const [filePath, setFilePath] = useState<string | undefined>(() => localStorage.getItem(`${storageKey}:folder`) ?? undefined);
   const [canSplit, setCanSplit] = useState(false);

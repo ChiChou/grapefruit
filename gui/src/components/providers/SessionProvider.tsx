@@ -14,6 +14,8 @@ import {
 
 import {
   createAPI,
+  version,
+  type UI,
   type SessionClientEvents,
   type SessionServerEvents,
 } from "@/lib/rpc";
@@ -64,10 +66,10 @@ function SessionProvider({ children }: { children: ReactNode }) {
     return undefined;
   }, [mode, bundle, targetPid, processName]);
 
-  const { socket, fruity, droid } = useMemo(() => {
+  const { socket, fruity, droid, backend, ui, stop } = useMemo(() => {
     if (!device || !platform || !mode) {
       console.warn("Device, platform, or mode missing from URL.");
-      return { socket: null, fruity: null, droid: null };
+      return { socket: null, fruity: null, droid: null, backend: null, ui: null, stop: null };
     }
 
     // Build query params based on mode
@@ -82,7 +84,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
 
     const socket: Socket<SessionClientEvents, SessionServerEvents> = io(
       "/session",
-      { query, autoConnect: false, forceNew: true },
+      { query, auth: { protocol: version }, autoConnect: false, forceNew: true },
     );
 
     socket
@@ -131,9 +133,8 @@ function SessionProvider({ children }: { children: ReactNode }) {
         }
       });
 
-    const { fruity, droid } = createAPI(socket, platform);
-
-    return { socket, fruity, droid };
+    const ui: UI = { workspace: { activePanel: () => null } };
+    return { socket, ui, ...createAPI(socket, platform, ui) };
   }, [device, platform, mode, bundle, targetPid, processName, action]);
 
   useEffect(() => {
@@ -141,9 +142,10 @@ function SessionProvider({ children }: { children: ReactNode }) {
     setLifecycle(undefined);
     socket?.connect();
     return () => {
+      stop?.();
       socket?.disconnect();
     };
-  }, [socket]);
+  }, [socket, stop]);
 
   const contextValue = useMemo(
     () => ({
@@ -153,6 +155,8 @@ function SessionProvider({ children }: { children: ReactNode }) {
       bundle,
       pid,
       identifier,
+      backend,
+      ui,
       fruity,
       droid,
       status,
@@ -160,7 +164,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       socket,
       fridaMajor,
     }),
-    [platform, mode, device, bundle, pid, identifier, fruity, droid, status, lifecycle, socket, fridaMajor],
+    [platform, mode, device, bundle, pid, identifier, backend, ui, fruity, droid, status, lifecycle, socket, fridaMajor],
   );
 
   // Validate required params

@@ -1,3 +1,5 @@
+import { bind } from "./rpc/session.ts";
+import { version } from "./rpc/contract.ts";
 import { resolve } from "./lib/app.ts";
 import type { Device } from "frida";
 
@@ -63,29 +65,22 @@ function setupSocketHandlers(
 
   socket
     .on("rpc", (ns, method, args, ack) => {
+      if (typeof ack !== "function") return;
       if (
         typeof ns !== "string" ||
         typeof method !== "string" ||
         !Array.isArray(args)
       ) {
-        console.warn(`invalid RPC call ${ns}.${method}, dropping`, args);
+        ack("Invalid RPC request", null);
         return;
       }
 
-      console.info(`RPC method: ${ns}.${method}`, ...args);
-      script.exports
-        .invoke(ns, method, args)
+      Promise.resolve()
+        .then(() => script.exports.invoke(ns, method, args))
         .then(
           (result) => ack(null, result),
-          (err: Error) => {
-            console.error(`RPC method ${method} failed:`, err);
-            ack(rpcErrorMessage(ns, method, err), null);
-          },
-        )
-        .catch((err: Error) => {
-          console.error(`RPC method ${method} failed:`, err);
-          ack(rpcErrorMessage(ns, method, err), null);
-        });
+          (err) => ack(rpcErrorMessage(ns, method, err), null),
+        );
     })
     .on("eval", (source, name, ack) => {
       console.info(`evaluating script: ${name}`);
@@ -95,12 +90,6 @@ function setupSocketHandlers(
         .catch((err: Error) =>
           ack(rpcErrorMessage("script", "evaluate", err), null),
         );
-    })
-    .on("clearLog", (type, ack) => {
-      logger
-        .empty(type)
-        .then(() => ack(null, true))
-        .catch((err) => ack(rpcErrorMessage("log", "clearLog", err), null));
     })
     .on("disconnect", () => {
       console.info("socket disconnected");
@@ -196,5 +185,7 @@ export async function connect(socket: SessionSocket, params: SessionParams) {
 
   await script.load();
 
-  socket.emit("ready", session.pid);
+  if (!socket.connected) return;
+  bind(socket, logHandles);
+  socket.emit("ready", session.pid, version);
 }

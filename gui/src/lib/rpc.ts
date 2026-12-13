@@ -7,246 +7,18 @@ import type {
 
 import type { RPCRoute as DroidRPCRoute } from "@agent/droid/registry";
 
-import type { BaseMessage as BaseHookMessage } from "@agent/common/hooks/context";
-import type { JNIEvent } from "@agent/droid/hooks/jni";
+import type {
+  ServerToClientEvents as SessionClientEvents,
+  ClientToServerEvents as SessionServerEvents,
+} from "../../../src/rpc/events.ts";
+export type { SessionClientEvents, SessionServerEvents };
+export * from "../../../src/rpc/events.ts";
+import {
+  backend, listener, remote, ui, version,
+  type Remote, type Handlers,
+} from "../../../src/rpc/contract.ts";
 
-interface NSURLEventBase {
-  requestId: string;
-  timestamp: number;
-}
-
-interface RequestWillBeSentEvent extends NSURLEventBase {
-  event: "requestWillBeSent";
-  request: {
-    method: string;
-    url: string;
-    headers: Record<string, string>;
-    body?: string;
-  };
-  redirectResponse?: {
-    url?: string;
-    mimeType?: string;
-    expectedContentLength: number;
-    statusCode?: number;
-    headers?: Record<string, string>;
-  };
-}
-
-interface ResponseReceivedEvent extends NSURLEventBase {
-  event: "responseReceived";
-  response: {
-    url?: string;
-    mimeType?: string;
-    expectedContentLength: number;
-    statusCode?: number;
-    headers?: Record<string, string>;
-  };
-}
-
-interface DataReceivedEvent extends NSURLEventBase {
-  event: "dataReceived";
-  dataLength: string;
-}
-
-interface LoadingFinishedEvent extends NSURLEventBase {
-  event: "loadingFinished";
-  hasBody?: boolean;
-}
-
-interface LoadingFailedEvent extends NSURLEventBase {
-  event: "loadingFailed";
-  error: string;
-}
-
-interface MechanismEvent extends NSURLEventBase {
-  event: "mechanism";
-  mechanism: string;
-}
-
-interface WebSocketMessageEvent extends NSURLEventBase {
-  event: "webSocketSend" | "webSocketReceive";
-  messageType: "data" | "string";
-  dataLength?: number;
-  message?: string;
-  error?: string;
-}
-
-export type NSURLEvent =
-  | RequestWillBeSentEvent
-  | ResponseReceivedEvent
-  | DataReceivedEvent
-  | LoadingFinishedEvent
-  | LoadingFailedEvent
-  | MechanismEvent
-  | WebSocketMessageEvent;
-
-import type { XPCNode, XPCNodeType } from "@agent/fruity/hooks/xpc";
-export type { XPCNode, XPCNodeType };
-
-export interface NSXPCMessage {
-  type: "nsxpc";
-  sel: string;
-  args: string[];
-  description: string;
-}
-
-export function isNSXPCMessage(
-  msg: XPCNode | NSXPCMessage,
-): msg is NSXPCMessage {
-  return (msg as NSXPCMessage).type === "nsxpc";
-}
-
-export interface XPCSocketEvent {
-  event: "received" | "sent";
-  dir: "<" | ">";
-  name?: string;
-  peer?: number;
-  message: XPCNode | NSXPCMessage;
-  backtrace?: string[];
-}
-
-interface HttpEventBase {
-  requestId: string;
-  timestamp: number;
-}
-
-interface HttpCallStartEvent extends HttpEventBase {
-  type: "callStart";
-  request: {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-    body?: string;
-    bodyLength?: number;
-  };
-  backtrace?: string[];
-}
-
-interface HttpResponseHeadersEvent extends HttpEventBase {
-  type: "responseHeaders";
-  response: {
-    url?: string;
-    statusCode: number;
-    statusMessage?: string;
-    headers: Record<string, string>;
-    contentType?: string;
-    contentLength?: number;
-  };
-}
-
-interface HttpResponseBodyEvent extends HttpEventBase {
-  type: "responseBody";
-  body?: string;
-  bodyLength?: number;
-  hasBody?: boolean;
-}
-
-interface HttpResponseBodyChunkEvent extends HttpEventBase {
-  type: "responseBodyChunk";
-  bytesRead?: number;
-  charsRead?: number;
-  encoding?: string;
-}
-
-interface HttpResponseBodyEndEvent extends HttpEventBase {
-  type: "responseBodyEnd";
-  hasBody?: boolean;
-}
-
-interface HttpCallEndEvent extends HttpEventBase {
-  type: "callEnd";
-  hasBody?: boolean;
-}
-
-interface HttpCallFailedEvent extends HttpEventBase {
-  type: "callFailed";
-  error?: string;
-}
-
-interface HttpWsOpenEvent extends HttpEventBase {
-  type: "wsOpen";
-  url?: string;
-  protocol?: string | null;
-}
-
-interface HttpWsMessageEvent extends HttpEventBase {
-  type: "wsMessage";
-  direction: "send" | "receive";
-  messageType: "text" | "binary";
-  message?: string;
-  dataLength?: number;
-}
-
-interface HttpWsCloseEvent extends HttpEventBase {
-  type: "wsClose";
-  code?: number;
-  reason?: string;
-  direction?: "send" | "receive";
-}
-
-interface HttpWsFailureEvent extends HttpEventBase {
-  type: "wsFailure";
-  error?: string;
-}
-
-export type HttpEvent =
-  | HttpCallStartEvent
-  | HttpResponseHeadersEvent
-  | HttpResponseBodyEvent
-  | HttpResponseBodyChunkEvent
-  | HttpResponseBodyEndEvent
-  | HttpCallEndEvent
-  | HttpCallFailedEvent
-  | HttpWsOpenEvent
-  | HttpWsMessageEvent
-  | HttpWsCloseEvent
-  | HttpWsFailureEvent;
-
-export interface MemoryScanEvent {
-  event: "match" | "progress" | "done";
-  address?: string;
-  size?: number;
-  current?: number;
-  total?: number;
-  count?: number;
-}
-
-export interface SessionClientEvents {
-  ready: (pid: number) => void;
-  lifecycle: (event: "inactive" | "active" | "foreground" | "background") => void;
-  denied: () => void;
-  log: (level: string, text: string) => void;
-  syslog: (text: string) => void;
-  invalid: () => void;
-  hook: (message: BaseHookMessage) => void;
-  flutter: (event: Record<string, unknown>) => void;
-  crypto: (message: BaseHookMessage) => void;
-  nsurl: (event: NSURLEvent) => void;
-  droidHttp: (event: HttpEvent) => void;
-  xpc: (event: XPCSocketEvent) => void;
-  jni: (event: JNIEvent) => void;
-  hermes: (event: { url: string; hash: string; size: number }) => void;
-  memoryScan: (event: MemoryScanEvent, data?: ArrayBuffer) => void;
-  fatal: (detail: unknown) => void;
-}
-
-export interface SessionServerEvents {
-  rpc: (
-    mod: string,
-    method: string,
-    args: unknown[],
-    ack: (err: string | null, result: unknown) => void,
-  ) => void;
-  eval: (
-    source: string,
-    name: string,
-    ack: (err: string | null, result: unknown) => void,
-  ) => void;
-  clearLog: (
-    type: "syslog" | "agent",
-    ack: (err: string | null, result: unknown) => void,
-  ) => void;
-}
+export { version };
 
 export type AsyncFruityRPC = RemoteRPC<FruityRPCRoute>;
 export type AsyncDroidRPC = RemoteRPC<DroidRPCRoute>;
@@ -262,42 +34,81 @@ export type CommonRPC = Pick<
 
 type Platform = "fruity" | "droid";
 
-function createExecutor(
-  socket: Socket<SessionClientEvents, SessionServerEvents>,
-) {
+type Session = Socket<SessionClientEvents, SessionServerEvents>;
+type Operation<T> = (modern: boolean, timeout: number) => Promise<T>;
+
+function queue(socket: Session, timeout: number) {
   let ready = false;
-  const pending: Array<{ run: () => void; reject: (err: Error) => void }> = [];
+  let modern = false;
+  let stopped = false;
+  const waiting = new Set<() => void>();
+  const pending = new Set<(error: Error) => void>();
 
-  socket.on("ready", () => {
-    ready = true;
-    pending.forEach((operation) => operation.run());
-    pending.length = 0;
-  });
-
-  socket.on("disconnect", () => {
+  function stop() {
     ready = false;
-    const err = new Error("socket disconnected");
-    pending.forEach((operation) => operation.reject(err));
-    pending.length = 0;
+    stopped = true;
+    const error = new Error("Session disconnected");
+    for (const reject of pending) reject(error);
+    pending.clear();
+    waiting.clear();
+  }
+
+  socket.on("connect", () => { stopped = false; });
+  socket.on("ready", (_, protocol) => {
+    if (stopped) return;
+    modern = protocol === version;
+    ready = true;
+    for (const run of waiting) run();
+    waiting.clear();
   });
+  socket.on("denied", stop);
+  socket.on("invalid", stop);
+  socket.on("fatal", stop);
+  socket.on("disconnect", stop);
 
-  return function executor(
-    namespace: string,
-    method: string,
-    args: unknown[],
-  ): Promise<unknown> {
-    return new Promise((resolve, reject) => {
-      const run = () => {
-        socket.emit("rpc", namespace, method, args, (err, result) => {
-          if (err) reject(new Error(err));
-          else resolve(result);
-        });
-      };
-
+  function submit<T>(operation: Operation<T>): Promise<T> {
+    if (stopped) return Promise.reject(new Error("Session disconnected"));
+    if (!ready && waiting.size >= 256) return Promise.reject(new Error("Session queue full"));
+    const deadline = Date.now() + timeout;
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => fail(new Error("RPC timed out")), timeout);
+      function cleanup() {
+        clearTimeout(timer);
+        pending.delete(fail);
+        waiting.delete(run);
+      }
+      function fail(error: Error) {
+        cleanup();
+        reject(error);
+      }
+      function run() {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return fail(new Error("RPC timed out"));
+        if (!socket.connected) return fail(new Error("Session disconnected"));
+        operation(modern, remaining).then((value) => {
+          cleanup();
+          resolve(value);
+        }, fail);
+      }
+      pending.add(fail);
       if (ready) run();
-      else pending.push({ run, reject });
+      else waiting.add(run);
     });
-  };
+  }
+
+  return { submit, stop };
+}
+
+type LegacyAck = (error: Error | null, message: string | null, result: unknown) => void;
+
+function legacy(send: (ack: LegacyAck) => void) {
+  return new Promise<unknown>((resolve, reject) => {
+    send((error, message, result) => {
+      if (error) reject(error);
+      else if (message) reject(new Error(message));
+      else resolve(result);
+    });
+  });
 }
 
 type Executor = (namespace: string, method: string, args: unknown[]) => Promise<unknown>;
@@ -305,10 +116,12 @@ type Executor = (namespace: string, method: string, args: unknown[]) => Promise<
 function createProxy<T extends object>(executor: Executor): T {
   return new Proxy({} as T, {
     get(_target, namespace: string) {
+      if (typeof namespace !== "string" || namespace === "then") return;
       return new Proxy(
         {},
         {
           get(_nsTarget, method: string) {
+            if (typeof method !== "string" || method === "then") return;
             return (...args: unknown[]) => executor(namespace, method, args);
           },
         },
@@ -317,7 +130,12 @@ function createProxy<T extends object>(executor: Executor): T {
   });
 }
 
+export type Backend = Remote<typeof backend>;
+export type UI = Handlers<typeof ui>;
+
 export interface PlatformAPIs {
+  backend: Backend;
+  stop: () => void;
   fruity: AsyncFruityRPC;
   droid: AsyncDroidRPC;
 }
@@ -328,10 +146,29 @@ export interface PlatformAPIs {
  * Only the matching platform's API actually works - the other throws on access.
  */
 export function createAPI(
-  socket: Socket<SessionClientEvents, SessionServerEvents>,
+  socket: Session,
   platform: Platform,
+  handlers: UI,
+  timeout = 60_000,
 ): PlatformAPIs {
-  const executor = createExecutor(socket);
+  const { submit, stop } = queue(socket, timeout);
+  socket.on("call", listener(ui, handlers));
+
+  const server = remote(backend, (input) => submit(async (modern, ms) => {
+    if (modern) return socket.timeout(ms).emitWithAck("call", input);
+    const [kind] = input.args;
+    if (input.namespace !== "logs" || input.method !== "clear" ||
+        (kind !== "agent" && kind !== "syslog")) {
+      throw new Error("Unsupported server method");
+    }
+    const value = await legacy((ack) => socket.timeout(ms).emit("clearLog", kind, ack));
+    return { ok: true, value };
+  }));
+
+  const executor: Executor = (namespace, method, args) =>
+    submit((_, ms) => legacy((ack) =>
+      socket.timeout(ms).emit("rpc", namespace, method, args, ack),
+    ));
 
   function endpoint<T extends object>(expected: Platform): T {
     return createProxy<T>(expected === platform ? executor : () => {
@@ -339,5 +176,5 @@ export function createAPI(
     });
   }
 
-  return { fruity: endpoint("fruity"), droid: endpoint("droid") };
+  return { backend: server, stop, fruity: endpoint("fruity"), droid: endpoint("droid") };
 }

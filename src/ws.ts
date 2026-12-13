@@ -2,10 +2,10 @@ import { type ServerType } from "@hono/node-server";
 import { Server } from "socket.io";
 
 import { manager, parse, connect } from "./session.ts";
-import type { ClientToServerEvents, ServerToClientEvents } from "./types.ts";
+import type { SessionData, ClientToServerEvents, ServerToClientEvents } from "./types.ts";
 
 export default function attach(server: ServerType) {
-  const io = new Server<ClientToServerEvents, ServerToClientEvents>(server);
+  const io = new Server<ClientToServerEvents, ServerToClientEvents & { change: () => void }, {}, SessionData>(server);
 
   function onDeviceChange() {
     console.debug("Device manager changed, notifying clients");

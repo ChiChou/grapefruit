@@ -24,11 +24,4 @@ export function createRegistry<
 // Type helper for RPC route
 export type RPCRoute<T> = T;
 
-// Type helper for remote RPC
-export type RemoteRPC<T extends Record<string, Record<string, unknown>>> = {
-  [K in keyof T]: {
-    [M in keyof T[K]]: T[K][M] extends (...args: infer A) => infer R
-      ? (...args: A) => Promise<Awaited<R>>
-      : never;
-  };
-};
+export type { RemoteRPC } from "../contracts/common/registry.js";

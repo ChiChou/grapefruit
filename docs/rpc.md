@@ -1,5 +1,7 @@
 # RPC Design
 
+See [bidirectional session RPC](session-rpc.md) for typed backend and GUI methods.
+
 ## Overview
 
 igf uses a 3-layer communication architecture:
@@ -108,7 +110,8 @@ Types flow end-to-end: `RemoteRPC<T>` converts synchronous module methods to asy
 
 | Event | Payload | Description |
 |-------|---------|-------------|
-| `ready` | `(pid: number)` | Session initialized, agent loaded |
+| `call` | `(request, ack)` | Invoke a GUI method |
+| `ready` | `(pid: number, protocol?: string)` | Session initialized, agent loaded |
 | `denied` | `()` | Session attach denied by access rules |
 | `log` | `(level: string, text: string)` | Agent log output |
 | `syslog` | `(text: string)` | System log entry |
@@ -132,6 +135,7 @@ Types flow end-to-end: `RemoteRPC<T>` converts synchronous module methods to asy
 
 | Event | Payload | Description |
 |-------|---------|-------------|
+| `call` | `(request, ack)` | Invoke a server method |
 | `rpc` | `(namespace, method, args, ack)` | Invoke agent RPC method |
 | `eval` | `(source, name, ack)` | Evaluate JavaScript in agent |
 | `clearLog` | `(type: "syslog" \| "agent", ack)` | Clear log file |
@@ -232,7 +236,7 @@ See [Offline templates](./signatures.md) for query parameters and database updat
    socket.emit("rpc", "pins", "add", [{ category: "objc", symbol: "..." }], callback)
    ```
 
-3. **Server** (`ws.ts`) receives the `rpc` event and calls:
+3. **Server** (`session.ts`) receives the `rpc` event and calls:
    ```javascript
    script.exports.invoke("pins", "add", [{ category: "objc", symbol: "..." }])
    ```
@@ -260,12 +264,7 @@ See [Offline templates](./signatures.md) for query parameters and database updat
 
 ## Type Sharing Across Layers
 
-Types flow from agent to frontend:
-
-1. Agent modules define method signatures in TypeScript
-2. `tsgo` generates type definitions to `agent/types/`
-3. Vite aliases `@agent` to `../agent/types` so the GUI can import them
-4. `RemoteRPC<T>` type helper wraps all methods as async (reflecting the RPC boundary)
-5. `createProxy()` returns a typed proxy matching the agent interface
-
-This ensures that calling `rpc.fs.ls("/")` in the frontend is fully type-checked against the agent's actual `fs.ls` implementation.
+The GUI reads [source contracts](../agent/src/contracts/) through the
+`@agent` alias. `RemoteRPC<T>` maps callable exports to async methods.
+The agent checks its routers against those signatures during type checking.
+The GUI can type-check `fruity.fs.ls("/")` before the agent has been built.

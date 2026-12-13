@@ -1,5 +1,7 @@
 import React from "react";
 import {
+  type Backend,
+  type UI,
   type AsyncFruityRPC,
   type AsyncDroidRPC,
   type SessionClientEvents,
@@ -51,6 +53,8 @@ interface SessionContextType {
   identifier: string | undefined;
   /** Typed iOS RPC API. Throws if connected to Android. */
   fruity: AsyncFruityRPC | null;
+  backend: Backend | null;
+  ui: UI | null;
   /** Typed Android RPC API. Throws if connected to iOS. */
   droid: AsyncDroidRPC | null;
   status: StatusType;
@@ -68,6 +72,8 @@ const defaultContext: SessionContextType = {
   pid: undefined,
   identifier: undefined,
   fruity: null,
+  backend: null,
+  ui: null,
   droid: null,
   status: Status.Disconnected,
   socket: null,
