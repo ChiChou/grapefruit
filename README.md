@@ -35,6 +35,22 @@ npx igf --help
 **Prebuilt binaries** for macOS, Linux, and Windows are available on [GitHub Releases](https://github.com/chichou/grapefruit/releases).
 Both source development and prebuilt executables use Node.js; see the [development guide](docs/dev.md) for the npm workflow.
 
+## Agent skills
+
+The npm package and standalone binary carry the skill folders for their release.
+From the project where the agent runs, choose the skills to install.
+
+```sh
+igf setup --list
+igf setup igf --agent codex
+igf setup igf --agent claude --global
+```
+
+`igf` covers live sessions, offline records, and logs. The separate skill `mastg` covers mobile audit reporting. Bare `igf setup` installs the
+full set for Claude Code. Codex uses `.agents/skills` and Claude Code uses
+`.claude/skills`. Add `--global` to install under your home directory.
+After upgrading IGF, rerun the same command to refresh the bundled files.
+
 ## Usage
 
 ```

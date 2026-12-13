@@ -13,7 +13,6 @@ import deviceRoutes from "./routes/devices.ts";
 import transferRoutes from "./routes/transfer.ts";
 import dataRoutes from "./routes/data.ts";
 import signatureRoutes from "./routes/signatures.ts";
-import mcpRoutes from "./routes/mcp.ts";
 
 const app = new Hono();
 
@@ -53,7 +52,6 @@ api.route("/", deviceRoutes);
 api.route("/", transferRoutes);
 api.route("/", dataRoutes);
 api.route("/", signatureRoutes);
-api.route("/", mcpRoutes);
 
 app.route("/api", api);
 app.all("/api/*", (c) => c.notFound());

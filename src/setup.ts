@@ -1,83 +1,48 @@
-import * as fs from "node:fs";
-import * as path from "node:path";
+import { existsSync } from "node:fs";
+import { cp, mkdir, readdir } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 
-function skillsDir(): string {
-  let dir = import.meta.dirname ?? process.cwd();
-  for (let i = 0; i < 5; i++) {
-    const candidate = path.join(dir, "skills");
-    if (fs.existsSync(candidate)) return candidate;
-    dir = path.dirname(dir);
-  }
-  return "";
-}
-
-function skills(dir: string): Map<string, string> {
-  const result = new Map<string, string>();
-  if (!dir || !fs.existsSync(dir)) return result;
-
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const file = path.join(dir, entry.name, "SKILL.md");
-    if (fs.existsSync(file)) result.set(entry.name, fs.readFileSync(file, "utf8"));
-  }
-
-  return result;
-}
-
-function write(target: string, name: string, content: string): string {
-  const dir = path.join(target, name);
-  fs.mkdirSync(dir, { recursive: true });
-  const dest = path.join(dir, "SKILL.md");
-  fs.writeFileSync(dest, content, "utf8");
-  return dest;
-}
-
 export async function run(argv: string[]) {
-  const args = parseArgs({
+  const { values, positionals } = parseArgs({
     args: argv,
     options: {
+      agent: { type: "string", default: "claude" },
       global: { type: "boolean" },
+      list: { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
     allowPositionals: true,
-    strict: false,
   });
-
-  if (args.values.help) {
-    console.log(`
-igf setup - Install Claude Code skills
-
-Usage:
-  igf setup [options]
-
-Installs /igf and /mastg skills for Claude Code into the current
-project's .claude/skills/ directory.
-
-Options:
-  --global    Install to ~/.claude/skills/ (available in all projects)
-  -h, --help  Show this help
-`);
-    process.exit(0);
+  if (values.help) {
+    console.log("igf setup [SKILL ...] [--agent claude|codex] [--global] [--list]\nInstalls bundled skills in the current project. Use --global for your home directory.");
+    return;
   }
-
-  const found = skills(skillsDir());
-  if (found.size === 0) {
-    console.error("Error: No skills found. The igf installation may be incomplete.");
-    process.exit(1);
+  if (values.agent !== "claude" && values.agent !== "codex") {
+    throw new Error("--agent must be claude or codex");
   }
-
-  const home = process.env.HOME || process.env.USERPROFILE || "";
-  const target = args.values.global
-    ? path.join(home, ".claude", "skills")
-    : path.join(process.cwd(), ".claude", "skills");
-  const label = args.values.global ? "~/.claude/skills" : ".claude/skills";
-
-  for (const [name, content] of found) {
-    const dest = write(target, name, content);
-    console.log(`  /${name} -> ${dest}`);
+  const source = join(process.env.IGF_ASSETS_DIR ?? join(import.meta.dirname, ".."), "skills");
+  const names: string[] = [];
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    if (entry.isDirectory() && existsSync(join(source, entry.name, "SKILL.md"))) {
+      names.push(entry.name);
+    }
   }
-
-  console.log(`\n${found.size} skill(s) installed to ${label}`);
-  console.log("Use /igf and /mastg in Claude Code.");
+  names.sort();
+  if (!names.length) throw new Error("No bundled skills found");
+  if (values.list) {
+    console.log(names.join("\n"));
+    return;
+  }
+  const selected = positionals.length ? [...new Set(positionals)] : names;
+  for (const name of selected) {
+    if (!names.includes(name)) throw new Error(`Unknown skill: ${name}. Available: ${names.join(", ")}`);
+  }
+  const target = join(values.global ? homedir() : process.cwd(), values.agent === "codex" ? ".agents" : ".claude", "skills");
+  await mkdir(target, { recursive: true });
+  for (const name of selected) {
+    await cp(join(source, name), join(target, name), { recursive: true });
+    console.log(join(target, name));
+  }
 }

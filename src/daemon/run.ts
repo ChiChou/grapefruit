@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 
-import env from "../lib/env.ts";
 import type { Manifest } from "./protocol.ts";
 
 const VERSION = 1;
@@ -39,7 +38,7 @@ export function paths(label = "default") {
   };
 }
 
-export async function writeManifest(label = "default"): Promise<Manifest> {
+export async function writeManifest(label: string, project: string): Promise<Manifest> {
   const p = paths(label);
   await fs.mkdir(p.dir, { recursive: true, mode: 0o700 });
   if (process.platform !== "win32") {
@@ -51,7 +50,7 @@ export async function writeManifest(label = "default"): Promise<Manifest> {
     pid: process.pid,
     endpoint: p.endpoint,
     label: p.label,
-    project: env.workdir,
+    project,
     startedAt: Date.now(),
   };
 

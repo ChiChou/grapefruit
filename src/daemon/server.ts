@@ -90,7 +90,7 @@ export async function start(label = "default"): Promise<net.Server> {
     });
   });
 
-  await writeManifest(label);
+  await writeManifest(label, env.workdir);
   console.info(`igfd listening at ${p.endpoint}`);
   return server;
 }

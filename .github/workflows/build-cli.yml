@@ -123,7 +123,12 @@ jobs:
 
       - name: Smoke test
         shell: bash
-        run: ./build/Release/igf-${{ matrix.name }}${{ runner.os == 'Windows' && '.exe' || '' }} --help
+        run: |
+          cli="$PWD/build/Release/igf-${{ matrix.name }}${{ runner.os == 'Windows' && '.exe' || '' }}"
+          "$cli" --help
+          cd "$(mktemp -d)"
+          "$cli" setup igf --agent codex
+          test -s .agents/skills/igf/SKILL.md
 
       - name: Upload executable
         uses: actions/upload-artifact@v6

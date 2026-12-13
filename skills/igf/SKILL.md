@@ -1,15 +1,19 @@
 ---
 name: igf
 description: >-
-  Manage mobile capture sessions and query saved evidence with the IGF CLI.
+  Manage live IGF mobile capture sessions and inspect or export saved evidence.
   Use for reusable HTTP, crypto, JNI, and privacy captures on iOS or Android.
 ---
 
-# IGF capture workflow
+# IGF captures and evidence
 
 Use IGF for managed captures and persisted evidence. Use Frida directly for
 custom scripts, device discovery, filesystem/keychain inspection, memory,
-classes, modules, and symbols. No generic IGF RPC or MCP interface is available.
+classes, modules, and symbols. Use `igf mcp` for live session management and
+privacy or crypto capture control from an MCP client. Read saved results with
+the evidence CLI or a read-only SQLite connection to `<project>/data/data.db`.
+For plain text output, use `tail -f` on `agent.log` or `syslog.log` under
+`<project>/data/logs/<device>/<identifier>/`.
 
 Choose one project directory (`--project PATH` or `PROJECT_DIR`) for the task.
 Commands return JSON; failures return JSON on stderr with a nonzero exit code.
@@ -38,7 +42,7 @@ alive. Stop the captures and close sessions you opened when finished. On iOS,
 calls for that replacement. `-L NAME` isolates daemon instances. If an old
 daemon protocol is reported, stop it with `igf daemon stop` before retrying.
 
-## Evidence
+## Saved evidence
 
 ```sh
 igf evidence list

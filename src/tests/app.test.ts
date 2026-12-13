@@ -11,6 +11,9 @@ describe("API tests", () => {
       const response = await production.request(path, { method: "POST", body: "test" });
       assert.strictEqual(response.status, 404);
     }
+    for (const [method, action] of [["GET", "status"], ["PUT", "config"], ["POST", "start"], ["POST", "stop"]]) {
+      assert.equal((await production.request(`/api/mcp/${action}`, { method })).status, 404);
+    }
     assert.strictEqual((await production.request("/api/assessment")).status, 404);
     assert.strictEqual((await production.request("/api/r2/sessions")).status, 404);
   });

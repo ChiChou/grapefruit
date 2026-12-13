@@ -4,7 +4,7 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { paths, readManifest, stale } from "./run.ts";
-import { stringify, type Request, type Response } from "./protocol.ts";
+import { stringify, type Request, type Response, type SessionInfo } from "./protocol.ts";
 
 type WithoutId<T> = T extends { id: number } ? Omit<T, "id"> : never;
 type Params = WithoutId<Request>;
@@ -80,10 +80,12 @@ function compatible(info: { project: string; protocol?: number }, project: strin
 
 function spawnDaemon(label: string, extra: string[]) {
   const args = entryArgs(["daemon", "run", "--label", label, ...extra]);
+  const env: NodeJS.ProcessEnv = { ...process.env, IGF_DAEMON: "1" };
+  delete env.IGF_MCP_TOKEN;
   const child = spawn(process.execPath, args, {
     detached: true,
     stdio: "ignore",
-    env: { ...process.env, IGF_DAEMON: "1" },
+    env,
   });
   child.unref();
 }
@@ -101,9 +103,8 @@ export async function endpoint(opts: ClientOpts = {}): Promise<string> {
   extra.push("--project", project);
   if (opts.frida) extra.push("--frida", opts.frida);
 
-  const known = await readManifest(label);
-  const running = known && await ping(known.endpoint);
-  if (running) { compatible(running, project); return known!.endpoint; }
+  const socket = await running(opts);
+  if (socket) return socket;
 
   await stale(label);
   spawnDaemon(label, extra);
@@ -123,14 +124,24 @@ export async function call<T>(msg: Params, opts: ClientOpts = {}): Promise<T> {
   return send<T>(await endpoint(opts), msg);
 }
 
+async function running(opts: ClientOpts) {
+  const known = await readManifest(opts.label);
+  if (!known) return;
+  const info = await ping(known.endpoint);
+  if (!info) return;
+  compatible(info, path.resolve(opts.project ?? process.env.PROJECT_DIR ?? ".igf"));
+  return known.endpoint;
+}
+
+export async function list(opts: ClientOpts) {
+  const socket = await running(opts);
+  return socket ? send<SessionInfo[]>(socket, { method: "session.list", params: {} }) : [];
+}
+
 export async function callKnown<T>(msg: Params, opts: ClientOpts = {}): Promise<T> {
-  const label = opts.label ?? "default";
-  const known = await readManifest(label);
-  if (!known) throw new Error(`daemon ${label} is not running`);
-  if (msg.method !== "shutdown") {
-    const info = await ping(known.endpoint);
-    if (!info) throw new Error(`daemon ${label} is not running`);
-    compatible(info, path.resolve(opts.project ?? process.env.PROJECT_DIR ?? ".igf"));
-  }
-  return send<T>(known.endpoint, msg);
+  const socket = msg.method === "shutdown"
+    ? (await readManifest(opts.label))?.endpoint
+    : await running(opts);
+  if (!socket) throw new Error(`daemon ${opts.label ?? "default"} is not running`);
+  return send<T>(socket, msg);
 }

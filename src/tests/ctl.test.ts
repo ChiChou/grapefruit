@@ -66,6 +66,10 @@ it("starts a daemon for sessions, enforces its project, and reads evidence indep
   try {
     const { stdout } = await exec(process.execPath, ["src/bin.ts", "session", "list", ...args]);
     assert.deepEqual(JSON.parse(stdout), []);
+    const { readManifest } = await import("../daemon/run.ts");
+    assert.equal(await readManifest(label), null);
+    await assert.rejects(exec(process.execPath, ["src/bin.ts", "session", "open", "--platform", "android", "--device", "missing-test-device", "--pid", "1", ...args]));
+    assert.ok(await readManifest(label));
     await assert.rejects(exec(process.execPath, ["src/bin.ts", "session", "list", "--project", join(project, "other"), "-L", label]), /Daemon uses project/);
     const evidence = await exec(process.execPath, ["src/bin.ts", "evidence", "list", "--project", project]);
     assert.deepEqual(JSON.parse(evidence.stdout).datasets, []);

@@ -100,7 +100,7 @@ with active captures or an in-flight command requires `--replace` to be replaced
 Commands reject a running daemon bound to another project instead of silently
 writing evidence elsewhere. After upgrading from the generic RPC CLI, run
 `igf daemon stop` once to stop the old daemon; new commands check the protocol
-version. Session open/list starts the selected daemon automatically. Other
+version. Session open starts the selected daemon automatically. Session list returns an empty array when it is offline. Other
 session and capture operations require it to be running.
 
 The daemon's rendezvous remains under `$TMPDIR/igf-<uid>/<label>` on Unix or
@@ -134,9 +134,16 @@ stderr.
 }
 ```
 
-Available tools manage runtime sessions, start or stop the privacy and cryptography
-capture presets, and query bounded structured results. No arbitrary file reads, URL
-fetches, shell execution, custom scripts, or unrestricted device RPC are exposed.
+MCP manages live sessions and starts or stops privacy and cryptography captures.
+The daemon owns the sessions across client disconnects and persists captured records.
+Use `igf evidence list` and `igf evidence query` for one-shot JSON output, or open
+`<project>/data/data.db` with a read-only SQLite client. Agent and system logs
+are plain text under `<project>/data/logs/<device>/<identifier>/`.
 
-The browser's MCP control beside Hooks exposes the same tools over an authenticated
-loopback HTTP endpoint. Grapefruit stores only the access-token hash.
+For an HTTP client, set `IGF_MCP_TOKEN` to a random bearer token (24–512
+characters) in the launching environment, then run `igf mcp --http` as a
+separate foreground process. Connect to `http://127.0.0.1:31339/mcp` with
+that bearer token. Select the port with `--port` or `IGF_MCP_PORT`. Both
+transports accept `--project` (or `PROJECT_DIR`) and `-L LABEL`.
+Stop the listener with Ctrl-C. The WebUI has no MCP management endpoints.
+Existing WebUI-created `data/mcp.json` files are ignored.

@@ -47,17 +47,10 @@ npm test                   # run tests
 
 ## Skills
 
-Install skills for Claude Code:
-
-```sh
-igf setup           # install to .claude/skills/ in current project
-igf setup --global  # install to ~/.claude/skills/ for all projects
-```
-
-Available skills:
-
-- `/igf` — CLI interface for the IGF server. Exposes all REST API and agent RPC.
-- `/audit` — Autonomous mobile security audit aligned with OWASP MASTG v2.
+Run `igf setup --list` to see bundled skills. Use `igf setup` for Claude Code
+or `igf setup --agent codex` for Codex. Both accept skill names and `--global`.
+The `igf` skill covers live captures and offline evidence,
+and `mastg` covers mobile audit reporting.
 
 ## Code Style
 

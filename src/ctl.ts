@@ -48,10 +48,10 @@ Usage:
   igf capture list --session ID
   igf capture start NAME --session ID
   igf capture stop NAME --session ID
-  igf mcp [--project PATH]
+  igf mcp [--project PATH] [-L LABEL] [--http [--port PORT]]
   igf evidence --help
   igf daemon stop
-  igf setup [--global]
+  igf setup [SKILL ...] [--agent claude|codex] [--global] [--list]
   igf serve [--host HOST] [--port PORT] [--no-open]
 
 Options:
@@ -80,7 +80,7 @@ export async function run(argv: string[], command?: string) {
   const { values, positionals } = parseArgs({ args: argv, options: opts, allowPositionals: true, strict: true });
   const [cmd, sub = "list", ...args] = positionals;
   if (values.help || !cmd) return help();
-  const { call, callKnown } = await import("./daemon/client.ts");
+  const { call, callKnown, list } = await import("./daemon/client.ts");
   const client = { label: values.label, project: values.project, frida: values.frida };
   let result: unknown;
   if (cmd === "session") {
@@ -88,7 +88,7 @@ export async function run(argv: string[], command?: string) {
     switch (sub) {
       case "ls":
       case "list":
-        result = await call({ method: "session.list", params: {} }, client);
+        result = await list(client);
         break;
       case "open":
         result = await call({ method: "session.open", params: { target: target(values), replace: values.replace } }, client);
