@@ -1,4 +1,6 @@
 import { validate, type Patch } from "@/common/patch.js";
+import type { Range, Region } from "../contracts/common/memory.js";
+export type { Range, Region };
 
 function safeBound(p: NativePointer): NativePointer {
   const range = Process.findRangeByAddress(p);
@@ -36,18 +38,6 @@ export function patch(address: string, size: number, patches: Patch[]) {
     written += item.after.length;
   }
   return written;
-}
-
-export interface Range {
-  base: string;
-  size: number;
-  protection: string;
-}
-
-export interface Region extends Range {
-  file?: { path: string; offset: number; size: number };
-  module?: string;
-  modulePath?: string;
 }
 
 export function regions() {

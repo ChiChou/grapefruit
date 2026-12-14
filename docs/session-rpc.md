@@ -68,8 +68,10 @@ contain public signatures and payload types. Type-only imports keep the
 Frida runtime out of the browser. Editing a signature immediately updates
 the GUI language server. Neither declaration emit nor a device is needed.
 
-For an agent API change, edit the public contract and implementation together.
-Add new modules to the appropriate platform contract registry. The
+Define payloads once in the contracts and import them by type into the agent.
+For a new method, edit the contract signature and the implementation.
+Put shared namespaces in [Common](../agent/src/contracts/common/registry.ts).
+The platform registries extend it with their own namespaces and methods. The
 [agent check](../agent/src/contract-check.ts) compares both platform routers
 with the public methods in both directions during `npm run type` in
 `agent/`. Declaration and Monaco generation remain available for packaging.

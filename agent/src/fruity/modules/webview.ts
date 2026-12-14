@@ -8,6 +8,8 @@ import type {
 
 import { performOnMainThread } from "@/fruity/lib/dispatch.js";
 import { getTracker } from "@/fruity/lib/weak.js";
+import type { WebViewInfo, UIWebViewInfo } from "../../contracts/fruity/modules/webview.js";
+export type { WebViewInfo, UIWebViewInfo };
 
 const WebViewKinds = ["UI", "WK"] as const;
 
@@ -64,13 +66,6 @@ interface UIWebView extends NSObject {
 
 type WebView = UIWebView | WKWebView;
 
-export interface WebViewInfo {
-  handle: string;
-  kind: Kind;
-  title?: string;
-  url?: string;
-}
-
 export interface WKWebViewInfo extends WebViewInfo {
   js: boolean; // javaScriptEnabled
   contentJs?: boolean; // allowsContentJavaScript
@@ -80,8 +75,6 @@ export interface WKWebViewInfo extends WebViewInfo {
   jsAutoOpenWindow: boolean; // javaScriptCanOpenWindowsAutomatically
   inspectable?: boolean; // iOS 16.4+ isInspectable
 }
-
-export type UIWebViewInfo = WebViewInfo;
 
 function supportsInspector() {
   return typeof ObjC.classes.WKWebView?.["- isInspectable"] === "function";

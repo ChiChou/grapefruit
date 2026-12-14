@@ -5,38 +5,8 @@ import { RefTracker } from "@/fruity/lib/weak.js";
 import uikit from "@/fruity/native/uikit.js";
 
 import { intersection, valid, type Frame } from "@/fruity/lib/geometry.js";
-
-interface UIDelegate {
-  name?: string;
-  description?: string;
-}
-
-export interface UIDumpNode {
-  id: string;
-  clazz: string;
-  description?: string;
-  children?: UIDumpNode[];
-  frame: Frame | null;
-  bounds: Frame;
-  localFrame: Frame;
-  hidden: boolean;
-  alpha: number;
-  text?: string;
-  visible: boolean;
-  clip: Frame | null;
-  image?: string;
-  screenshot?: string;
-  selected?: string;
-  preview?: { captured: number; skipped: number; errors: number };
-  delegate?: UIDelegate;
-}
-
-export interface UIChanges {
-  hidden?: boolean;
-  alpha?: number;
-  frame?: Frame;
-  text?: string;
-}
+import type { UIDumpNode, UIChanges, Handler } from "../../contracts/fruity/modules/ui.js";
+export type { UIDumpNode, UIChanges, Handler };
 
 let refs: RefTracker | null = null;
 let generation = 0;
@@ -244,15 +214,6 @@ Script.bindWeak(globalThis, () => {
   refs?.release();
   void dismissHighlight();
 });
-
-export interface Handler {
-  event: string;
-  target?: string;
-  method?: string;
-  address?: string;
-  module?: string;
-  note?: string;
-}
 
 export function handlers(id: string) {
   return performOnMainThread(() => {

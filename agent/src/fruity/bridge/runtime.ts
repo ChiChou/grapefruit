@@ -1,4 +1,6 @@
 import ObjC from "frida-objc-bridge";
+import type { Ivar } from "../../contracts/fruity/bridge/runtime.js";
+export type { Ivar };
 
 type Ptr = NativePointerValue;
 type Fn<
@@ -135,12 +137,6 @@ export function resolveMethod(clazz: ObjC.Object, sel: string): ObjCMethod {
     .method_getTypeEncoding(methodHandle)
     .readUtf8String() as string;
   return { name: sel, imp: impl, types };
-}
-
-export interface Ivar {
-  name: string;
-  offset: number;
-  type: string;
 }
 
 export function copySuperClasses(clazz: ObjC.Object): string[] {

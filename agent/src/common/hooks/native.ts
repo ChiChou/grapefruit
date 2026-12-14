@@ -2,12 +2,8 @@ import ObjC from "frida-objc-bridge";
 
 import { getGlobalExport } from "@/lib/polyfill.js";
 import { BaseMessage, bt } from "./context.js";
-
-export interface NativeHookSignature {
-  prototype?: string;
-  args: string[];
-  returns: string;
-}
+import type { NativeHookSignature } from "../../contracts/common/hooks/native.js";
+export type { NativeHookSignature };
 
 const hooked = new Map<string | null, Map<string, InvocationListener | null>>();
 const addresses = new Map<string, string>();
@@ -200,7 +196,6 @@ export function list(includeDisabled = false): Array<{
 
   return result;
 }
-
 
 export function enable(module: string | null, name: string, enabled: boolean): void {
   const functions = hooked.get(module);

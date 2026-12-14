@@ -1,6 +1,6 @@
 import { type ReactNode, useMemo, useEffect, useState } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router";
-import { io, Socket } from "socket.io-client";
+import { io } from "socket.io-client";
 
 import {
   Status,
@@ -16,8 +16,7 @@ import {
   createAPI,
   version,
   type UI,
-  type SessionClientEvents,
-  type SessionServerEvents,
+  type Session,
 } from "@/lib/rpc";
 import { fnv1a } from "@/lib/hash";
 
@@ -82,7 +81,7 @@ function SessionProvider({ children }: { children: ReactNode }) {
       if (processName) query.name = processName;
     }
 
-    const socket: Socket<SessionClientEvents, SessionServerEvents> = io(
+    const socket: Session = io(
       "/session",
       { query, auth: { protocol: version }, autoConnect: false, forceNew: true },
     );

@@ -1,13 +1,6 @@
 import ObjC from "frida-objc-bridge";
-
-export interface PluginInfo {
-  identifier: string;
-  extensionPoint: string;
-  displayName: string;
-  version: string;
-  path: string;
-  uuid: string;
-}
+import type { PluginInfo } from "../../contracts/fruity/modules/plugins.js";
+export type { PluginInfo };
 
 export function list(): PluginInfo[] {
   const workspace = ObjC.classes.LSApplicationWorkspace.defaultWorkspace();

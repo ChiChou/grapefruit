@@ -1,5 +1,16 @@
 import { headerSize, segments } from "./binary-layout.js";
 import { getGlobalExport } from "@/lib/polyfill.js";
+import type {
+  ModuleInfo,
+  Symbol,
+  Imported,
+  Exported,
+  Section,
+  ImportGroup,
+  LayoutSection,
+  LinkCapture,
+} from "../contracts/common/symbol.js";
+export type { ModuleInfo, Symbol, Imported, Exported, Section, ImportGroup, LayoutSection, LinkCapture };
 
 const BUF_LEN = 256 * 1024;
 const buf = Memory.alloc(BUF_LEN);
@@ -22,15 +33,6 @@ function cxaDemangle(name: string): string | null {
   if (statusValue == 0) return buf.readUtf8String();
   console.error("__cxa_demangle failed, status: " + statusValue.toString(16));
   return null;
-}
-
-export interface ModuleInfo {
-  main?: boolean;
-  name: string;
-  size: number;
-  version: string | null;
-  path: string;
-  base: string;
 }
 
 export function modules(): ModuleInfo[] {
@@ -147,21 +149,7 @@ function getModule(path: string) {
   throw new Error(`Module not found: ${path}`);
 }
 
-export interface Symbol {
-  name: string;
-  addr: string;
-  demangled: string | null;
-}
-
 type SymbolType = "f" | "v";
-
-export interface Imported extends Symbol {
-  type?: SymbolType;
-}
-
-export interface Exported extends Symbol {
-  type?: SymbolType;
-}
 
 export function imports(path: string, belongs: string): Imported[] {
   return getModule(path)
@@ -189,12 +177,6 @@ export function dependencies(path: string) {
   return getModule(path)
     .enumerateDependencies()
     .map((dep) => dep.name);
-}
-
-export interface Section {
-  name: string;
-  addr: string;
-  size: number;
 }
 
 export function sections(path: string): Section[] {
@@ -246,11 +228,6 @@ export function exports(path: string): Exported[] {
     });
 }
 
-export interface ImportGroup {
-  module: string;
-  imports: Imported[];
-}
-
 export function importsGrouped(path: string): ImportGroup[] {
   const mod = getModule(path);
   const allImports = mod.enumerateImports();
@@ -286,14 +263,6 @@ export function importsGrouped(path: string): ImportGroup[] {
   result.sort((a, b) => a.module.localeCompare(b.module));
 
   return result;
-}
-
-export interface LayoutSection extends Section {
-  id: string;
-  segment?: string;
-  offset?: string;
-  fileSize: number;
-  protection: string;
 }
 
 export function layout(path: string) {
@@ -332,16 +301,6 @@ export function points(path: string, address: string, size: number) {
   return { items: all.slice(0, 2000).map((s) => ({ name: s.name, address: s.address.toString(), type: s.type })), total: all.length };
 }
 
-export interface LinkCapture {
-  path: string;
-  name: string;
-  capturedAt: number;
-  dependencies: { name: string; type: string; path?: string }[];
-  imports: { name: string; declared?: string; provider?: string; address?: string; type: string }[];
-  partial: boolean;
-  issues: string[];
-}
-
 export function links(path: string): LinkCapture {
   const mod = getModule(path), modules = Process.enumerateModules(), owners = new ModuleMap();
   const result: LinkCapture = { path, name: mod.name, capturedAt: Date.now(), dependencies: [], imports: [], partial: false, issues: [] };
@@ -364,7 +323,6 @@ export function links(path: string): LinkCapture {
   result.capturedAt = Date.now();
   return result;
 }
-
 
 export function functions(path: string) {
   const mod = getModule(path);

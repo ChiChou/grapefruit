@@ -2,22 +2,8 @@ import ObjC from "frida-objc-bridge";
 import { NSArray, NSData } from "../typings.js";
 import coregraphics from "../native/coregraphics.js";
 import uikit from "../native/uikit.js";
-
-export interface AssetCatalogInfo {
-  path: string;
-  names: string[];
-}
-
-export interface AssetVariant {
-  index: number;
-  scale: number;
-  width: number;
-  height: number;
-  isVector: boolean;
-  isTemplate: boolean;
-  hasSliceInfo: boolean;
-  uti: string | null;
-}
+import type { AssetCatalogInfo, AssetVariant } from "../../contracts/fruity/modules/assetcatalog.js";
+export type { AssetCatalogInfo, AssetVariant };
 
 export interface AssetImageResult {
   png: string; // base64 encoded PNG

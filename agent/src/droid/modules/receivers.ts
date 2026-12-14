@@ -3,14 +3,10 @@ import Java from "frida-java-bridge";
 import { perform } from "@/common/hooks/java.js";
 import { getContext } from "@/droid/lib/context.js";
 import { buildIntent, type IntentOptions } from "@/droid/lib/intent.js";
+import type { ReceiverEntry } from "../../contracts/droid/modules/receivers.js";
+export type { ReceiverEntry };
 
 export type { IntentOptions as BroadcastOptions };
-
-export interface ReceiverEntry {
-  name: string;
-  exported: boolean;
-  permission: string | null;
-}
 
 export function list() {
   return perform(() => {

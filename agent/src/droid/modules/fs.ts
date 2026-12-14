@@ -7,35 +7,8 @@ import { getContext } from "@/droid/lib/context.js";
 import { allocByteBuffer } from "@/droid/lib/jbytes.js";
 import * as file from "@/lib/file.js";
 import type { FolderContext, Roots } from "@/common/fs.js";
-
-export interface MetaData {
-  name: string;
-  dir: boolean;
-  protection: string | null;
-  size: number | null;
-  alias: boolean;
-  created: Date;
-  symlink: boolean;
-}
-
-export interface DirectoryListing {
-  cwd: string;
-  writable: boolean;
-  context: FolderContext;
-  list: MetaData[];
-}
-
-export interface FileAttributes {
-  created: Date;
-  gid: number;
-  group: string;
-  uid: number;
-  owner: string;
-  perm: number;
-  protection: string;
-  size: number;
-  type: string;
-}
+import type { MetaData, DirectoryListing, FileAttributes } from "../../contracts/droid/modules/fs.js";
+export type { MetaData, DirectoryListing, FileAttributes };
 
 let homeDir: string;
 let bundleDir: string;

@@ -146,3 +146,20 @@ test("old clients can clear logs but never receive reverse calls", async (t) => 
   assert.equal(result, true);
   assert.equal(cleared, true);
 });
+
+test("duplicate ready events cannot resend a pending mutation", async (t) => {
+  let count = 0;
+  const open = await server(t, (socket) => {
+    socket.on("call", (_, ack) => {
+      count++;
+      if (count === 1) socket.emit("ready", 1, version);
+      ack({ ok: true, value: true });
+    });
+    socket.emit("ready", 1, version);
+  });
+  const client = open("tab");
+  client.socket.connect();
+  await client.backend.logs.clear("agent");
+  await client.backend.logs.clear("syslog");
+  assert.equal(count, 2);
+});

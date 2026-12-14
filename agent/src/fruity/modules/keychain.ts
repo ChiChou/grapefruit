@@ -5,6 +5,8 @@ import { toJS } from "@/fruity/bridge/object.js";
 import cf from "@/fruity/native/corefoundation.js";
 import getSecurityApi from "@/fruity/native/security.js";
 import { describe as acl } from "./keychain-acl.js";
+import type { KeyChainItem } from "../../contracts/fruity/modules/keychain.js";
+export type { KeyChainItem };
 
 function kSec(suffix: string) {
   return Process.getModuleByName("Security")
@@ -39,31 +41,6 @@ function readableAccount(val?: ObjC.Object) {
     return undefined;
   }
   return `${val}`;
-}
-
-export interface KeyChainItem {
-  clazz?: string;
-  creation?: Date;
-  modification?: Date;
-  description?: string;
-  comment?: string;
-  creator?: string;
-  type?: string;
-  scriptCode?: number;
-  alias?: boolean;
-  invisible?: boolean;
-  negative?: boolean;
-  customIcon?: boolean;
-  entitlementGroup?: string;
-  generic?: string;
-  service?: string;
-  account?: string;
-  label?: string;
-  data?: string;
-  raw?: string;
-  persistentRef?: string;
-  acl?: string;
-  prot?: string;
 }
 
 const cf2str = (cf: NativePointer) => new ObjC.Object(cf).toString();

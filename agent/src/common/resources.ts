@@ -1,21 +1,6 @@
 import { readdirSync, lstatSync } from "frida-fs";
-
-export type Kind = "intents" | "privacy" | "snapshots" | "settings" | "preferences" | "localization" | "interface" | "assets" | "bundle";
-export type Viewer = "text" | "plist" | "xcprivacy" | "ktx" | "image" | "nib" | "car";
-export interface Resource {
-  path: string;
-  relative: string;
-  origin: "Bundle" | "Data";
-  kind: Kind;
-  viewer: Viewer;
-  size: number;
-  modified: number;
-}
-export interface Discovery {
-  items: Resource[];
-  issues: { path: string; message: string }[];
-  truncated: boolean;
-}
+import type { Kind, Viewer, Discovery } from "../contracts/common/resources.js";
+export type * from "../contracts/common/resources.js";
 
 const containers = /\.(app|appex|framework|bundle|lproj|storyboardc|appintents)$/i;
 const directories = new Set(["Frameworks", "PlugIns", "AppClips", "Watch", "Resources"]);

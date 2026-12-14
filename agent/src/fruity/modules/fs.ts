@@ -11,26 +11,8 @@ import { dump } from "@/fruity/lib/plist.js";
 import * as file from "@/lib/file.js";
 import { readdirSync, lstatSync } from "frida-fs";
 import type { FolderContext, Roots } from "@/common/fs.js";
-
-export interface Item {
-  type: "file" | "directory" | "symlink";
-  name: string;
-  path: string;
-  attribute: Attributes | null;
-}
-
-export interface Attributes {
-  uid: number;
-  owner: string;
-  size: number;
-  creation: number;
-  permission: number;
-  gid: number;
-  type?: string;
-  group: string;
-  modification: number;
-  protection: string;
-}
+import type { MetaData, DirectoryListing } from "../../contracts/fruity/modules/fs.js";
+export type { Item, Attributes, MetaData, DirectoryListing } from "../../contracts/fruity/modules/fs.js";
 
 function shared() {
   return ObjC.classes.NSFileManager.defaultManager() as NSFileManager;
@@ -48,16 +30,6 @@ function throwsError<Args extends unknown[], T>(
   return result;
 }
 
-export interface MetaData {
-  name: string;
-  dir: boolean;
-  protection: string | null;
-  size: number | null;
-  alias: boolean;
-  created: Date;
-  symlink: boolean;
-}
-
 let cachedRoots: Roots | null = null;
 
 export function roots(): Roots {
@@ -72,13 +44,6 @@ export function roots(): Roots {
     };
   }
   return cachedRoots;
-}
-
-export interface DirectoryListing {
-  cwd: string;
-  writable: boolean;
-  context: FolderContext;
-  list: MetaData[];
 }
 
 // Note: we migrate from ObjC dictionaryWithContentsOfFile_ api to POSIX to

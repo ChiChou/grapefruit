@@ -30,31 +30,7 @@ import type { JavaVM } from "@/droid/bridge/wrapper.js";
 // bug: capturing backtrace causes crashes in some apps, skip for now
 // import { bt } from "@/common/hooks/context.js";
 import { findGlobalExport } from "@/lib/polyfill.js";
-
-export interface JNIEvent {
-  subject: string;
-  type: string;
-  method: string;
-  callType: string;
-  threadId: number;
-  args: string[];
-  ret: string;
-  library?: string;
-}
-
-export interface JNILog {
-  id: number;
-  timestamp: string;
-  type: string;
-  method: string;
-  callType: string;
-  threadId: number | null;
-  args?: string[];
-  ret: string | null;
-  backtrace?: string[];
-  library: string | null;
-  createdAt: string;
-}
+export type * from "../../contracts/droid/hooks/jni.js";
 
 interface MethodDef {
   name: string;

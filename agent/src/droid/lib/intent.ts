@@ -1,16 +1,8 @@
 import Java from "frida-java-bridge";
 
 import { getContext } from "./context.js";
-
-export interface IntentOptions {
-  action?: string;
-  component?: string;
-  data?: string;
-  categories?: string[];
-  extras?: Record<string, string | number | boolean>;
-  flags?: number;
-  mimeType?: string;
-}
+import type { IntentOptions } from "../../contracts/droid/lib/intent.js";
+export type * from "../../contracts/droid/lib/intent.js";
 
 export function buildIntent(options: IntentOptions): Java.Wrapper {
   const Intent = Java.use("android.content.Intent");

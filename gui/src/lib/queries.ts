@@ -1,4 +1,4 @@
-import { Platform, Status, useSession } from "@/context/SessionContext";
+import { Status, useSession, type PlatformType } from "@/context/SessionContext";
 import type { AsyncFruityRPC, AsyncDroidRPC, CommonRPC } from "@/lib/rpc";
 import {
   useQuery,
@@ -9,19 +9,20 @@ import {
 } from "@tanstack/react-query";
 
 function createRpcQuery<API>(
-  platformKey: string,
-  getApi: () => API | null | undefined,
+  select: (session: ReturnType<typeof useSession>) => API | null,
+  platform?: PlatformType,
 ) {
   return function <T>(
     key: string[],
     queryFn: (api: API) => Promise<T>,
     options?: Omit<UseQueryOptions<T, Error>, "queryKey" | "queryFn">,
   ) {
-    const api = getApi();
-    const { device, identifier, socket, status } = useSession();
+    const session = useSession();
+    const api = select(session);
+    const { device, identifier, socket, status } = session;
 
     return useQuery({
-      queryKey: [platformKey, ...key, device, identifier, socket?.id],
+      queryKey: [platform ?? session.platform, ...key, device, identifier, socket?.id],
       queryFn: () => queryFn(api!),
       staleTime: Infinity,
       gcTime: 0,
@@ -47,50 +48,13 @@ function createRpcMutation<API>(
   };
 }
 
-export const useFruityQuery = createRpcQuery<AsyncFruityRPC>(
-  "fruity",
-  () => useSession().fruity,
+export const useFruityQuery = createRpcQuery<AsyncFruityRPC>((s) => s.fruity, "fruity");
+export const useDroidQuery = createRpcQuery<AsyncDroidRPC>((s) => s.droid, "droid");
+export const usePlatformQuery = createRpcQuery<CommonRPC>(
+  (s) => s.platform ? s[s.platform] : null,
 );
 
-export const useDroidQuery = createRpcQuery<AsyncDroidRPC>(
-  "droid",
-  () => useSession().droid,
-);
-
-export const useFruityMutation = createRpcMutation<AsyncFruityRPC>(
-  () => useSession().fruity,
-);
-
-export const useDroidMutation = createRpcMutation<AsyncDroidRPC>(
-  () => useSession().droid,
-);
-
-/**
- * Platform-aware RPC query hook. Automatically dispatches to fruity or droid
- * based on the current session platform.
- */
-export function usePlatformQuery<T>(
-  key: string[],
-  queryFn: (api: CommonRPC) => Promise<T>,
-  options?: Omit<UseQueryOptions<T, Error>, "queryKey" | "queryFn">,
-) {
-  const { platform } = useSession();
-  const isDroid = platform === Platform.Droid;
-  const callerEnabled = options?.enabled ?? true;
-
-  const fruityResult = useFruityQuery<T>(
-    key,
-    queryFn,
-    { ...options, enabled: callerEnabled && !isDroid },
-  );
-
-  const droidResult = useDroidQuery<T>(
-    key,
-    queryFn,
-    { ...options, enabled: callerEnabled && isDroid },
-  );
-
-  return isDroid ? droidResult : fruityResult;
-}
+export const useFruityMutation = createRpcMutation<AsyncFruityRPC>(() => useSession().fruity);
+export const useDroidMutation = createRpcMutation<AsyncDroidRPC>(() => useSession().droid);
 
 export { useQueryClient };

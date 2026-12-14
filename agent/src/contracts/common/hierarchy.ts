@@ -19,3 +19,6 @@ export interface ClassMethod {
   overrides: boolean;
   address?: string;
 }
+
+export declare function capture(filter?: string): Hierarchy;
+export declare function methods(id: string): ClassMethod[];

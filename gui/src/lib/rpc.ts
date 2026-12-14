@@ -1,98 +1,74 @@
 import type { Socket } from "socket.io-client";
-
-import type {
-  RemoteRPC,
-  RPCRoute as FruityRPCRoute,
-} from "@agent/fruity/registry";
-
-import type { RPCRoute as DroidRPCRoute } from "@agent/droid/registry";
-
-import type {
-  ServerToClientEvents as SessionClientEvents,
-  ClientToServerEvents as SessionServerEvents,
-} from "../../../src/rpc/events.ts";
-export type { SessionClientEvents, SessionServerEvents };
-export * from "../../../src/rpc/events.ts";
+import type { Common, RemoteRPC } from "@agent/common/registry";
+import type { RPCRoute as Fruity } from "@agent/fruity/registry";
+import type { RPCRoute as Droid } from "@agent/droid/registry";
+import type { ServerToClientEvents, ClientToServerEvents } from "../../../src/rpc/events.ts";
 import {
   backend, listener, remote, ui, version,
   type Remote, type Handlers,
 } from "../../../src/rpc/contract.ts";
 
+export * from "../../../src/rpc/events.ts";
 export { version };
 
-export type AsyncFruityRPC = RemoteRPC<FruityRPCRoute>;
-export type AsyncDroidRPC = RemoteRPC<DroidRPCRoute>;
-
-/**
- * Shared RPC surface across both platforms.
- * Includes common modules and runtime inspectors with matching platform APIs.
- */
-export type CommonRPC = Pick<
-  AsyncFruityRPC,
-  "il2cpp" | "symbol" | "memory" | "native" | "sqlite" | "script" | "syslog" | "rn" | "flutter" | "crypto"
-> & Pick<AsyncDroidRPC, "info" | "hierarchy">;
+export type Session = Socket<ServerToClientEvents, ClientToServerEvents>;
+export type AsyncFruityRPC = RemoteRPC<Fruity>;
+export type AsyncDroidRPC = RemoteRPC<Droid>;
+export type CommonRPC = RemoteRPC<Common>;
+export type Backend = Remote<typeof backend>;
+export type UI = Handlers<typeof ui>;
 
 type Platform = "fruity" | "droid";
 
-type Session = Socket<SessionClientEvents, SessionServerEvents>;
 type Operation<T> = (modern: boolean, timeout: number) => Promise<T>;
 
 function queue(socket: Session, timeout: number) {
-  let ready = false;
+  let state: "waiting" | "ready" | "stopped" = "waiting";
   let modern = false;
-  let stopped = false;
-  const waiting = new Set<() => void>();
-  const pending = new Set<(error: Error) => void>();
+  const pending = new Set<{ run(): void; reject(error: Error): void }>();
 
   function stop() {
-    ready = false;
-    stopped = true;
+    state = "stopped";
     const error = new Error("Session disconnected");
-    for (const reject of pending) reject(error);
+    for (const call of pending) call.reject(error);
     pending.clear();
-    waiting.clear();
   }
 
-  socket.on("connect", () => { stopped = false; });
+  socket.on("connect", () => { state = "waiting"; });
   socket.on("ready", (_, protocol) => {
-    if (stopped) return;
+    if (state !== "waiting") return;
+    state = "ready";
     modern = protocol === version;
-    ready = true;
-    for (const run of waiting) run();
-    waiting.clear();
+    for (const call of pending) call.run();
   });
   socket.on("denied", stop);
   socket.on("invalid", stop);
   socket.on("fatal", stop);
   socket.on("disconnect", stop);
 
-  function submit<T>(operation: Operation<T>): Promise<T> {
-    if (stopped) return Promise.reject(new Error("Session disconnected"));
-    if (!ready && waiting.size >= 256) return Promise.reject(new Error("Session queue full"));
+  async function submit<T>(operation: Operation<T>): Promise<T> {
+    if (state === "stopped") throw new Error("Session disconnected");
+    if (state === "waiting" && pending.size >= 256) throw new Error("Session queue full");
+
     const deadline = Date.now() + timeout;
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => fail(new Error("RPC timed out")), timeout);
-      function cleanup() {
-        clearTimeout(timer);
-        pending.delete(fail);
-        waiting.delete(run);
-      }
-      function fail(error: Error) {
-        cleanup();
-        reject(error);
-      }
-      function run() {
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) return fail(new Error("RPC timed out"));
-        if (!socket.connected) return fail(new Error("Session disconnected"));
-        operation(modern, remaining).then((value) => {
-          cleanup();
-          resolve(value);
-        }, fail);
-      }
-      pending.add(fail);
-      if (ready) run();
-      else waiting.add(run);
+      const call = {
+        reject(error: Error) {
+          clearTimeout(timer);
+          pending.delete(call);
+          reject(error);
+        },
+        run() {
+          clearTimeout(timer);
+          const remaining = deadline - Date.now();
+          if (remaining <= 0) return call.reject(new Error("RPC timed out"));
+          if (!socket.connected) return call.reject(new Error("Session disconnected"));
+          operation(modern, remaining).then(resolve, reject).finally(() => pending.delete(call));
+        },
+      };
+      const timer = setTimeout(() => call.reject(new Error("RPC timed out")), timeout);
+      pending.add(call);
+      if (state === "ready") call.run();
     });
   }
 
@@ -113,44 +89,26 @@ function legacy(send: (ack: LegacyAck) => void) {
 
 type Executor = (namespace: string, method: string, args: unknown[]) => Promise<unknown>;
 
-function createProxy<T extends object>(executor: Executor): T {
+function proxy<T extends object>(invoke: Executor): T {
   return new Proxy({} as T, {
-    get(_target, namespace: string) {
+    get(_, namespace) {
       if (typeof namespace !== "string" || namespace === "then") return;
-      return new Proxy(
-        {},
-        {
-          get(_nsTarget, method: string) {
-            if (typeof method !== "string" || method === "then") return;
-            return (...args: unknown[]) => executor(namespace, method, args);
-          },
+      return new Proxy({}, {
+        get(_, method) {
+          if (typeof method !== "string" || method === "then") return;
+          return (...args: unknown[]) => invoke(namespace, method, args);
         },
-      );
+      });
     },
   });
 }
 
-export type Backend = Remote<typeof backend>;
-export type UI = Handlers<typeof ui>;
-
-export interface PlatformAPIs {
-  backend: Backend;
-  stop: () => void;
-  fruity: AsyncFruityRPC;
-  droid: AsyncDroidRPC;
-}
-
-/**
- * Create platform-specific RPC APIs.
- * Returns both fruity and droid typed endpoints.
- * Only the matching platform's API actually works - the other throws on access.
- */
 export function createAPI(
   socket: Session,
   platform: Platform,
   handlers: UI,
   timeout = 60_000,
-): PlatformAPIs {
+) {
   const { submit, stop } = queue(socket, timeout);
   socket.on("call", listener(ui, handlers));
 
@@ -170,11 +128,14 @@ export function createAPI(
       socket.timeout(ms).emit("rpc", namespace, method, args, ack),
     ));
 
-  function endpoint<T extends object>(expected: Platform): T {
-    return createProxy<T>(expected === platform ? executor : () => {
-      throw new Error(`Cannot use ${expected} API when connected to ${platform} platform`);
-    });
+  function mismatch(): never {
+    throw new Error(`API unavailable on ${platform}`);
   }
 
-  return { backend: server, stop, fruity: endpoint("fruity"), droid: endpoint("droid") };
+  return {
+    backend: server,
+    stop,
+    fruity: proxy<AsyncFruityRPC>(platform === "fruity" ? executor : mismatch),
+    droid: proxy<AsyncDroidRPC>(platform === "droid" ? executor : mismatch),
+  };
 }

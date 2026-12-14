@@ -3,15 +3,10 @@ import Java from "frida-java-bridge";
 import { perform } from "@/common/hooks/java.js";
 import { getContext } from "@/droid/lib/context.js";
 import { buildIntent, type IntentOptions } from "@/droid/lib/intent.js";
+import type { ActivityEntry } from "../../contracts/droid/modules/activities.js";
+export type { ActivityEntry };
 
 export type { IntentOptions };
-
-export interface ActivityEntry {
-  name: string;
-  exported: boolean;
-  permission: string | null;
-  targetActivity: string | null;
-}
 
 export function list() {
   return perform(() => {

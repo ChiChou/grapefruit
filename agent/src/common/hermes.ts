@@ -1,10 +1,4 @@
-export type RNArch = "legacy" | "bridgeless";
-
-export interface RNInstance {
-  className: string;
-  arch: RNArch;
-  handle: string;
-}
+export type * from "../contracts/common/hermes.js";
 
 export function sendHermesByteCode(url: string, bytes: ArrayBuffer) {
   send({ subject: "hermes", url, size: bytes.byteLength }, bytes);

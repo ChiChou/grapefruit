@@ -12,14 +12,10 @@ import {
   type Ivar,
   type Property,
 } from "@/fruity/bridge/runtime.js";
+import type { Method, ClassSummary, ProtocolSummary, ProtocolMethod, ProtocolDetail } from "../../contracts/fruity/modules/classdump.js";
+export type { Method, ClassSummary, ProtocolSummary, ProtocolMethod, ProtocolDetail };
 
 export type { Ivar, Property };
-
-export interface Method {
-  name: string;
-  impl: string;
-  types: string;
-}
 
 export interface ClassDetail {
   name: string;
@@ -35,32 +31,6 @@ export interface ClassDetail {
 interface ClassRef {
   handle: NativePointer;
   name: string;
-}
-
-export interface ClassSummary {
-  name: string;
-  displayName: string;
-  swift: boolean;
-}
-
-export interface ProtocolSummary {
-  name: string;
-  displayName: string;
-  swift: boolean;
-}
-
-export interface ProtocolMethod {
-  name: string;
-  types: string;
-  required: boolean;
-  instance: boolean;
-}
-
-export interface ProtocolDetail extends ProtocolSummary {
-  methods: ProtocolMethod[];
-  properties: string[];
-  protocols: string[];
-  conformers: ClassSummary[];
 }
 
 let dataMask: NativePointer | undefined;

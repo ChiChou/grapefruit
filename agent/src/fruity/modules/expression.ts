@@ -1,27 +1,6 @@
 import ObjC from "frida-objc-bridge";
-
-export type Family = "predicate" | "expression";
-export type Detail = "compact" | "standard" | "deep";
-export type NodeKind = Family | "value" | "reference";
-export interface Node {
-  id: number;
-  edge: string;
-  kind: NodeKind;
-  type: string;
-  label: string;
-  detail?: string;
-  behavior?: "key-path" | "function" | "block";
-  children: Node[];
-  omitted?: number;
-}
-export interface Tree {
-  source: string;
-  family: Family;
-  root: Node;
-  nodes: number;
-  truncated: boolean;
-  limits: { depth: number; nodes: number; children: number; text: number };
-}
+import type { Family, Detail, NodeKind, Node, Tree } from "../../contracts/fruity/modules/expression.js";
+export type { Family, Detail, NodeKind, Node, Tree };
 
 const presets: Record<Detail, Tree["limits"]> = {
   compact: { depth: 4, nodes: 100, children: 12, text: 160 },

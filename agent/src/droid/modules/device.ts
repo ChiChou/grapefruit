@@ -1,24 +1,8 @@
 import Java from "frida-java-bridge";
 
 import { perform } from "@/common/hooks/java.js";
-
-export interface DeviceInfo {
-  model: string;
-  brand: string;
-  manufacturer: string;
-  product: string;
-  device: string;
-  board: string;
-  hardware: string;
-  display: string;
-  fingerprint: string;
-  sdk: number;
-  release: string;
-  codename: string;
-  incremental: string;
-  security: string;
-  abi: string;
-}
+import type { DeviceInfo } from "../../contracts/droid/modules/device.js";
+export type { DeviceInfo };
 
 export function info() {
   return perform(() => {

@@ -1,45 +1,15 @@
 import Java from "frida-java-bridge";
 
 import { perform } from "@/common/hooks/java.js";
-
-export interface JavaMethod {
-  name: string;
-  returnType: string;
-  argumentTypes: string[];
-  isStatic: boolean;
-}
-
-export interface JavaField {
-  name: string;
-  type: string;
-  isStatic: boolean;
-}
-
-export interface JavaConstant {
-  name: string;
-  type: string;
-  value: string;
-}
-
-export interface JavaAnnotationInfo {
-  method: string;
-  annotations: string[];
-}
-
-export interface JavaClassConstants {
-  staticConstants: JavaConstant[];
-  annotations: JavaAnnotationInfo[];
-  innerClasses: string[];
-}
-
-export interface JavaClassDetail {
-  name: string;
-  superClass: string | null;
-  interfaces: string[];
-  methods: JavaMethod[];
-  ownMethods: string[];
-  fields: JavaField[];
-}
+import type {
+  JavaMethod,
+  JavaField,
+  JavaConstant,
+  JavaAnnotationInfo,
+  JavaClassConstants,
+  JavaClassDetail,
+} from "../../contracts/droid/modules/classes.js";
+export type { JavaMethod, JavaField, JavaConstant, JavaAnnotationInfo, JavaClassConstants, JavaClassDetail };
 
 export function list() {
   if (!Java.available)

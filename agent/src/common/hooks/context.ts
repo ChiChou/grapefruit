@@ -1,12 +1,4 @@
-export interface BaseMessage {
-  subject: string;
-  category: string;
-  symbol: string;
-  dir: "enter" | "leave";
-  line?: string;
-  backtrace?: string[];
-  extra?: Record<string, unknown>;
-}
+export type * from "../../contracts/common/hooks/context.js";
 
 export function bt(ctx: CpuContext): string[] {
   return Thread.backtrace(ctx, Backtracer.ACCURATE).map((addr) => {

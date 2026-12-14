@@ -2,15 +2,8 @@ import Java from "frida-java-bridge";
 
 import { perform } from "@/common/hooks/java.js";
 import { getContext } from "@/droid/lib/context.js";
-
-export interface ProviderEntry {
-  name: string;
-  authority: string;
-  exported: boolean;
-  readPermission: string | null;
-  writePermission: string | null;
-  grantUriPermissions: boolean;
-}
+import type { ProviderEntry, QueryResult, QueryOptions } from "../../contracts/droid/modules/provider.js";
+export type { ProviderEntry, QueryResult, QueryOptions };
 
 export function list() {
   return perform(() => {
@@ -43,11 +36,6 @@ export function list() {
   });
 }
 
-export interface QueryResult {
-  columns: string[];
-  rows: (string | number | null)[][];
-}
-
 export interface ContentValues {
   [key: string]:
     | { type: "string"; value: string }
@@ -57,13 +45,6 @@ export interface ContentValues {
     | { type: "double"; value: number }
     | { type: "boolean"; value: boolean }
     | { type: "short"; value: number };
-}
-
-export interface QueryOptions {
-  projection?: string[];
-  selection?: string;
-  selectionArgs?: string[];
-  sortOrder?: string;
 }
 
 export function query(uri: string, options?: QueryOptions) {

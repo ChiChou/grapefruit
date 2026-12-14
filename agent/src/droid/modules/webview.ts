@@ -1,24 +1,8 @@
 import Java from "frida-java-bridge";
 import { perform } from "@/common/hooks/java.js";
 import { getTracker } from "@/droid/lib/weak.js";
-
-export interface AndroidWebViewInfo {
-  handle: string;
-  url: string;
-  title: string;
-  settings: {
-    jsEnabled: boolean;
-    allowFileAccess: boolean;
-    allowContentAccess: boolean;
-    allowFileAccessFromFileURLs: boolean;
-    allowUniversalAccessFromFileURLs: boolean;
-    safeBrowsingEnabled: boolean;
-    mixedContentMode: number;
-    databaseEnabled: boolean;
-    domStorageEnabled: boolean;
-  };
-  interfaces: string[];
-}
+import type { AndroidWebViewInfo } from "../../contracts/droid/modules/webview.js";
+export type { AndroidWebViewInfo };
 
 function hashcode(instance: Java.Wrapper): string {
   return String(Java.use("java.lang.System").identityHashCode(instance));

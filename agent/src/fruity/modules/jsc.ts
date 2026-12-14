@@ -11,6 +11,14 @@ import {
 import * as Dictionary from "@/fruity/bridge/object.js";
 import { iterateNSArray } from "@/fruity/bridge/nsarray.js";
 import { getTracker } from "@/fruity/lib/weak.js";
+import type { JSContextInfo, DumpValue } from "../../contracts/fruity/modules/jsc.js";
+export type {
+  JSContextInfo,
+  BridgedBlock,
+  JsFunction,
+  FunctionLikeDump,
+  DumpValue,
+} from "../../contracts/fruity/modules/jsc.js";
 
 interface JSContext extends NSObject {
   evaluateScript_(script: StringLike): NSObject;
@@ -21,12 +29,6 @@ interface JSContext extends NSObject {
 
 function supportsInspector() {
   return typeof ObjC.classes.JSContext?.["- isInspectable"] === "function";
-}
-
-export interface JSContextInfo {
-  handle: string;
-  description: string;
-  inspectable?: boolean;
 }
 
 export function list(): JSContextInfo[] {
@@ -153,20 +155,6 @@ function findJSExport(obj: ObjC.Object) {
   throw new Error(`${obj} does not confirm to JSExport`);
 }
 
-export type BridgedBlock = {
-  type: "block";
-  handle: string;
-  invoke: string;
-};
-
-export type JsFunction = {
-  type: "function";
-  source: string;
-};
-
-export type FunctionLikeDump = BridgedBlock | JsFunction;
-export type DumpValue = BridgedValue | FunctionLikeDump;
-
 export function dump(handle: string) {
   const jsc = get(handle);
   const topKeys = jsc
@@ -280,7 +268,6 @@ export function clearValues(handle: string) {
   const helper = inspectors.get(handle);
   if (helper) { helper.release(); inspectors.delete(handle); }
 }
-
 
 Script.bindWeak(globalThis, () => {
   for (const helper of inspectors.values()) helper.release();

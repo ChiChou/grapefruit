@@ -1,6 +1,6 @@
-import type { Traffic, TrafficAction } from "../../common/rn-traffic.js";
-import type { RNArch, RNInstance } from "../../common/hermes.js";
-import type { Method, ReactDetails } from "../../common/runtime.js";
+import type { Traffic, TrafficAction } from "./rn-traffic.js";
+import type { RNArch, RNInstance } from "./hermes.js";
+import type { Method, ReactDetails } from "./runtime.js";
 export declare function arch(): {
   legacy: boolean;
   bridgeless: boolean;

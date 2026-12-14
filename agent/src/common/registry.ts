@@ -20,8 +20,3 @@ export function createRegistry<
 
   return { invoke, interfaces };
 }
-
-// Type helper for RPC route
-export type RPCRoute<T> = T;
-
-export type { RemoteRPC } from "../contracts/common/registry.js";

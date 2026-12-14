@@ -4,10 +4,9 @@ import {
   type UI,
   type AsyncFruityRPC,
   type AsyncDroidRPC,
-  type SessionClientEvents,
-  type SessionServerEvents,
+  type Session,
+  type ServerToClientEvents,
 } from "@/lib/rpc";
-import type { Socket } from "socket.io-client";
 
 export const Status = {
   Connecting: "connecting",
@@ -17,7 +16,7 @@ export const Status = {
 
 export type StatusType = (typeof Status)[keyof typeof Status];
 
-export type Lifecycle = Parameters<SessionClientEvents["lifecycle"]>[0];
+export type Lifecycle = Parameters<ServerToClientEvents["lifecycle"]>[0];
 
 export function activity(status: StatusType, lifecycle?: Lifecycle) {
   if (status !== Status.Ready) return status;
@@ -40,9 +39,6 @@ export const Mode = {
 
 export type ModeType = (typeof Mode)[keyof typeof Mode];
 
-export type LoggerCallback = (level: string, message: string) => void;
-export type SysLoggerCallback = (message: string) => void;
-
 interface SessionContextType {
   platform: PlatformType | undefined;
   mode: ModeType | undefined;
@@ -59,7 +55,7 @@ interface SessionContextType {
   droid: AsyncDroidRPC | null;
   status: StatusType;
   lifecycle?: Lifecycle;
-  socket: Socket<SessionClientEvents, SessionServerEvents> | null;
+  socket: Session | null;
   /** Frida major version (16 or 17). Defaults to 17. */
   fridaMajor: number;
 }

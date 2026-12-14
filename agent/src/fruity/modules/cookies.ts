@@ -11,28 +11,8 @@ import type {
   NSString,
 } from "@/fruity/typings.js";
 import { toJsArray } from "@/fruity/bridge/object.js";
-
-export type CookiePredicate = Partial<{
-  name: string;
-  domain: string;
-  path: string;
-}>;
-
-export interface Cookie {
-  version: number;
-  name: string;
-  value: string;
-  expiresDate: Date | null;
-  domain: string;
-  path: string;
-  isSecure: boolean;
-  isHTTPOnly: boolean;
-  portList: number[];
-  comment?: string;
-  commentURL?: string;
-  isSessionOnly: boolean;
-  sameSitePolicy?: string;
-}
+import type { CookiePredicate, Cookie } from "../../contracts/fruity/modules/cookies.js";
+export type { CookiePredicate, Cookie };
 
 const PropertyKey = (suffix: string) => {
   let Foundation: Module | null = null;

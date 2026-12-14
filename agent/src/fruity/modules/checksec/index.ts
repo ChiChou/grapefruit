@@ -1,11 +1,8 @@
 import checksec, { type MachOResult } from "./macho.js";
+import type { MachOModuleResult } from "../../../contracts/fruity/modules/checksec/index.js";
+export type { MachOModuleResult };
 
 export { securityConfig, type SecurityConfig } from "./secconfig.js";
-export type MachOModuleResult = (MachOResult | { error: string }) & {
-  name: string;
-  path: string;
-  isMain: boolean;
-};
 
 export function all(): MachOModuleResult[] {
   const main = Process.mainModule;

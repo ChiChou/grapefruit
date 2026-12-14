@@ -38,3 +38,17 @@ export interface PinChange {
     message: string;
   }[];
 }
+
+export declare function tree(): PinNode[];
+export declare function branch(id: string): PinNode;
+export declare function refresh(): PinNode[];
+export declare function list(): PinInfo[];
+export declare function set(id: string, enabled: boolean): PinChange;
+export declare function apply(changes: { id: string; enabled: boolean }[]): PinChange;
+export declare function enable(id: string, enabled: boolean): PinChange;
+export declare function active(id: string): boolean;
+export declare function available(id: string): boolean;
+export declare function start(id: string): void;
+export declare function stop(id: string): void;
+export declare function snapshot(): PinRule[];
+export declare function restore(rules: PinRule[]): void;

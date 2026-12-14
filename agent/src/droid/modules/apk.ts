@@ -4,14 +4,8 @@ import type { ZipEntry, ZipFile } from "@/droid/bridge/wrapper.js";
 import { perform } from "@/common/hooks/java.js";
 import { getContext } from "@/droid/lib/context.js";
 import { drainInputStream } from "@/droid/lib/jbytes.js";
-
-/** [name, size] */
-export type ApkEntry = [string, number];
-
-export interface ApkInfo {
-  path: string;
-  name: string;
-}
+import type { ApkEntry, ApkInfo } from "../../contracts/droid/modules/apk.js";
+export type { ApkEntry, ApkInfo };
 
 /**
  * List all APK files (base + splits) for the current application.

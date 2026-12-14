@@ -8,26 +8,8 @@ import type {
 
 import { toJsArray } from "@/fruity/bridge/object.js";
 import { dump } from "@/fruity/lib/plist.js";
-
-export interface URLScheme {
-  name?: string;
-  schemes?: string[];
-  role?: string;
-}
-
-export interface BasicInfo {
-  tmp: string;
-  home: string;
-  id: string;
-  label: string;
-  path: string;
-  main: string;
-  version: string;
-  semVer: string;
-  minOS: string;
-  languages: string[];
-  developmentLanguage?: string;
-}
+import type { URLScheme, BasicInfo } from "../../contracts/fruity/modules/info.js";
+export type { URLScheme, BasicInfo };
 
 function getLabel(info: NSDictionary<StringLike, NSObject>) {
   for (const key of ["CFBundleDisplayName", "CFBundleName"]) {

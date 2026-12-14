@@ -1,13 +1,17 @@
 import { quote, cell, parameter, type Cell } from "./sqlite-value.js";
+import type { ColumnInfo, Schema, DumpResult, QueryResult, Result, Page, Edit } from "../contracts/common/sqlite.js";
+export type {
+  ColumnInfo,
+  ForeignKey,
+  Schema,
+  DumpResult,
+  QueryResult,
+  Result,
+  Page,
+  Edit,
+} from "../contracts/common/sqlite.js";
+
 export type { Cell } from "./sqlite-value.js";
-export interface ColumnInfo { name: string; type: string; pk?: number; notNull?: boolean; defaultValue?: string | null; hidden?: number }
-export interface ForeignKey { id: number; table: string; from: string; to: string | null; onUpdate: string; onDelete: string }
-export interface Schema { name: string; kind: string; sql: string; columns: ColumnInfo[]; keys: ForeignKey[]; indexes: { name: string; sql: string | null }[] }
-export interface DumpResult { header: ColumnInfo[]; data: unknown[][] }
-export interface QueryResult { columns: string[]; types: string[]; data: unknown[][] }
-export interface Result { columns: string[]; types: string[]; rows: Cell[][]; more: boolean; elapsed: number }
-export interface Page extends Result { editable: boolean; offset: number }
-export interface Edit { before: Cell[]; changes: { column: string; value: Cell }[] }
 
 class Database {
   private db: SqliteDatabase;

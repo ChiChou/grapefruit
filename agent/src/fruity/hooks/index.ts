@@ -8,6 +8,8 @@ import * as firebase from "./firebase.js";
 import * as fileops from "./fileops.js";
 import * as native from "@/common/hooks/native.js";
 import * as objc from "./objc.js";
+import type { UserHook } from "../../contracts/fruity/hooks/index.js";
+export type { UserHook };
 
 export const templates = [
   methods("sqlite", () => [...sqlite.open(), ...sqlite.prepare(), ...sqlite.exec(), ...sqlite.bind()]),
@@ -22,14 +24,6 @@ export const { start, stop } = registry;
 export const list = () => templates.map((node) => node.id);
 export const status = () => Object.fromEntries(templates.map((node) => [node.id, registry.active(node.id)]));
 
-export interface UserHook {
-  active: boolean;
-  type: "objc" | "native";
-  module?: string | null;
-  cls?: string;
-  name: string;
-  sig?: { args: string[]; returns: string };
-}
 export function userHooks(): UserHook[] {
   return [
     ...objc.list(true).map(({ cls, sel, active }) => ({ type: "objc" as const, cls, name: sel, active })),

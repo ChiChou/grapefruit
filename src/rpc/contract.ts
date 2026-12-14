@@ -1,3 +1,4 @@
+import type { RemoteRPC } from "@agent/common/registry";
 import { z } from "zod";
 
 type Method = { args: z.ZodType<unknown[]>; result: z.ZodType };
@@ -19,18 +20,17 @@ export const ui = {
   },
 } satisfies Contract;
 
-type Methods<C extends Contract, Async extends boolean> = {
+type Awaitable<T> = T | Promise<T>;
+
+export type Handlers<C extends Contract> = {
   [N in keyof C]: {
     [M in keyof C[N]]: (
       ...args: z.infer<C[N][M]["args"]>
-    ) => Async extends true
-      ? Promise<z.infer<C[N][M]["result"]>>
-      : z.infer<C[N][M]["result"]> | Promise<z.infer<C[N][M]["result"]>>;
+    ) => Awaitable<z.infer<C[N][M]["result"]>>;
   };
 };
 
-export type Remote<C extends Contract> = Methods<C, true>;
-export type Handlers<C extends Contract> = Methods<C, false>;
+export type Remote<C extends Contract> = RemoteRPC<Handlers<C>>;
 
 const request = z.object({
   namespace: z.string(),

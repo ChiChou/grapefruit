@@ -1,17 +1,6 @@
 import ObjC from "frida-objc-bridge";
-
-export interface UIDeviceInfo {
-  name: string;
-  model: string;
-  localizedModel: string;
-  systemName: string;
-  systemVersion: string;
-  identifierForVendor: string;
-  batteryLevel: number;
-  batteryState: string;
-  userInterfaceIdiom: string;
-  isMultitaskingSupported: boolean;
-}
+import type { UIDeviceInfo } from "../../contracts/fruity/modules/uidevice.js";
+export type { UIDeviceInfo };
 
 const BATTERY_STATES: Record<number, string> = {
   0: "Unknown",

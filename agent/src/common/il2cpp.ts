@@ -3,73 +3,26 @@
 // https://github.com/vfsfitvnm/frida-il2cpp-bridge
 
 import "frida-il2cpp-bridge";
-
-export interface Il2CppAssemblyInfo {
-  name: string;
-  classCount: number;
-}
-
-export interface Il2CppClassInfo {
-  name: string;
-  fullName: string;
-  namespace: string | undefined;
-  assemblyName: string;
-  isAbstract: boolean;
-  isEnum: boolean;
-  isInterface: boolean;
-  isStruct: boolean;
-  isValueType: boolean;
-  isGeneric: boolean;
-  instanceSize: number;
-}
-
-export interface Il2CppFieldInfo {
-  name: string;
-  typeName: string;
-  offset: number;
-  isStatic: boolean;
-  isLiteral: boolean;
-  modifier: string | undefined;
-}
-
-export interface Il2CppMethodInfo {
-  name: string;
-  returnType: string;
-  parameters: { name: string; typeName: string }[];
-  rva: string;
-  address: string;
-  isStatic: boolean;
-  isGeneric: boolean;
-  modifier: string | undefined;
-}
-
-export interface Il2CppClassDetail {
-  info: Il2CppClassInfo;
-  parent: string | null;
-  interfaces: string[];
-  nestedClasses: string[];
-  fields: Il2CppFieldInfo[];
-  methods: Il2CppMethodInfo[];
-}
-
-export interface Il2CppGCStats {
-  heapSize: string;
-  usedHeapSize: string;
-  isEnabled: boolean;
-  isIncremental: boolean;
-}
-
-export interface Il2CppRuntimeInfo {
-  unityVersion: string;
-  moduleName: string;
-  moduleBase: string;
-  moduleSize: number;
-  appIdentifier: string;
-  appVersion: string;
-  appDataPath: string | null;
-  assemblyCount: number;
-  gc: Il2CppGCStats;
-}
+import type {
+  Il2CppAssemblyInfo,
+  Il2CppClassInfo,
+  Il2CppFieldInfo,
+  Il2CppMethodInfo,
+  Il2CppClassDetail,
+  Il2CppGCStats,
+  Il2CppRuntimeInfo,
+  FieldValue,
+} from "../contracts/common/il2cpp.js";
+export type {
+  Il2CppAssemblyInfo,
+  Il2CppClassInfo,
+  Il2CppFieldInfo,
+  Il2CppMethodInfo,
+  Il2CppClassDetail,
+  Il2CppGCStats,
+  Il2CppRuntimeInfo,
+  FieldValue,
+};
 
 let initialized = false;
 let detected = false;
@@ -307,13 +260,6 @@ export function gcToggle(enabled: boolean) {
   return withIl2Cpp(() => {
     Il2Cpp.gc.isEnabled = enabled;
   });
-}
-
-export interface FieldValue {
-  name: string;
-  type: string;
-  value: string | null;
-  error?: string;
 }
 
 export function statics(assemblyName: string, fullName: string) {
