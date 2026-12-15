@@ -6,20 +6,19 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
-const api = `http://localhost:${process.env.PORT || 31337}`;
+const api = `http://127.0.0.1:${process.env.BACKEND_PORT || process.env.PORT || 31337}`;
 
 // https://vite.dev/config/
 export default defineConfig({
   server: {
+    port: Number(process.env.WEB_PORT || 5173),
     proxy: {
       "/api": {
         target: api,
-        changeOrigin: true,
         secure: false,
       },
       "/socket.io/": {
         target: api,
-        changeOrigin: true,
         secure: false,
         ws: true,
       },

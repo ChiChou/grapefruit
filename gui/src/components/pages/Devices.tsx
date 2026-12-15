@@ -1,12 +1,18 @@
 import io from "socket.io-client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TriangleAlert, RefreshCw, Plus, Ellipsis, Smartphone, Monitor, Network } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useDevices } from "@/lib/use-devices";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle, DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,16 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface Device {
-  id: string;
-  type: "usb" | "local" | "remote";
-  removable: boolean;
-  name: string;
-}
-
 export function Devices() {
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const [ipAddress, setIpAddress] = useState("");
   const { udid } = useParams();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -34,39 +31,11 @@ export function Devices() {
     isFetching,
     error,
     refetch,
-  } = useQuery<Device[], Error>({
-    queryKey: ["devices"],
-    queryFn: async () => {
-      const res = await fetch("/api/devices");
-      if (!res.ok) {
-        throw new Error(t("failed_to_fetch_devices"));
-      }
-      return res.json();
-    },
-  });
-
-  const addDeviceMutation = useMutation({
-    mutationFn: async (ip: string) => {
-      const response = await fetch(`/api/devices/remote/${ip}`, {
-        method: "PUT",
-      });
-      if (response.status !== 204) {
-        throw new Error("Failed to add remote device");
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["devices"] });
-      setAddMenuOpen(false);
-      setIpAddress("");
-    },
-    onError: (error) => {
-      toast.error(error.message);
-    },
-  });
+  } = useDevices();
 
   const deleteDeviceMutation = useMutation({
     mutationFn: async (ip: string) => {
-      const response = await fetch(`/api/devices/remote/${ip}`, {
+      const response = await fetch(`/api/devices/remote/${encodeURIComponent(ip)}`, {
         method: "DELETE",
       });
       if (!response.ok) {
@@ -80,15 +49,6 @@ export function Devices() {
       toast.error(error.message);
     },
   });
-
-  const handleAddRemoteDevice = () => {
-    if (!ipAddress.trim()) return;
-    addDeviceMutation.mutate(ipAddress);
-  };
-
-  const handleDeleteRemoteDevice = (ip: string) => {
-    deleteDeviceMutation.mutate(ip);
-  };
 
   useEffect(() => {
     const socket = io("/devices").on("change", () => {
@@ -114,50 +74,7 @@ export function Devices() {
         >
           <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
         </Button>
-        <DropdownMenu open={addMenuOpen} onOpenChange={setAddMenuOpen}>
-          <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon-sm" className="h-7 w-7" aria-label={t("add_device")} title={t("add_device")} />}
-          >
-            <Plus className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-64 p-4">
-            <div className="space-y-3">
-              <label htmlFor="remote-address" className="text-sm font-medium">
-                {t("add_remote_device")}
-              </label>
-              <input
-                id="remote-address"
-                type="text"
-                placeholder={t("ip_address")}
-                value={ipAddress}
-                onChange={(e) => setIpAddress(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleAddRemoteDevice();
-                }}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              />
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  onClick={handleAddRemoteDevice}
-                  disabled={addDeviceMutation.isPending || !ipAddress.trim()}
-                >
-                  {t("confirm")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setAddMenuOpen(false);
-                    setIpAddress("");
-                  }}
-                >
-                  {t("cancel")}
-                </Button>
-              </div>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <AddDevice />
       </div>
       {error && <p role="alert" className="px-2 py-2 text-xs text-destructive">{error.message}</p>}
       {loading ? (
@@ -198,7 +115,7 @@ export function Devices() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
-                      onClick={() => handleDeleteRemoteDevice(device.id)}
+                      onClick={() => deleteDeviceMutation.mutate(device.id)}
                       className="text-destructive focus:text-destructive"
                     >
                       {t("disconnect")}
@@ -211,5 +128,85 @@ export function Devices() {
         </ul>
       )}
     </>
+  );
+}
+
+function AddDevice() {
+  const { t } = useTranslation();
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const host = String(data.get("host")).trim();
+    if (!host || pending) return;
+    setPending(true);
+    try {
+      const file = data.get("certificate");
+      let certificate: string | undefined;
+      if (file instanceof File && file.name) {
+        if (!file.size || file.size > 48 * 1024) throw new Error(t("remote_bad_certificate"));
+        certificate = (await file.text()).trim();
+        if (!/^-----BEGIN CERTIFICATE-----\r?\n[A-Za-z0-9+/=\r\n]+\r?\n-----END CERTIFICATE-----$/.test(certificate)) {
+          throw new Error(t("remote_bad_certificate"));
+        }
+      }
+      const response = await fetch(`/api/devices/remote/${encodeURIComponent(host)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          certificate,
+          origin: String(data.get("origin")).trim() || undefined,
+          token: data.get("token") || undefined,
+        }),
+      });
+      if (!response.ok) throw new Error(t("remote_failed"));
+      form.reset();
+      setOpen(false);
+      void client.invalidateQueries({ queryKey: ["devices"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("remote_failed"));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" className="h-7 w-7" aria-label={t("add_device")} title={t("add_device")} />}>
+        <Plus className="h-4 w-4" />
+      </DialogTrigger>
+      <DialogContent initialFocus={false} className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{t("add_remote_device")}</DialogTitle>
+          <DialogDescription>{t("remote_security_hint")}</DialogDescription>
+        </DialogHeader>
+        <form className="grid gap-4" autoComplete="off" onSubmit={submit}>
+          <label className="grid gap-1.5">
+            {t("remote_host")}
+            <Input autoFocus required id="remote-address" name="host" placeholder="192.168.1.20:27042" />
+          </label>
+          <label className="grid gap-1.5">
+            {t("remote_certificate")}
+            <Input type="file" name="certificate" accept=".pem,.crt,.cer" />
+          </label>
+          <label className="grid gap-1.5">
+            {t("remote_origin")}
+            <Input name="origin" spellCheck={false} placeholder="https://igf.example.com" />
+          </label>
+          <label className="grid gap-1.5">
+            {t("remote_token")}
+            <Input type="password" autoComplete="new-password" name="token" />
+          </label>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" type="button" />}>{t("cancel")}</DialogClose>
+            <Button type="submit" disabled={pending}>{t("confirm")}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }

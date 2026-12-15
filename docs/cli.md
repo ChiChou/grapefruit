@@ -116,6 +116,47 @@ The browser interface and REST endpoints remain available for interactive work.
 Its inspector RPC is independent of the smaller capture daemon protocol. The
 browser's saved hook configuration is not restored or overwritten by CLI sessions.
 
+### Web access and CSRF
+
+**Warning** — `--host` and `HOST` are supported. A non-loopback bind
+exposes unauthenticated device and project access. Keep the listener
+private even when a proxy handles login.
+
+Use `--origin https://igf.example.com` behind a reverse proxy. Include a
+non-default port if needed. Omit paths and trailing slashes. Preserve
+the browser's Host and Origin headers. IGF ignores forwarded host headers.
+For direct TCP access, use the configured hostname or the destination IP
+and port. Loopback also accepts localhost. Set `WEB_PORT` on both dev
+servers if Vite uses a port other than 5173.
+
+State-changing HTTP requests and WebSocket upgrades require an exact
+matching Origin. Non-browser API clients must supply that header too.
+IGF checks polling requests as well as upgrades and rejects cross-origin
+Fetch Metadata, including same-site requests from another port or subdomain.
+
+On Unix, `--socket /run/igf/web.sock --origin https://igf.example.com`
+uses a filesystem socket instead of TCP, disables browser launch and
+requires an existing private parent directory. Do not combine `--socket`
+with `--host` or `--port`. See [Docker and Caddy](../docker/README.md).
+
+### Wireless device security
+
+In **Add device**, enter a reachable host and optional port. Match these
+optional fields to frida-server on the device.
+
+| Device option | GUI field | Value |
+|---|---|---|
+| `--certificate` | Public TLS certificate | One PEM-encoded public certificate. Never upload the server's private key. |
+| `--origin` | Frida origin | The exact string expected by frida-server, independent of the browser origin configured on `igf serve`. |
+| `--token` | Access token | The device's secret token. Use TLS to protect it in transit. |
+
+The REST route `PUT /api/devices/remote/:hostname` accepts an optional
+JSON body containing `certificate` (PEM text), `origin` and `token`.
+An empty body keeps the original connection defaults. Credentials are
+passed to the device manager in memory. IGF does not save them to the
+project or include them in the URL. Disconnect and add the device again
+to change its connection settings.
+
 ## Runtime capture over MCP
 
 `igf mcp --project /absolute/path/to/.igf` exposes Grapefruit's bounded runtime

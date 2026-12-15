@@ -1,4 +1,5 @@
-import { serve } from "@hono/node-server";
+import { once } from "node:events";
+import { address, http, listen, loopback, origin } from "./lib/web.ts";
 import { serveStatic } from "@hono/node-server/serve-static";
 
 import app from "./app.ts";
@@ -7,15 +8,6 @@ import env from "./lib/env.ts";
 import getVersion from "./lib/version.ts";
 import open from "./lib/open.ts";
 import { asset } from "./lib/assets.ts";
-
-{
-  if (!["16", "17"].includes(String(env.frida))) {
-    console.error(
-      "Invalid Frida version specified. Use --frida 16 or --frida 17.",
-    );
-    process.exit(1);
-  }
-}
 
 {
   function serveWeb(root: string) {
@@ -30,32 +22,35 @@ import { asset } from "./lib/assets.ts";
   }
 }
 
-const server = serve(
-  {
-    fetch: app.fetch,
-    port: env.port,
-    hostname: env.host,
-  },
-  async (info) => {
-    const {
-      default: { version },
-    } = await import("../package.json", { with: { type: "json" } });
-    const fridaVer = await getVersion(env.frida === 16 ? "frida16" : "frida");
-    const host = info.family === "IPv6" ? `[${info.address}]` : info.address;
+const config = {
+  ...env,
+  origin: env.origin === undefined ? undefined : origin(env.origin),
+};
+const server = http(app.fetch, config);
+attach(server, config);
+listen(server, config);
+await once(server, "listening");
+const info = server.address()!;
+if (typeof info !== "string" && !loopback(info.address)) {
+  console.warn(
+    `WARNING: IGF is listening on ${info.address} without authentication. ` +
+    "Anyone who can reach this port can control connected devices and access project data. " +
+    "Restrict the port to a trusted network or use an authenticated reverse proxy.",
+  );
+}
 
-    // prettier-ignore
-    console.info(`
+const {
+  default: { version },
+} = await import("../package.json", { with: { type: "json" } });
+const fridaVer = await getVersion(env.frida === 16 ? "frida16" : "frida");
+const url = config.origin ?? address(env.host, env.port);
+console.info(`
 Grapefruit v${version} (Frida ${fridaVer})
 
-  Web UI  http://${host}:${info.port}
-  API     http://${host}:${info.port}/api${env.dev ? "\n  Mode    development" : ""}
+  Web UI  ${url}
+  API     ${url}/api${env.socket ? "\n  Socket  " + env.socket : ""}${env.dev ? "\n  Mode    development" : ""}
 `);
-
-    const url = `http://${host}:${info.port}`;
-    if (!env.noOpen) open(url);
-    attach(server);
-  },
-);
+if (!env.noOpen && !env.socket) open(url);
 
 for (const sig of ["SIGINT", "SIGTERM", "SIGBEAK"]) {
   process.on(sig, () => {

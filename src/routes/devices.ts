@@ -1,3 +1,4 @@
+import { remote } from "./remote.ts";
 import { Hono } from "hono";
 import frida from "../lib/xvii.ts";
 import {
@@ -6,7 +7,6 @@ import {
   process as serializeProcess,
 } from "../lib/serializer.ts";
 import * as middleware from "../lib/middleware.ts";
-import env from "../lib/env.ts";
 
 const manager = frida.getDeviceManager();
 
@@ -97,26 +97,6 @@ const routes = new Hono()
       return c.json({ error: "failed to kill process" }, 500);
     }
   })
-  .put("/devices/remote/:hostname", async (c) => {
-    const hostname = c.req.param("hostname");
-    await manager.addRemoteDevice(hostname);
-    return c.body(null, 204);
-  })
-  .delete("/devices/remote/:hostname", async (c) => {
-    const hostname = c.req.param("hostname");
-    const deviceExists = await manager
-      .getDeviceById(hostname, env.timeout)
-      .then((dev) => dev.type === "remote")
-      .catch(() => false);
-
-    if (deviceExists) {
-      const prefix = "socket@";
-      const host = hostname.substring(prefix.length);
-      await manager.removeRemoteDevice(host);
-      return c.body(null, 204);
-    } else {
-      return c.json({ error: "remote device not found" }, 404);
-    }
-  });
+  .route("/devices/remote", remote(manager));
 
 export default routes;

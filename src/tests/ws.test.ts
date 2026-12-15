@@ -11,10 +11,14 @@ import { deviceId, live, target } from "./helpers/device.ts";
 
 async function server(t: TestContext) {
   const http = createServer();
-  const io = attach(http);
+  const io = attach(http, { host: "127.0.0.1" });
   t.after(() => new Promise<void>((resolve) => io.close(() => resolve())));
   await new Promise<void>((resolve) => http.listen(0, "127.0.0.1", resolve));
   return `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+}
+
+function client(url: string, options: Parameters<typeof ioc>[1] = {}) {
+  return ioc(url, { extraHeaders: { Origin: new URL(url).origin }, ...options });
 }
 
 function event(socket: Socket, name: string, timeout = 5000) {
@@ -49,7 +53,7 @@ function rpc<T>(socket: Socket, ns: string, method: string, args: unknown[] = []
 
 describe("socket.io", () => {
   it("rejects the removed live radare2 namespace", { timeout: 10_000 }, async (t) => {
-    const socket = ioc(`${await server(t)}/r2`, { reconnection: false });
+    const socket = client(`${await server(t)}/r2`, { reconnection: false });
     try {
       await assert.rejects(event(socket, "connect"), /Invalid namespace/);
     } finally {
@@ -59,7 +63,7 @@ describe("socket.io", () => {
 
   it("notifies clients on device changes", { timeout: 10_000 }, async (t) => {
     const origin = await server(t);
-    const socket = ioc(`${origin}/devices`);
+    const socket = client(`${origin}/devices`);
     const manager = frida.getDeviceManager();
     const address = new URL(origin).host;
     try {
@@ -74,7 +78,7 @@ describe("socket.io", () => {
   });
 
   it("rejects sessions with missing parameters", { timeout: 10_000 }, async (t) => {
-    const socket = ioc(`${await server(t)}/session`, { query: { device: "fake" } });
+    const socket = client(`${await server(t)}/session`, { query: { device: "fake" } });
     try {
       await event(socket, "invalid");
     } finally {
@@ -84,7 +88,7 @@ describe("socket.io", () => {
 
   it("reads files and resources and evaluates the REPL over a live session", { ...live, timeout: 60_000 }, async (t) => {
     const { pid } = await target();
-    const socket = ioc(`${await server(t)}/session`, {
+    const socket = client(`${await server(t)}/session`, {
       query: { device: deviceId, platform: "fruity", mode: "daemon", pid: String(pid), name: "e2e" },
     });
     try {
@@ -112,5 +116,36 @@ describe("socket.io", () => {
     } finally {
       socket.disconnect();
     }
+  });
+});
+
+describe("Socket.IO origin policy", () => {
+  it("checks direct WebSocket upgrades, including missing and null origins", { timeout: 10000 }, async (t) => {
+    const url = await server(t);
+    for (const origin of [undefined, "null", "https://other.example", url]) {
+      const socket = ioc(url + "/devices", {
+        transports: ["websocket"], forceNew: true, reconnection: false,
+        extraHeaders: origin ? { Origin: origin } : {},
+      });
+      try {
+        if (origin === url) await event(socket, "connect");
+        else await assert.rejects(event(socket, "connect"), /websocket error/i);
+      } finally {
+        socket.disconnect();
+      }
+    }
+  });
+
+  it("checks polling on handshake and subsequent requests", async (t) => {
+    const url = await server(t);
+    const path = url + "/socket.io/?EIO=4&transport=polling";
+    const foreign = { Origin: "https://other.example" };
+    assert.equal((await fetch(path, { headers: foreign })).ok, false);
+    const response = await fetch(path);
+    assert.equal(response.status, 200);
+    const { sid } = JSON.parse((await response.text()).slice(1));
+    const poll = path + "&sid=" + sid;
+    assert.equal((await fetch(poll, { method: "POST", headers: foreign, body: "1" })).ok, false);
+    assert.equal((await fetch(poll, { method: "POST", headers: { Origin: url }, body: "1" })).ok, true);
   });
 });

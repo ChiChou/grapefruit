@@ -64,6 +64,8 @@ Options:
   --frida <16 | 17>      Frida version to use (default: 17)
   --host <host>          Host to bind (default: 127.0.0.1)
   --port <port>          Port to bind (default: 31337)
+  --socket <path>        Unix socket instead of TCP (requires --origin)
+  --origin <url>         Exact browser origin behind a reverse proxy
   --project <path>       Project directory for data/cache/logs (default: .igf in cwd)
   --no-open              Do not open browser on startup
   --help, -h             Show help message
@@ -74,6 +76,8 @@ Options:
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `HOST` | Server bind address | `127.0.0.1` |
+| `IGF_SOCKET` | Absolute Unix socket path | Unset |
+| `IGF_ORIGIN` | Exact public browser origin | Derived from TCP listener |
 | `PORT` | Server port | `31337` |
 | `FRIDA_VERSION` | Frida major version (`16` or `17`) | `17` |
 | `FRIDA_TIMEOUT` | Frida operation timeout (ms) | `1000` |
@@ -172,9 +176,19 @@ Rather than shipping brittle built-in bypasses, Grapefruit focuses on instrument
 
 ## Security
 
-Grapefruit binds to `127.0.0.1` by default and has **no built-in authentication**. The web UI and API are accessible to any local process. While cross-origin requests are blocked by default (no CORS headers, Socket.IO rejects cross-origin connections), this alone is not sufficient for a shared or remote environment.
+**Warning** — Grapefruit has no built-in authentication. Keep the default
+`127.0.0.1` binding for local use. Anyone who can reach the listener can
+control connected devices and access project data. This includes local
+processes. `--host 0.0.0.0`, `--host ::` and other non-loopback bindings
+expose the service to the network. IGF prints a startup warning for these
+bindings.
 
-**If you need remote access or multi-user security**, put Grapefruit behind an authenticated reverse proxy such as [Caddy](https://caddyserver.com) for TLS, access control, and logging. **Do not expose Grapefruit directly to the network without authentication.**
+IGF checks the HTTP host and browser origin on the web interface and
+Socket.IO. CSRF protection cannot authenticate users or stop a direct
+client from sending its own headers. For remote use, put an authenticated
+TLS proxy in front of IGF and prevent direct access to the backend.
+See the [Docker Compose and Unix socket example](docker/README.md) and
+[wireless device security settings](docs/cli.md#wireless-device-security).
 
 ## License
 

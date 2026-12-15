@@ -1,0 +1,8 @@
+**
+!package.json
+!package-lock.json
+!dist/**
+!gui/dist/**
+!agent/dist/**
+!drizzle/**
+!signatures/signatures.db

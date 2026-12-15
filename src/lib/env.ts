@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -12,6 +11,8 @@ const production = process.env.NODE_ENV === "production";
 const mapping = {
   frida: "FRIDA_VERSION",
   host: "HOST",
+  socket: "IGF_SOCKET",
+  origin: "IGF_ORIGIN",
   port: "PORT",
   project: "PROJECT_DIR",
 } as const;
@@ -28,8 +29,11 @@ for (const [argKey, envKey] of Object.entries(mapping)) {
 const defaultHost = "127.0.0.1";
 const host =
   (typeof argv.host === "string" ? argv.host : process.env.HOST) || defaultHost;
-const port = parseInt(argv.port as string, 10) || 31337;
-const frontend = dev ? 3000 : port;
+const socket = typeof argv.socket === "string" ? argv.socket : process.env.IGF_SOCKET;
+const origin = typeof argv.origin === "string" ? argv.origin : process.env.IGF_ORIGIN;
+if (socket && (argv.host !== undefined || argv.port !== undefined)) {
+  throw new Error("--socket cannot be combined with --host or --port");
+}
 const envAsNumber = (name: string, defaultValue: number) =>
   parseInt(process.env[name.toUpperCase()] || "0") || defaultValue;
 
@@ -52,8 +56,10 @@ export default {
   dev,
   production,
   host,
-  port: envAsNumber(dev ? "BACKEND_PORT" : "PORT", port),
-  frontend: envAsNumber("WEB_PORT", frontend),
+  socket,
+  origin,
+  port: parseInt(argv.port as string, 10) || envAsNumber(dev ? "BACKEND_PORT" : "PORT", 31337),
+  devPort: dev ? envAsNumber("WEB_PORT", 5173) : undefined,
   timeout: envAsNumber("FRIDA_TIMEOUT", 1000),
   noOpen,
   workdir,

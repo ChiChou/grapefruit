@@ -8,10 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Input } from "@/components/ui/input";
 import type { DeviceInfo } from "@/types/device";
 
-interface Device {
-  id: string;
-  name: string;
-}
+import { useDevices } from "@/lib/use-devices";
 
 interface Target {
   name: string;
@@ -56,11 +53,7 @@ function Picker({ search, close }: { search: React.RefObject<HTMLInputElement | 
   const [view, setView] = useState<"apps" | "processes">(current?.mode === "daemon" || location.pathname.endsWith("/processes") ? "processes" : "apps");
   const [queries, setQueries] = useState({ apps: "", processes: "" });
   const list = useRef<HTMLUListElement>(null);
-  const devices = useQuery({
-    queryKey: ["devices"],
-    queryFn: ({ signal }) => read<Device[]>("/api/devices", t("failed_to_fetch_devices"), signal),
-    refetchInterval: 5000,
-  });
+  const devices = useDevices(5000);
   const device = devices.data?.find((item) => item.id === selected)?.id ?? devices.data?.[0]?.id;
   const info = useQuery({
     queryKey: ["deviceInfo", device],

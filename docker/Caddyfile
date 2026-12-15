@@ -1,0 +1,11 @@
+{
+	skip_install_trust
+}
+
+https://{$IGF_DOMAIN} {
+	tls internal
+	basic_auth {
+		operator {$IGF_PASSWORD_HASH}
+	}
+	reverse_proxy unix//run/igf/web.sock
+}

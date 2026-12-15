@@ -52,7 +52,7 @@ Usage:
   igf evidence --help
   igf daemon stop
   igf setup [SKILL ...] [--agent claude|codex] [--global] [--list]
-  igf serve [--host HOST] [--port PORT] [--no-open]
+  igf serve [--host HOST] [--port PORT] [--socket PATH] [--origin URL] [--no-open]
 
 Options:
   -L, --label NAME     Daemon label (default: default)

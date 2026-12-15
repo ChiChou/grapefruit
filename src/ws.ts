@@ -1,11 +1,19 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { allowed, type Web } from "./lib/web.ts";
 import { type ServerType } from "@hono/node-server";
 import { Server } from "socket.io";
 
 import { manager, parse, connect } from "./session.ts";
 import type { SessionData, ClientToServerEvents, ServerToClientEvents } from "./types.ts";
 
-export default function attach(server: ServerType) {
-  const io = new Server<ClientToServerEvents, ServerToClientEvents & { change: () => void }, {}, SessionData>(server);
+export default function attach(server: ServerType, config: Web) {
+  const io = new Server<ClientToServerEvents, ServerToClientEvents & { change: () => void }, {}, SessionData>(server, {
+    serveClient: false,
+  });
+  // Engine.IO handles polling and upgrades outside the HTTP router.
+  io.engine.use((req: IncomingMessage, _res: ServerResponse, next: (err?: Error) => void) => {
+    next(allowed(req, config) ? undefined : new Error("Forbidden"));
+  });
 
   function onDeviceChange() {
     console.debug("Device manager changed, notifying clients");

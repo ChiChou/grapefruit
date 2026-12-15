@@ -1,0 +1,37 @@
+services:
+  igf:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      IGF_ORIGIN: "https://${IGF_DOMAIN:?Set IGF_DOMAIN}"
+    volumes:
+      - socket:/run/igf
+      - project:/data
+    healthcheck:
+      test: ["CMD", "test", "-S", "/run/igf/web.sock"]
+      interval: 5s
+      timeout: 2s
+      retries: 6
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on:
+      igf:
+        condition: service_healthy
+    environment:
+      IGF_DOMAIN: "${IGF_DOMAIN:?Set IGF_DOMAIN}"
+      IGF_PASSWORD_HASH: "${IGF_PASSWORD_HASH:?Set IGF_PASSWORD_HASH}"
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - socket:/run/igf:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  socket:
+  project:
+  caddy-data:
+  caddy-config:
