@@ -23,7 +23,10 @@ import { asset } from "./lib/assets.ts";
 }
 
 const config = {
-  ...env,
+  host: env.host,
+  port: env.port,
+  socket: env.socket,
+  devPort: env.devPort,
   origin: env.origin === undefined ? undefined : origin(env.origin),
 };
 const server = http(app.fetch, config);
@@ -43,14 +46,14 @@ const {
   default: { version },
 } = await import("../package.json", { with: { type: "json" } });
 const fridaVer = await getVersion(env.frida === 16 ? "frida16" : "frida");
-const url = config.origin ?? address(env.host, env.port);
+const url = config.origin ?? address(config.host, config.port);
 console.info(`
 Grapefruit v${version} (Frida ${fridaVer})
 
   Web UI  ${url}
-  API     ${url}/api${env.socket ? "\n  Socket  " + env.socket : ""}${env.dev ? "\n  Mode    development" : ""}
+  API     ${url}/api${config.socket ? "\n  Socket  " + config.socket : ""}${env.dev ? "\n  Mode    development" : ""}
 `);
-if (!env.noOpen && !env.socket) open(url);
+if (!env.noOpen && !config.socket) open(url);
 
 for (const sig of ["SIGINT", "SIGTERM", "SIGBEAK"]) {
   process.on(sig, () => {

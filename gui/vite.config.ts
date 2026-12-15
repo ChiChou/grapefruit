@@ -15,11 +15,9 @@ export default defineConfig({
     proxy: {
       "/api": {
         target: api,
-        secure: false,
       },
       "/socket.io/": {
         target: api,
-        secure: false,
         ws: true,
       },
     },

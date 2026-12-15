@@ -77,13 +77,13 @@ export function StatusBar() {
 
   const killProcessMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(`/api/device/${device}/kill/${pid}`, {
+      const res = await fetch(`/api/device/${encodeURIComponent(device!)}/kill/${pid}`, {
         method: "POST",
       });
       if (!res.ok) throw new Error("Failed to kill process");
     },
     onSuccess: () => {
-      navigate(`/list/${device}/apps`);
+      navigate(`/list/${encodeURIComponent(device!)}/apps`);
     },
   });
 
@@ -94,7 +94,7 @@ export function StatusBar() {
 
   const handleDetach = () => {
     if (device) {
-      navigate(`/list/${device}/apps`);
+      navigate(`/list/${encodeURIComponent(device)}/apps`);
     }
   };
 

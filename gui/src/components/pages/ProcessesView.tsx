@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { useParams, Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertCircleIcon, ArrowUpDown, XCircle } from "lucide-react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -22,16 +22,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-interface Process {
-  name: string;
-  pid: number;
-  path?: string;
-  user?: string;
-  ppid?: number;
-  started?: string;
-}
-
 import { useDevice } from "./DeviceLayout";
+import { useProcesses } from "@/lib/use-devices";
+import type { Process } from "@/types/device";
 
 type SortField = "pid" | "name" | "user" | "path";
 type SortDirection = "asc" | "desc";
@@ -50,7 +43,7 @@ export function ProcessesView() {
 
   const killProcessMutation = useMutation({
     mutationFn: async (pid: number) => {
-      const res = await fetch(`/api/device/${udid}/kill/${pid}`, { method: "POST" });
+      const res = await fetch(`/api/device/${encodeURIComponent(udid!)}/kill/${pid}`, { method: "POST" });
       if (!res.ok) throw new Error("Failed to kill process");
       return pid;
     },
@@ -73,16 +66,7 @@ export function ProcessesView() {
     data: processes = [],
     isLoading: processesLoading,
     error: processesError,
-  } = useQuery<Process[], Error>({
-    queryKey: ["processes", udid],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/device/${udid}/processes`, { signal });
-      if (!res.ok) throw new Error(t("failed_to_fetch_processes"));
-      return res.json();
-    },
-    enabled: !!udid,
-    refetchInterval: 5000,
-  });
+  } = useProcesses(udid, { refetchInterval: 5000 });
 
   const loading = infoLoading || processesLoading;
   const error = infoError || processesError;
@@ -180,7 +164,7 @@ export function ProcessesView() {
               <TableRow key={process.pid} className="h-10">
                 <TableCell>
                   <Link
-                    to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
+                    to={`/workspace/${platform}/${encodeURIComponent(udid!)}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
                     className="text-amber-600 dark:text-amber-400 hover:underline"
                   >
                     {process.pid}
@@ -188,7 +172,7 @@ export function ProcessesView() {
                 </TableCell>
                 <TableCell>
                   <Link
-                    to={`/workspace/${platform}/${udid}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
+                    to={`/workspace/${platform}/${encodeURIComponent(udid!)}/daemon/${process.pid}?name=${encodeURIComponent(process.name)}`}
                     className="block truncate"
                     title={process.name}
                   >

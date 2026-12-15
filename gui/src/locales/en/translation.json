@@ -62,6 +62,7 @@
   "remote_security_hint": "Security fields are optional. Match the settings on frida-server. Use TLS to protect the token and never upload a private key.",
   "remote_bad_certificate": "Choose a single public PEM certificate without a private key.",
   "remote_failed": "Could not add the device. Check the address and security settings.",
+  "remote_remove_failed": "Could not remove the remote device.",
   "ip_address": "IP address",
   "confirm": "Confirm",
   "yes": "Yes",

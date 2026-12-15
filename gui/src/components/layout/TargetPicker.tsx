@@ -1,27 +1,12 @@
 import { useRef, useState } from "react";
 import { Link, useLocation, useMatch, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown, ExternalLink, Loader2, MonitorSmartphone, RefreshCw, Search, Smartphone, Terminal } from "lucide-react";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
-import type { DeviceInfo } from "@/types/device";
-
-import { useDevices } from "@/lib/use-devices";
-
-interface Target {
-  name: string;
-  pid: number;
-  identifier?: string;
-  path?: string;
-}
-
-async function read<T>(url: string, message: string, signal: AbortSignal): Promise<T> {
-  const res = await fetch(url, { signal });
-  if (!res.ok) throw new Error(message);
-  return res.json();
-}
+import type { Target } from "@/types/device";
+import { useApps, useDeviceInfo, useDevices, useProcesses } from "@/lib/use-devices";
 
 const focus = "outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -55,27 +40,21 @@ function Picker({ search, close }: { search: React.RefObject<HTMLInputElement | 
   const list = useRef<HTMLUListElement>(null);
   const devices = useDevices(5000);
   const device = devices.data?.find((item) => item.id === selected)?.id ?? devices.data?.[0]?.id;
-  const info = useQuery({
-    queryKey: ["deviceInfo", device],
-    queryFn: ({ signal }) => read<DeviceInfo>(`/api/device/${encodeURIComponent(device!)}/info`, t("failed_to_fetch_device_info"), signal),
-    enabled: !!device,
-    staleTime: 30_000,
-  });
+  const info = useDeviceInfo(device);
   const override = device === routeDevice ? params.get("platform") : null;
   const platform = device === current?.device ? current?.platform
     : override === "droid" || override === "fruity" ? override
     : info.data?.os?.name?.toLowerCase().includes("android") ? "droid" : "fruity";
-  const targets = useQuery({
-    queryKey: view === "apps" ? ["apps", device, override] : ["processes", device],
-    queryFn: ({ signal }) => read<Target[]>(`/api/device/${encodeURIComponent(device!)}/${view}${view === "apps" && override ? `?platform=${encodeURIComponent(override)}` : ""}`, t(view === "apps" ? "failed_to_fetch_apps" : "failed_to_fetch_processes"), signal),
-    enabled: !!device && !!info.data,
-    refetchInterval: 5000,
-  });
+  const enabled = !!info.data;
+  const apps = useApps(device, override, { enabled: enabled && view === "apps", refetchInterval: 5000 });
+  const processes = useProcesses(device, { enabled: enabled && view === "processes", refetchInterval: 5000 });
+  const targets = view === "apps" ? apps : processes;
   const mode = view === "apps" ? "app" : "daemon";
   const id = (item: Target) => mode === "app" ? item.identifier! : String(item.pid);
   const active = (item: Target) => current?.device === device && current?.mode === mode && current?.target === id(item);
   const query = queries[view].trim().toLowerCase();
-  const rows = (targets.data ?? []).filter((item) => [item.name, item.identifier, item.path, String(item.pid)].some((value) => value?.toLowerCase().includes(query)))
+  const source: Target[] = targets.data ?? [];
+  const rows = source.filter((item) => [item.name, item.identifier, item.path, String(item.pid)].some((value) => value?.toLowerCase().includes(query)))
     .sort((a, b) => Number(active(b)) - Number(active(a)) || Number(b.pid > 0) - Number(a.pid > 0) || a.name.localeCompare(b.name));
   const error = devices.error ?? info.error ?? targets.error;
   const loading = devices.isLoading || (!!device && (info.isLoading || targets.isLoading));

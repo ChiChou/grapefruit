@@ -62,6 +62,7 @@
   "remote_security_hint": "安全选项可留空。请与 frida-server 的设置保持一致，使用 TLS 保护令牌，切勿上传私钥。",
   "remote_bad_certificate": "请选择单个 PEM 格式的公钥证书，不能包含私钥。",
   "remote_failed": "无法添加设备，请检查地址和安全设置。",
+  "remote_remove_failed": "无法移除远程设备。",
   "ip_address": "IP 地址",
   "confirm": "确认",
   "yes": "是",

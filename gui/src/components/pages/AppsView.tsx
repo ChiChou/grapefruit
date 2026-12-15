@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, Link, useSearchParams, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { AlertCircleIcon, Grid2X2, LayoutList, Image, Plug, Play, MoreHorizontal } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Slider } from "@/components/ui/slider";
@@ -11,8 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useDevice } from "./DeviceLayout";
 import { PageChrome } from "@/components/layout/PageChrome";
-
-interface Application { name: string; identifier: string; pid: number }
+import { useApps } from "@/lib/use-devices";
 
 export function AppsView() {
   const [prefs, setPrefs] = useState(() => {
@@ -33,18 +31,7 @@ export function AppsView() {
     data: apps = [],
     isLoading: appsLoading,
     error: appsError,
-  } = useQuery<Application[], Error>({
-    queryKey: ["apps", udid, platformParam],
-    queryFn: async ({ signal }) => {
-      const url = platformParam
-        ? `/api/device/${udid}/apps?platform=${platformParam}`
-        : `/api/device/${udid}/apps`;
-      const res = await fetch(url, { signal });
-      if (!res.ok) throw new Error(t("failed_to_fetch_apps"));
-      return res.json();
-    },
-    enabled: !!udid,
-  });
+  } = useApps(udid, platformParam);
 
   const loading = infoLoading || appsLoading;
   const error = infoError || appsError;
@@ -57,8 +44,8 @@ export function AppsView() {
     );
   });
 
-
   const above = prefs.view === "above";
+  const workspace = `/workspace/${platform}/${encodeURIComponent(udid ?? "")}/app/`;
   const filtering = !!searchQuery.trim();
   const root = useRef<HTMLDivElement>(null);
   const keys = useList(root, { count: filteredApps.length, grid: true });
@@ -76,9 +63,9 @@ export function AppsView() {
         <div ref={root} {...keys} role="list" aria-label={t("apps")} className="grid content-start gap-x-4 gap-y-3" style={layout}>
           {loading ? Array.from({ length: 20 }, (_, i) => <div key={i} className={`flex items-center gap-3 p-3 ${above ? "flex-col" : ""}`}><Skeleton style={{ width: prefs.size, height: prefs.size }} className="shrink-0 rounded-xl" /><div className={`min-w-0 space-y-2 ${above ? "flex w-full flex-col items-center" : "flex-1"}`}><Skeleton className="h-4 w-28 max-w-full" /><Skeleton className="h-3 w-40 max-w-full" /></div></div>) : filteredApps.map((app, index) =>
             <div role="listitem" key={app.identifier} className="group relative min-w-0">
-              <Link data-nav-index={index} to={`/workspace/${platform}/${udid}/app/${app.identifier}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-4 py-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${above ? "h-full flex-col py-5 text-center" : "h-full"}`}>
+              <Link data-nav-index={index} to={`${workspace}${encodeURIComponent(app.identifier)}`} title={`${app.name}\n${app.identifier}`} className={`flex min-w-0 items-center gap-3 rounded-md px-4 py-4 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 ${above ? "h-full flex-col py-5 text-center" : "h-full"}`}>
                 <div className="relative shrink-0">
-                  <img src={`/api/device/${udid}/icon/${app.identifier}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
+                  <img src={`/api/device/${encodeURIComponent(udid ?? "")}/icon/${encodeURIComponent(app.identifier)}`} alt="" loading="lazy" style={{ width: prefs.size, height: prefs.size, borderRadius: "23%" }} className="object-contain" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Crect width='48' height='48' rx='10' fill='%23888'/%3E%3C/svg%3E"; }} />
                   {app.pid !== 0 && <Badge title={`PID ${app.pid}`} aria-label={`PID ${app.pid}`} className="absolute -right-1 -top-1 bg-green-500 px-1 py-0 font-mono text-[11px] tabular-nums text-black">{app.pid}</Badge>}
                 </div>
                 <div className={`min-w-0 space-y-1 ${above ? "w-full" : "flex-1"}`}>
@@ -89,8 +76,8 @@ export function AppsView() {
               <DropdownMenu>
                 <DropdownMenuTrigger aria-label={t("app_actions", { defaultValue: "Actions for {{name}}", name: app.name })} className="absolute right-1 top-1 flex size-7 items-center justify-center rounded bg-background/90 opacity-0 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring group-hover:opacity-100 group-focus-within:opacity-100 data-popup-open:opacity-100 [@media(hover:none)]:opacity-100"><MoreHorizontal aria-hidden="true" className="size-4" /></DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-40">
-                  <DropdownMenuItem disabled={app.pid <= 0} onClick={() => navigate(`/workspace/${platform}/${udid}/app/${app.identifier}?action=attach`)}><Plug className="size-4" />{t("app_attach", "Attach")}</DropdownMenuItem>
-                  <DropdownMenuItem title={app.pid > 0 ? t("app_relaunch_hint", "Stop the running process and start a fresh session.") : undefined} onClick={() => navigate(`/workspace/${platform}/${udid}/app/${app.identifier}?action=launch`)}><Play className="size-4" />{t("app_spawn", "Spawn")}</DropdownMenuItem>
+                  <DropdownMenuItem disabled={app.pid <= 0} onClick={() => navigate(`${workspace}${encodeURIComponent(app.identifier)}?action=attach`)}><Plug className="size-4" />{t("app_attach", "Attach")}</DropdownMenuItem>
+                  <DropdownMenuItem title={app.pid > 0 ? t("app_relaunch_hint", "Stop the running process and start a fresh session.") : undefined} onClick={() => navigate(`${workspace}${encodeURIComponent(app.identifier)}?action=launch`)}><Play className="size-4" />{t("app_spawn", "Spawn")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>)}

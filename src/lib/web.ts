@@ -25,28 +25,23 @@ export function address(host: string, port: number) {
   return new URL(`http://${name}:${port}`).origin;
 }
 
+const loopbackNames = ["localhost", "127.0.0.1", "::1"];
+
 function expected(req: IncomingMessage, config: Web) {
   const host = req.headers.host?.toLowerCase();
   if (!host) return;
   if (config.origin) {
-    if (new URL(config.origin).host === host) return config.origin;
-    return;
+    return URL.parse(config.origin)?.host === host ? config.origin : undefined;
   }
 
   const { localPort, localAddress } = req.socket;
   if (!localPort || !localAddress) return;
   const ip = localAddress.replace(/^::ffff:/, "");
-  const names = [ip, config.host];
-  if (loopback(ip)) names.push("localhost");
-  for (const name of names) {
-    const url = address(name, localPort);
-    if (url === `http://${host}`) return url;
-  }
-  if (config.devPort && loopback(ip)) {
-    for (const name of ["localhost", "127.0.0.1", "::1"]) {
-      const url = address(name, config.devPort);
-      if (url === `http://${host}`) return url;
-    }
+  const matches = (names: string[], port: number) =>
+    names.some((name) => URL.parse(address(name, port))?.host === host);
+  const names = [ip, config.host, ...(loopback(ip) ? ["localhost"] : [])];
+  if (matches(names, localPort) || (config.devPort && loopback(ip) && matches(loopbackNames, config.devPort))) {
+    return `http://${host}`;
   }
 }
 

@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { NavLink, Outlet, useLocation, useOutletContext, useParams, useSearchParams } from "react-router";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import type { DeviceInfo } from "@/types/device";
+import { useDeviceInfo } from "@/lib/use-devices";
 
 interface DeviceContext {
   searchQuery: string;
@@ -30,16 +29,7 @@ function DeviceContent() {
   const [params] = useSearchParams();
   const view = pathname.endsWith("/processes") ? "processes" : "apps";
   const [queries, setQueries] = useState({ apps: "", processes: "" });
-  const { data: info, isLoading, error } = useQuery<DeviceInfo, Error>({
-    queryKey: ["deviceInfo", udid],
-    queryFn: async ({ signal }) => {
-      const res = await fetch(`/api/device/${udid}/info`, { signal });
-      if (!res.ok) throw new Error(t("failed_to_fetch_device_info"));
-      return res.json();
-    },
-    enabled: !!udid,
-    staleTime: 30_000,
-  });
+  const { data: info, isLoading, error } = useDeviceInfo(udid);
   const requested = params.get("platform");
   const platform = requested === "droid" || requested === "fruity"
     ? requested
@@ -59,7 +49,7 @@ function DeviceContent() {
           <Input data-search type="search" aria-label={searchLabel} placeholder={searchLabel} value={queries[view]} onChange={(e) => setQueries((prev) => ({ ...prev, [view]: e.target.value }))} className="h-8 pl-9 text-xs" />
         </div>
         <nav aria-label={t("device")} className="flex shrink-0 rounded-md bg-muted/50 p-0.5">
-          {(["apps", "processes"] as const).map((name) => <NavLink key={name} to={{ pathname: `/list/${udid}/${name}`, search: params.toString() }} className={({ isActive }) => `rounded px-2.5 py-1.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{t(name)}</NavLink>)}
+          {(["apps", "processes"] as const).map((name) => <NavLink key={name} to={{ pathname: `/list/${encodeURIComponent(udid ?? "")}/${name}`, search: params.toString() }} className={({ isActive }) => `rounded px-2.5 py-1.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${isActive ? "bg-accent text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>{t(name)}</NavLink>)}
         </nav>
       </header>
       <div key={view} className="min-h-0 flex-1 overflow-auto">
