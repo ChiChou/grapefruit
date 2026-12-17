@@ -3,24 +3,6 @@ name: Build Single Executable Tool
 on:
   workflow_dispatch:
   workflow_call:
-  push:
-    branches:
-      - main
-      - dev
-    paths:
-      - "src/**"
-      - "agent/**"
-      - "gui/**"
-      - "scripts/**"
-      - "externals/**"
-      - "signatures.lock.json"
-      - "package.json"
-      - "package-lock.json"
-      - "tsconfig.json"
-      - "tsdown.config.ts"
-      - "tsdown.sea.config.ts"
-      - ".github/actions/setup/**"
-      - ".github/workflows/build-cli.yml"
 
 jobs:
   assets:

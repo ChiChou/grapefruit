@@ -47,7 +47,7 @@ Display hints are defaults, not guarantees: a `char *` can point to binary data.
 
 ## Releases and updates
 
-The [workflow](../.github/workflows/signatures.yml) tests and builds on macOS when the generator or workflow changes on `main`, `dev` or a pull request. Manual runs also produce a downloadable artifact. Monthly runs publish `signatures/snapshot/*` prereleases. Update `sources.json` to advance Android inputs.
+The [workflow](../.github/workflows/signatures.yml) runs conversion tests on generator pull requests. Use `gh workflow run signatures.yml --ref <branch>` for a full build and downloadable artifact. Monthly runs publish `signatures/snapshot/*` prereleases. Update `sources.json` to advance Android inputs.
 
 1. Push a fresh dataset tag such as `signatures/v0.2.0`. The workflow uses the full tag as the SQLite version and publishes the assets without changing the latest app release. Existing assets are preserved.
 2. Download the manifest with `gh release download signatures/v0.2.0 -R ChiChou/grapefruit -p manifest.json`. In [signatures.lock.json](../signatures.lock.json), set `repository` to `ChiChou/grapefruit` and copy `version`, `sha256` and `gzipSha256` from the manifest. Keep `asset` set to `signatures.db.gz`.

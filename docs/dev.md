@@ -188,7 +188,9 @@ Outputs to `build/Release/`:
 - `igf-windows-x64.exe`
 - `igf-darwin-arm64`
 
-Release CI runs this command with Node.js 26 on native Linux, Windows, and Apple Silicon macOS runners. The local build process:
+Pushing an app tag matching `v*` builds the CLI and npm package. To check the CLI on a branch without publishing, run `gh workflow run build-cli.yml --ref <branch>`. Both use Node.js 26 on native Linux, Windows, and Apple Silicon macOS runners.
+
+The local build process includes these steps.
 
 1. Uses the built browser WASM assets
 2. Bundles the server and JavaScript dependencies into a single CommonJS entry with `tsdown`

@@ -1,14 +1,13 @@
 name: Build signature database
 on:
   push:
-    branches: [main, dev]
     tags: ['signatures/v*']
-    paths:
-      - 'signatures/**'
-      - '.github/workflows/signatures.yml'
   pull_request:
     paths:
-      - 'signatures/**'
+      - 'signatures/generator/**'
+      - 'signatures/tests/**'
+      - 'signatures/schema.sql'
+      - 'signatures/sources.json'
       - '.github/workflows/signatures.yml'
   workflow_dispatch:
   schedule:
@@ -16,7 +15,21 @@ on:
 permissions:
   contents: read
 jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-15
+    concurrency:
+      group: signatures-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s signatures/tests
+
   build:
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     timeout-minutes: 45
     defaults:

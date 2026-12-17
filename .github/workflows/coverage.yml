@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - main
-      - dev
     paths:
       - "src/**"
       - "agent/**"
@@ -25,6 +24,10 @@ on:
       - "scripts/signatures.ts"
       - "package.json"
       - "package-lock.json"
+
+concurrency:
+  group: coverage-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   coverage:
