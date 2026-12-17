@@ -20,26 +20,21 @@ function runOnMainThread<T>(fn: () => T): Promise<T> {
   });
 }
 
-function extractInterfaces(webview: Java.Wrapper): string[] {
+function extractInterfaces(webview: Java.Wrapper) {
   const interfaces: string[] = [];
   try {
     const provider = webview.mProvider.value;
-    if (provider) {
-      const awContents = provider.mAwContents.value;
-      if (awContents) {
-        const javascriptInterfaces = awContents.mJavascriptInterfaces.value;
-        if (javascriptInterfaces) {
-          const iterator = javascriptInterfaces.keySet().iterator();
-          while (iterator.hasNext()) {
-            interfaces.push(iterator.next().toString());
-          }
-        }
-      }
+    const contents = provider?.mAwContents.value;
+    const map = contents?.mJavascriptInterfaces.value;
+    if (map) {
+      const iterator = map.keySet().iterator();
+      while (iterator.hasNext()) interfaces.push(iterator.next().toString());
+      return { interfaces, interfacesComplete: true };
     }
   } catch {
-    // Ignore reflection errors — internal fields vary across OEMs
+    // Some WebView providers do not expose this map, or it changed during iteration.
   }
-  return interfaces;
+  return { interfaces, interfacesComplete: false };
 }
 
 export function list(): Promise<AndroidWebViewInfo[]> {
@@ -80,7 +75,7 @@ export function list(): Promise<AndroidWebViewInfo[]> {
           databaseEnabled: settings.getDatabaseEnabled(),
           domStorageEnabled: settings.getDomStorageEnabled(),
         },
-        interfaces: extractInterfaces(webview),
+        ...extractInterfaces(webview),
       };
     });
   });

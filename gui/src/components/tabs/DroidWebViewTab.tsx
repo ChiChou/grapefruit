@@ -1,3 +1,4 @@
+import { status } from "@/lib/webview-interfaces";
 import { Loading } from "@/components/shared/Loading";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -324,23 +325,27 @@ document.title`);
                       </Table>
                     </div>
 
-                    {selectedEntry.interfaces.length > 0 && (
-                      <div>
-                        <div className="text-sm font-medium mb-2">
-                          JavaScript Interfaces
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {selectedEntry.interfaces.map((name) => (
-                            <span
-                              key={name}
-                              className="inline-flex items-center px-2 py-0.5 text-xs rounded bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200 font-mono"
-                            >
-                              {name}
-                            </span>
-                          ))}
-                        </div>
+                    <div className="space-y-2">
+                      <div className="text-sm font-medium mb-2">
+                        {t("bridge_title")}{(selectedEntry.interfacesComplete || selectedEntry.interfaces.length > 0) && ` · ${selectedEntry.interfaces.length}`}
                       </div>
-                    )}
+                      <div className="flex flex-wrap gap-2">
+                        {selectedEntry.interfaces.map((name) => (
+                          <span
+                            key={name}
+                            className="inline-flex items-center px-2 py-0.5 text-xs rounded bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200 font-mono"
+                          >
+                            {name}
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        {t(status(selectedEntry))}
+                      </p>
+                      {!selectedEntry.settings.jsEnabled && (
+                        <p className="text-xs text-muted-foreground">{t("bridge_js_off")}</p>
+                      )}
+                    </div>
 
                     <ButtonGroup className="w-full">
                       <span className="inline-flex items-center px-2 border border-r-0 rounded-l-md bg-muted text-muted-foreground">

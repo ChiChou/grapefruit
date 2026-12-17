@@ -14,6 +14,7 @@ export interface AndroidWebViewInfo {
     domStorageEnabled: boolean;
   };
   interfaces: string[];
+  interfacesComplete?: boolean;
 }
 export declare function list(): Promise<AndroidWebViewInfo[]>;
 export declare function setDebugging(handle: string, enabled: boolean): Promise<void>;
