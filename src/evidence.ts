@@ -12,11 +12,11 @@ export async function run(argv: string[]) {
   if (values.help) {
     console.log(`Read saved evidence without a server, daemon, or connected device.
 
-  igf evidence protobuf FILE [--grpc]
   igf evidence list [--limit 50]
   igf evidence query KIND --device ID --identifier ID [--limit 50] [--before ID] [--after ID]
   igf evidence export KIND --device ID --identifier ID --output FILE [--format json|har]
   igf evidence attachment KIND --device ID --identifier ID --id ID --output FILE
+  igf evidence protobuf FILE [--grpc]
 
 Kinds: hooks, crypto, http, nsurl, jni, flutter, xpc, privacy, hermes.
 --bundle is an alias for --identifier. --project defaults to PROJECT_DIR or .igf.
