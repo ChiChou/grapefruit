@@ -1,3 +1,4 @@
+import { script, timings } from "@/lib/wk-resources";
 import { Loading } from "@/components/shared/Loading";
 import { useState, useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -91,6 +92,45 @@ function riskCount(entry: WebViewEntry): number {
   if (entry.universalFileAccess) count++;
   if (entry.secure === false) count++;
   return count;
+}
+
+function Resources({ handle }: { handle: string }) {
+  const { t } = useTranslation();
+  const report = useFruityMutation(async (api, id: string) =>
+    timings(await api.webview.evaluate("WK", id, script)),
+  );
+  return (
+    <div className="space-y-2">
+      <Button variant="outline" size="sm" disabled={report.isPending} onClick={() => report.mutate(handle)}>
+        {report.isPending && <Spinner />}
+        {t("wk_resources")}
+      </Button>
+      <p className="text-xs text-muted-foreground">{t("wk_buffer")}</p>
+      {report.isError && <p role="alert" className="text-xs text-destructive">{t("wk_failed")}</p>}
+      {report.data && (report.data.length ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("wk_initiator")}</TableHead>
+              <TableHead>{t("wk_count")}</TableHead>
+              <TableHead>{t("wk_mean")}</TableHead>
+              <TableHead>{t("wk_max")}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {report.data.map(row => (
+              <TableRow key={row.type} className="tabular-nums">
+                <TableCell>{row.type}</TableCell>
+                <TableCell>{row.count}</TableCell>
+                <TableCell>{row.mean.toFixed(1)}</TableCell>
+                <TableCell>{row.max.toFixed(1)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : <p className="text-xs">{t("wk_empty")}</p>)}
+    </div>
+  );
 }
 
 export function FruityWebViewTab() {
@@ -373,6 +413,10 @@ document.title`);
                           </TableBody>
                         </Table>
                       </div>
+                    )}
+
+                    {isWKWebView(selectedEntry) && (
+                      <Resources key={JSON.stringify([selectedEntry.handle, selectedEntry.url])} handle={selectedEntry.handle} />
                     )}
 
                     {/* URL Bar */}
