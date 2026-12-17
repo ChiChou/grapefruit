@@ -75,7 +75,13 @@ is for pagination, not a stream of every update.
 `export` defaults to JSON and supports HAR for `http` and `nsurl`. Its response
 includes the artifact path, record count, and `nextBefore`; exports are bounded
 pages too. `evidence list` lists datasets with counts and reports `truncated`
-if its limit is exceeded.
+if its limit is exceeded. Filter by kind, device or app independently. Save a
+page as a JSON inventory with counts and first and latest row IDs using
+`igf evidence list http --bundle com.example.app --output inventory.json`.
+This includes device and app identifiers but no captured payloads. Existing
+files are never overwritten. Pass `nextOffset` as `--offset` until it is null.
+Pages sort by device, identifier and kind. Stop captures first for consistent
+pagination when new datasets might appear.
 
 ## Session lifecycle
 

@@ -31,6 +31,22 @@ it("reads and exports existing evidence without a daemon, device, or database wr
   const evidence = new Evidence(project);
   try {
     const target = { device: "phone", identifier: "app" };
+    const page = evidence.list(1, { identifier: "app" });
+    assert.equal(page.nextOffset, 1);
+    assert.equal(page.datasets[0].device, "other");
+    const rest = evidence.list(2, { offset: 1 });
+    assert.equal(rest.nextOffset, null);
+    assert.deepEqual(rest.datasets.map(row => row.kind), ["crypto", "http"]);
+    assert.throws(() => evidence.list(1, { offset: -1 }), /offset/);
+    assert.throws(() => evidence.list(1, { kind: "constructor" }), /Unknown/);
+    assert.equal(evidence.list(1, { device: "phone' OR 1=1" }).datasets.length, 0);
+    const inventory = path.join(project, "inventory.json");
+    const args = ["--input-type=module", "-e", 'import { run } from "./src/evidence.ts"; await run(process.argv.slice(1));',
+      "evidence", "list", "crypto", "--device", "phone", "--project", project, "--output", inventory];
+    await exec(process.execPath, args);
+    assert.deepEqual(JSON.parse(await readFile(inventory, "utf8")).datasets,
+      [{ ...target, kind: "crypto", records: 4, firstId: 1, latestId: 4 }]);
+    await assert.rejects(exec(process.execPath, args), /EEXIST/);
     const first = evidence.query("crypto", { ...target, limit: 2 });
     assert.equal(first.records.length, 2);
     assert.equal(first.nextBefore, 3);
@@ -69,7 +85,7 @@ it("reports an empty project without creating its database and rejects external 
   const project = await mkdtemp(path.join(tmpdir(), "igf-evidence-empty-"));
   try {
     const empty = new Evidence(project);
-    assert.deepEqual(empty.list(), { datasets: [], truncated: false });
+    assert.deepEqual(empty.list(), { datasets: [], truncated: false, nextOffset: null });
     assert.equal(empty.query("http", { device: "phone", identifier: "app" }).records.length, 0);
     empty.close();
     assert.equal(existsSync(path.join(project, "data")), false);

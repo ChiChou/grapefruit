@@ -71,14 +71,26 @@ export class Evidence {
 
   close() { this.#db?.close(); }
 
-  list(limit = 50) {
+  list(limit = 50, filters: Partial<Target> & { kind?: string; offset?: number } = {}) {
     integer(limit, "--limit", 1000);
-    if (!this.#db) return { datasets: [], truncated: false };
-    const sql = Object.entries(tables).map(([kind, name]) =>
-      `SELECT '${kind}' AS kind, device_id AS device, identifier, count(*) AS records, max(id) AS latestId FROM ${name} GROUP BY device_id, identifier`,
+    const { device, identifier, kind, offset = 0 } = filters;
+    if (offset !== 0) integer(offset, "--offset", Number.MAX_SAFE_INTEGER - limit);
+    if (kind !== undefined) table(kind);
+    const clauses: string[] = [];
+    const args: SQLInputValue[] = [];
+    if (device) { clauses.push("device_id = ?"); args.push(device); }
+    if (identifier) { clauses.push("identifier = ?"); args.push(identifier); }
+    const where = clauses.length ? "WHERE " + clauses.join(" AND ") : "";
+    const entries = Object.entries(tables).filter(([key]) => !kind || key === kind);
+    const sql = entries.map(([key, name]) =>
+      `SELECT '${key}' AS kind, device_id AS device, identifier, count(*) AS records,
+        min(id) AS firstId, max(id) AS latestId FROM ${name} ${where}
+        GROUP BY device_id, identifier`,
     ).join(" UNION ALL ");
-    const rows = this.#db.prepare(`${sql} ORDER BY device, identifier, kind LIMIT ?`).all(limit + 1);
-    return { datasets: rows.slice(0, limit), truncated: rows.length > limit };
+    const rows = this.#db?.prepare(`${sql} ORDER BY device, identifier, kind LIMIT ? OFFSET ?`)
+      .all(...entries.flatMap(() => args), limit + 1, offset) ?? [];
+    const truncated = rows.length > limit;
+    return { datasets: rows.slice(0, limit), truncated, nextOffset: truncated ? offset + limit : null };
   }
 
   #rows(kind: string, query: Query, full = false) {
