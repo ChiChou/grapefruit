@@ -106,7 +106,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: "26"
+          node-version: "26.15.1"
           cache: npm
 
       - name: Install dependencies
