@@ -9,11 +9,19 @@ export async function run(argv: string[]) {
     id: { type: "string" }, output: { type: "string" }, format: { type: "string" },
     json: { type: "boolean" }, help: { type: "boolean", short: "h" },
   } });
+  if (!values.help && positionals[0] === "evidence" && positionals[1] === "binder") {
+    const file = positionals[2];
+    if (!file || positionals.length !== 3) throw new Error("Expected one binder_calls_stats file");
+    const { inspect } = await import("./lib/binder.ts");
+    console.log(JSON.stringify(await inspect(file, integer(values.limit ?? 50, "--limit", 1000)), null, 2));
+    return;
+  }
   if (values.help) {
     console.log(`Read saved evidence without a server, daemon, or connected device.
 
   igf evidence list [--limit 50]
   igf evidence query KIND --device ID --identifier ID [--limit 50] [--before ID] [--after ID]
+  igf evidence binder FILE [--limit 50]
   igf evidence export KIND --device ID --identifier ID --output FILE [--format json|har]
   igf evidence attachment KIND --device ID --identifier ID --id ID --output FILE
 

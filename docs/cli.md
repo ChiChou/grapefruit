@@ -106,6 +106,17 @@ session and capture operations require it to be running.
 The daemon's rendezvous remains under `$TMPDIR/igf-<uid>/<label>` on Unix or
 `%TEMP%/igf-<user-hash>/<label>` on Windows. Evidence remains in the project.
 
+## Android Binder performance
+
+Save `adb shell dumpsys binder_calls_stats > binder.txt` and run
+`igf evidence binder binder.txt --limit 20`. This offline command groups
+the raw section by call description across UIDs and screen states, ranked
+by sampled CPU time. Counts and recorded samples are separate. Latency is
+the largest reported maximum in microseconds. The result includes the
+sampling interval, source coverage, skipped malformed rows and truncation.
+An idle or charging emulator may report no samples. Default dumps can omit
+low CPU users. These are aggregate system counters without IPC payloads.
+
 ## Browser interface
 
 ```sh
