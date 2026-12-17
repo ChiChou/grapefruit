@@ -125,6 +125,28 @@ export class Evidence {
     };
   }
 
+  firebase(selection: Query) {
+    target(selection);
+    const before = selection.before === undefined ? null : integer(selection.before, "--before");
+    const after = selection.after === undefined ? null : integer(selection.after, "--after");
+    const operations = { doc: 0, query: 0, set: 0, update: 0, unknown: 0 };
+    let filteredQueries = 0;
+    let records = 0;
+    const rows = this.#db?.prepare(`
+      SELECT CASE WHEN json_valid(extra) THEN json_extract(extra, '$.op') END AS op,
+             CASE WHEN json_valid(extra) THEN json_array_length(extra, '$.whereClauses') END AS filters
+      FROM hooks WHERE category = 'firebase' AND device_id = ? AND identifier = ?
+        AND (? IS NULL OR id < ?) AND (? IS NULL OR id > ?)
+    `).iterate(selection.device, selection.identifier, before, before, after, after);
+    for (const { op, filters } of rows ?? []) {
+      records++;
+      if (op === "query" && Number(filters) > 0) filteredQueries++;
+      if (op === "doc" || op === "query" || op === "set" || op === "update") operations[op]++;
+      else operations.unknown++;
+    }
+    return { records, operations, filteredQueries };
+  }
+
   async export(kind: string, query: Query, output: string, format = "json") {
     if (!output) throw new Error("--output is required");
     if (format !== "json" && format !== "har") throw new Error("--format must be json or har");

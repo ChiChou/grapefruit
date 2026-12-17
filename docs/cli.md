@@ -188,3 +188,14 @@ that bearer token. Select the port with `--port` or `IGF_MCP_PORT`. Both
 transports accept `--project` (or `PROJECT_DIR`) and `-L LABEL`.
 Stop the listener with Ctrl-C. The WebUI has no MCP management endpoints.
 Existing WebUI-created `data/mcp.json` files are ignored.
+
+## Firestore activity
+
+`igf evidence query firebase --device DEVICE --bundle com.example.app` counts saved
+Firebase hook events without returning paths, filter values, or document data.
+Use exclusive hook row IDs with `--after` and `--before` to compare intervals.
+The report covers the whole selected range. A doc event means a reference
+was constructed. Query events with recorded predicates also count toward
+filteredQueries. Set and update counts represent observed calls, which can
+include SDK forwarding. These counts cannot establish server success, access
+policy, or the absence of activity outside the capture.

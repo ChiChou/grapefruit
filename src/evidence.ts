@@ -17,6 +17,8 @@ export async function run(argv: string[]) {
   igf evidence export KIND --device ID --identifier ID --output FILE [--format json|har]
   igf evidence attachment KIND --device ID --identifier ID --id ID --output FILE
 
+  igf evidence query firebase --device ID --identifier ID [--before ID] [--after ID]
+
 Kinds: hooks, crypto, http, nsurl, jni, flutter, xpc, privacy, hermes.
 --bundle is an alias for --identifier. --project defaults to PROJECT_DIR or .igf.
 Query returns previews capped at 256 KiB; export preserves full text and JSON.
@@ -40,6 +42,12 @@ re-query after capture stop to retrieve their final state. HAR supports http and
   };
   const evidence = new Evidence(values.project ?? process.env.PROJECT_DIR ?? ".igf");
   try {
+    if (action === "query" && kind === "firebase") {
+      if (values.limit !== undefined || values.output || values.format || values.id)
+        throw new Error("Firebase summarizes all matching hooks. Use --before or --after to narrow the range");
+      console.log(JSON.stringify(evidence.firebase(query), null, 2));
+      return;
+    }
     let result: unknown;
     switch (action) {
       case "ls": case "list": result = evidence.list(query.limit); break;
