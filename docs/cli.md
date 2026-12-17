@@ -77,6 +77,20 @@ includes the artifact path, record count, and `nextBefore`; exports are bounded
 pages too. `evidence list` lists datasets with counts and reports `truncated`
 if its limit is exceeded.
 
+### Inspect Protobuf files
+
+Run `igf evidence protobuf response.bin` on an exported attachment or another
+raw message. Add `--grpc` for a sequence of uncompressed gRPC frames. The
+command works without a database. JSON preserves field order, repeated tags
+and absolute byte offsets. Integer values are unsigned decimal strings so
+64-bit values retain precision. Length-delimited fields show up to 128 bytes
+in hex and, when valid, UTF-8. These are previews of potentially sensitive
+data. Without a schema, nested messages, packed arrays, signed numbers and
+floating-point values remain uninterpreted.
+
+Limits are 8 MiB, 10,000 fields total and 1,000 frames. Malformed input,
+legacy groups and compressed frames fail with a byte position.
+
 ## Session lifecycle
 
 ```sh

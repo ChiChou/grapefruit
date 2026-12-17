@@ -7,11 +7,12 @@ export async function run(argv: string[]) {
     identifier: { type: "string" }, bundle: { type: "string", short: "b" },
     limit: { type: "string" }, before: { type: "string" }, after: { type: "string" },
     id: { type: "string" }, output: { type: "string" }, format: { type: "string" },
-    json: { type: "boolean" }, help: { type: "boolean", short: "h" },
+    grpc: { type: "boolean" }, json: { type: "boolean" }, help: { type: "boolean", short: "h" },
   } });
   if (values.help) {
     console.log(`Read saved evidence without a server, daemon, or connected device.
 
+  igf evidence protobuf FILE [--grpc]
   igf evidence list [--limit 50]
   igf evidence query KIND --device ID --identifier ID [--limit 50] [--before ID] [--after ID]
   igf evidence export KIND --device ID --identifier ID --output FILE [--format json|har]
@@ -28,6 +29,13 @@ re-query after capture stop to retrieve their final state. HAR supports http and
     return;
   }
   const [command, action = "list", kind, ...extra] = positionals;
+  if (command === "evidence" && action === "protobuf") {
+    if (!kind || extra.length) throw new Error("Expected one protobuf file");
+    const { inspect } = await import("./lib/protobuf.ts");
+    console.log(JSON.stringify(await inspect(kind, values.grpc ?? false), null, 2));
+    return;
+  }
+  if (values.grpc) throw new Error("--grpc requires evidence protobuf");
   if (command !== "evidence" || extra.length || !["list", "ls", "query", "export", "attachment"].includes(action)) throw new Error("Invalid evidence command; run igf evidence --help");
   if ((action === "list" || action === "ls") && kind) throw new Error("evidence list takes no kind");
   if (action !== "list" && action !== "ls" && !kind) throw new Error("An evidence kind is required");
