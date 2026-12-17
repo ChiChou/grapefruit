@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { Braces, Code2, Search, Unplug } from "lucide-react";
 import { toast } from "sonner";
 
+import { download } from "@/components/files/data";
+import { filename, snapshot } from "@/lib/swift-export";
 import { SwiftHookDialog } from "@/components/shared/SwiftHookDialog";
 import { ReflectionHeader } from "@/components/shared/ReflectionHeader";
 import { Badge } from "@/components/ui/badge";
@@ -78,6 +80,7 @@ export function SwiftRuntimeTab({ params }: ViewProps<SwiftParams>) {
         </div>
         <div className="flex min-w-0 gap-2 font-mono text-[11px] text-muted-foreground"><button className="truncate hover:text-primary" title={value.modulePath} onClick={() => openFilePanel({ id: `module:${value.modulePath}`, component: "moduleRuntime", title: value.module, params: { path: value.modulePath } })}>{value.module}</button><span className="shrink-0">{value.descriptor}</span></div>
       </div>
+      <Button variant="outline" size="sm" className="h-7" title="Save all members without runtime addresses" onClick={() => download(JSON.stringify(snapshot(value), null, 2), filename(value))}>Export JSON</Button>
       {value.objcClass && <Button variant="secondary" size="sm" className="h-7" onClick={() => openFilePanel({ id: `class_${value.objcClass}`, component: "classDetail", title: value.name, params: { className: value.objcClass } })}><Braces className="size-3.5" />Objective-C</Button>}
       {value.objcProtocol && <Button variant="secondary" size="sm" className="h-7" onClick={() => openFilePanel({ id: `protocol_${value.objcProtocol}`, component: "protocolDetail", title: value.name, params: { name: value.objcProtocol } })}><Braces className="size-3.5" />Objective-C</Button>}
     </ReflectionHeader>

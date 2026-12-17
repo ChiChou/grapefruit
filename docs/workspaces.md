@@ -399,3 +399,11 @@ The IL2CPP activity panel keeps its assembly/class tree visible. Runtime and
 managed-thread actions open singleton docked documents; class details and C#
 dumps remain independently dockable. Switching between them preserves the tree
 filter and expansion state, and the workspace layout persists them normally.
+
+### Swift type snapshots
+
+In a Swift type detail tab, **Export JSON** saves the full loaded type, even
+with a member search active. It includes fields, conformances, methods and
+available ABI prototypes. The export omits the module path, descriptor and
+method address properties so snapshots can be compared across launches.
+Runtime names and signatures may still contain private application details.
