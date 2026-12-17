@@ -5,6 +5,7 @@ on:
   push:
     tags:
       - "v*"
+      - "!v1.2.1" # Standalone security release only
 
 permissions:
   id-token: write
