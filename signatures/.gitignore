@@ -1,0 +1,8 @@
+.cache/
+dist/
+*-dist/
+*.log
+__pycache__/
+*.pyc
+signatures.db
+signatures.db.*.tmp

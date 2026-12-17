@@ -206,7 +206,7 @@ npm pack
 
 Bundles with `tsdown` and exposes the `igf` binary from `dist/bin.mjs`.
 
-Native hook templates come from the separate [igf-signatures](https://github.com/ChiChou/igf-signatures) repository. `npm run fetch:signatures` installs the release pinned in `signatures.lock.json`; `npm run check:signatures` verifies it. Database generation is not part of this repository. See [signatures](./signatures.md).
+The [signature generator](../signatures/README.md) builds the native hook database. Run `npm run fetch:signatures` to install the release pinned in `signatures.lock.json` and `npm run check:signatures` to verify it. See [signatures](./signatures.md).
 
 ## Testing
 

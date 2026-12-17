@@ -8,4 +8,4 @@
 
 可变参数函数的模板仅提供固定参数。近似类型会明确标注。浮点寄存器、结构体和跨多个机器字的参数可能需要自定义 Hook 代码。
 
-数据库由独立的 [igf-signatures](https://github.com/ChiChou/igf-signatures) 仓库维护。IGF 固定发行版本并在安装时校验摘要，运行时完全离线查询。源码用户可运行 `npm run fetch:signatures` 安装数据库。
+[数据库生成器](https://github.com/ChiChou/grapefruit/tree/main/signatures) 由 IGF 仓库维护。IGF 固定发行版本并在安装时校验摘要，运行时完全离线查询。源码用户可运行 `npm run fetch:signatures` 安装数据库。

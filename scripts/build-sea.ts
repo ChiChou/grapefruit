@@ -58,11 +58,12 @@ async function main() {
   run(npm("exec", "--", "tsdown", "--config", "tsdown.sea.config.ts"), root);
 
   await checkSignatures();
-  const roots = ["gui/dist", "agent/dist", "drizzle", "skills", "signatures"];
+  const roots = ["gui/dist", "agent/dist", "drizzle", "skills"];
   const appFiles = (
     await Promise.all(roots.map((dir) => files(path.join(root, dir))))
   )
     .flat();
+  appFiles.push(path.join(root, "signatures", "signatures.db"));
 
   const relative = appFiles.map((file) =>
     path.relative(root, file).split(path.sep).join("/"),

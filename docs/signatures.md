@@ -1,6 +1,6 @@
 # Offline native hook templates
 
-Native hook argument and return types are filled from the SQLite database published by [igf-signatures](https://github.com/ChiChou/igf-signatures). The database covers Android NDK and common AOSP libraries, plus C APIs from Xcode's iOS and macOS SDKs. It also archives Android kernel syscall metadata separately from exported functions.
+Native hook argument and return types are filled from the SQLite database built by the [signature generator](../signatures/README.md). The database covers Android NDK and common AOSP libraries, plus C APIs from Xcode's iOS and macOS SDKs. It also archives Android kernel syscall metadata separately from exported functions.
 
 The dialog uses platform, architecture, module and symbol to select a template. A fallback matched only by symbol name is labelled. Unknown functions remain editable. The original C types are displayed alongside the selected types; templates can always be corrected before confirming the hook.
 
@@ -25,7 +25,7 @@ For an air-gapped setup, copy the pinned release artifact and run:
 npm run fetch:signatures -- --file /path/to/signatures.db.gz
 ```
 
-The database is built in its own repository by macOS GitHub Actions using Xcode's bundled libclang. IGF users need no SDK, compiler, LLM provider or API key. The former `/api/llm` and `/api/llm/stream` endpoints and `LLM_*` configuration have been removed. Agent skills continue to use their host coding agent independently.
+The [signature workflow](../.github/workflows/signatures.yml) builds the database on macOS using Xcode's bundled libclang. IGF users need no SDK, compiler, LLM provider or API key. The former `/api/llm` and `/api/llm/stream` endpoints and `LLM_*` configuration have been removed. Agent skills continue to use their host coding agent independently.
 
 ## Lookup API
 

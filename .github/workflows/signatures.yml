@@ -1,0 +1,105 @@
+name: Build signature database
+on:
+  push:
+    branches: [main, dev]
+    tags: ['signatures/v*']
+    paths:
+      - 'signatures/**'
+      - '.github/workflows/signatures.yml'
+  pull_request:
+    paths:
+      - 'signatures/**'
+      - '.github/workflows/signatures.yml'
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 1 * *'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: signatures
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - name: Install pinned NDK
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("sources.json"))["ndk"])')
+          sdkmanager "ndk;$version"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$version" >> "$GITHUB_ENV"
+      - name: Cache pinned source inputs
+        uses: actions/cache@v5
+        with:
+          path: signatures/.cache
+          key: signatures-${{ hashFiles('signatures/sources.json') }}
+      - name: Select dataset version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == push && "$REF_TYPE" == tag ]]; then
+            version="$REF_NAME"
+          elif [ "$EVENT" = schedule ]; then
+            version="signatures/snapshot/$(date -u +%Y%m%d)-$GITHUB_RUN_ID"
+          else
+            version="dev-${GITHUB_SHA:0:12}"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+      - name: Test conversion
+        run: python3 -m unittest discover -s tests
+      - name: Build SQLite database
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: python3 generator/build.py --version "$VERSION"
+      - name: Validate database
+        run: python3 generator/check.py dist/signatures.db
+      - uses: actions/upload-artifact@v6
+        with:
+          name: signatures
+          if-no-files-found: error
+          path: |
+            signatures/dist/signatures.db.gz
+            signatures/dist/manifest.json
+            signatures/dist/diagnostics.json
+            signatures/NOTICE.txt
+
+  publish:
+    needs: build
+    if: github.event_name == 'schedule' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/signatures/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: signatures
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "Keeping existing release $VERSION."
+            exit 0
+          fi
+          flags=(--verify-tag)
+          if [ "$EVENT" = schedule ]; then
+            flags=(--prerelease --target "$GITHUB_SHA")
+          fi
+          gh release create "$VERSION" dist/signatures.db.gz dist/manifest.json dist/diagnostics.json NOTICE.txt \
+            --title "$VERSION" --latest=false "${flags[@]}"

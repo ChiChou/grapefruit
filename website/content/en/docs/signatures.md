@@ -8,4 +8,4 @@ A `const char *` retains the Frida type `pointer`, with a UTF-8 string display h
 
 Variadic templates contain fixed parameters only. Approximate types are labelled. Floating-point registers, aggregates and multiword arguments can require custom hook code.
 
-The database is maintained in [igf-signatures](https://github.com/ChiChou/igf-signatures). IGF pins a release and verifies checksums during setup; installed packages perform all lookups locally. Source checkouts can install it with `npm run fetch:signatures`.
+IGF includes the [database generator](https://github.com/ChiChou/grapefruit/tree/main/signatures). IGF pins a release and verifies checksums during setup; installed packages perform all lookups locally. Source checkouts can install it with `npm run fetch:signatures`.
