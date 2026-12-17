@@ -1,7 +1,7 @@
 {
-  "repository": "ChiChou/igf-signatures",
-  "version": "v0.1.0",
+  "repository": "ChiChou/grapefruit",
+  "version": "signatures/v0.2.0",
   "asset": "signatures.db.gz",
-  "sha256": "55fd338990fef66d4d7e18bbe6beaca06aa99fcc0aa99b5802b5ceab89f88b7d",
-  "gzipSha256": "4b360f83f1ba766974c136bbc6b15b40641044adb72d089453dc8d02e394cb3c"
+  "sha256": "586b63c648b6cab59bece18a4e4620e7993b2f7f78fe82df343c94df7575944e",
+  "gzipSha256": "4a2373cd9ac6e3258d3ac331048b300634ed533dbdf2cce092b7a83ee59d0d9b"
 }
