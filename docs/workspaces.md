@@ -399,3 +399,53 @@ The IL2CPP activity panel keeps its assembly/class tree visible. Runtime and
 managed-thread actions open singleton docked documents; class details and C#
 dumps remain independently dockable. Switching between them preserves the tree
 filter and expansion state, and the workspace layout persists them normally.
+
+## WebView framework bridges
+
+Select an Android WebView or iOS WKWebView and choose **Download helper**.
+Include the downloaded ES module only in your application's debug page.
+Import it once per document. After each framework is ready, keep the functions
+returned below and use them in place of the corresponding calls in the app.
+Each binding registers one interface immediately, including unused interfaces.
+
+```js
+import { bridges } from "./webview-debug.mjs";
+
+// Choose the adapters used by your page.
+const echo = bridges.capacitor("Echo", EchoPlugin, "echo");
+const load = bridges.cordova(cordova.exec.bind(cordova), "Demo", "load");
+const send = bridges.reactNative(window.ReactNativeWebView);
+const height = bridges.flutter(window.flutter_inappwebview, "height");
+const ready = bridges.wvjb(bridge, "ready");
+const ping = bridges.dsBridge(dsBridge, "ping");
+
+await echo({ value: "demo" });
+load(onSuccess, onFailure, []);
+send("ready");
+await height();
+ready({}, onReply);
+ping("demo");
+
+// Register a native-to-page callback with the framework as usual.
+bridge.registerHandler("refresh",
+  bridges.handler("WebViewJavascriptBridge", "refresh", onRefresh));
+```
+
+For another framework use `bridges.bind("Framework", "method", boundFunction)`.
+Supply static labels up to 120 characters. Any script on the page can read
+the report. Do not put user data in labels.
+
+**Read snapshot** reads the selected main document on demand. Search by
+framework or name. The interface list shows cumulative call counts and the
+invocation list retains the latest 200 attempts across all bindings. The helper
+tracks the first 256 distinct framework, name and direction combinations.
+Repeated registrations share a counter. Additional bindings still forward
+calls. **Threw** indicates a synchronous exception. Asynchronous completion,
+arguments, return values and exception text are never recorded. Use
+`bridges.reset()` to clear history and counts while keeping registrations.
+
+Reloading the page starts a new report. Read again after navigation.
+The page supplies the data and may change or omit entries. Direct calls
+outside these bindings, other frames and native-only registrations are
+outside this report. Existing Android provider interface reporting remains
+independent.

@@ -14,6 +14,7 @@ import {
   ShieldOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BridgeReport } from "@/components/shared/BridgeReport";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -404,6 +405,11 @@ document.title`);
                         <Navigation className="w-4 h-4" />
                       </Button>
                     </ButtonGroup>
+
+                    {isWKWebView(selectedEntry) && (
+                      <BridgeReport key={JSON.stringify([selectedEntry.handle, selectedEntry.url])}
+                        evaluate={js => evaluateMutation.mutateAsync({ kind: "WK", handle: selectedEntry.handle, js })} />
+                    )}
 
                     {/* Execute JavaScript - fills remaining space */}
                     <div className="flex flex-col flex-1 min-h-0">
